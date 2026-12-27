@@ -157,7 +157,7 @@ func (a *App) HelpTrack(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	err := a.DB.QueryRow(`SELECT id, COALESCE(title,''), COALESCE(status,'new'),
 		COALESCE(category,''), COALESCE(created_at,''), COALESCE(updated_at,'')
-		FROM tickets WHERE code=?`, code).
+		FROM tickets WHERE code=? AND code NOT LIKE 'EV-%'`, code).
 		Scan(&id, &data.Title, &data.Status, &data.Category, &data.Created, &data.Updated)
 	if err != nil {
 		data.NotFound = true
@@ -203,7 +203,7 @@ func (a *App) HelpReply(w http.ResponseWriter, r *http.Request) {
 	body := strings.TrimSpace(r.FormValue("body"))
 	var id int64
 	var name, status string
-	if a.DB.QueryRow("SELECT id, COALESCE(reporter_name,''), COALESCE(status,'new') FROM tickets WHERE code=?", code).
+	if a.DB.QueryRow("SELECT id, COALESCE(reporter_name,''), COALESCE(status,'new') FROM tickets WHERE code=? AND code NOT LIKE 'EV-%'", code).
 		Scan(&id, &name, &status) != nil {
 		http.NotFound(w, r)
 		return

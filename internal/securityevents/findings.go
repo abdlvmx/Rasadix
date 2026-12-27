@@ -23,9 +23,15 @@ type Rule struct {
 	Enabled                  bool
 	Threshold, WindowMinutes int
 	Revision                 int64
+	Units                    string
+	AutoTicket, Email        bool
 }
 
 var builtinRules = []Rule{
+	{ID: "linux_ssh_failures", Title: "Linux · Серия отказов SSH", Explanation: "Отказы SSH для одного имени и IP на одном сервере.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1, AutoTicket: true},
+	{ID: "linux_ssh_success", Title: "Linux · Вход по SSH после отказов", Explanation: "Успешный вход после серии отказов для того же имени и IP на сервере. Порог задаёт число отказов с последнего входа.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1, AutoTicket: true},
+	{ID: "linux_sudo", Title: "Linux · Повторные отказы sudo", Explanation: "Ошибки аутентификации и запреты sudo для одного пользователя на сервере.", Enabled: true, Threshold: 3, WindowMinutes: 5, Revision: 1, AutoTicket: true},
+	{ID: "linux_service", Title: "Linux · Сбой или неожиданная остановка службы", Explanation: "Сбой systemd или остановка без сообщения о начале остановки за предыдущие две минуты. Проверьте плановые работы.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, Units: "ssh.service sshd.service nginx.service postgresql.service docker.service", AutoTicket: true},
 	{ID: "failed_logons", Title: "Серия неудачных входов", Explanation: "Неудачные входы на одном ПК с одинаковыми учётной записью и IP за выбранный интервал.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1},
 	{ID: "log_cleared", Title: "Очищен журнал Windows", Explanation: "Событие очистки журнала. Повторы для одного канала объединяются за выбранный интервал.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1},
 	{ID: "service_installed", Title: "Установлена служба", Explanation: "Установка службы. Повторы с одинаковым именем службы объединяются за выбранный интервал.", Enabled: true, Threshold: 1, WindowMinutes: 30, Revision: 1},
@@ -62,6 +68,7 @@ type FindingFilter struct {
 	DeviceID       int64
 	RuleID, Status string
 	Limit          int
+	LinuxOnly      bool
 }
 type Exception struct {
 	ID, DeviceID                 int64
@@ -70,12 +77,17 @@ type Exception struct {
 }
 
 func (s *Store) initFindings() error {
+	if err := s.initSamples(); err != nil {
+		return err
+	}
 	for _, statement := range []string{
 		`CREATE TABLE IF NOT EXISTS events_rules(id TEXT PRIMARY KEY,enabled INTEGER NOT NULL,threshold INTEGER NOT NULL,window_minutes INTEGER NOT NULL,revision INTEGER NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS events_rule_samples(event_seq INTEGER PRIMARY KEY,device_id INTEGER NOT NULL,rule_id TEXT NOT NULL,rule_revision INTEGER NOT NULL,group_key TEXT NOT NULL,event_time INTEGER NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS events_linux_options(rule_id TEXT PRIMARY KEY,units TEXT NOT NULL,ticket INTEGER NOT NULL,email INTEGER NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS events_actions(finding_id INTEGER PRIMARY KEY,action_key TEXT UNIQUE NOT NULL,ticket INTEGER NOT NULL,email INTEGER NOT NULL,done INTEGER NOT NULL DEFAULT 0)`,
 		`CREATE INDEX IF NOT EXISTS events_samples_group ON events_rule_samples(device_id,rule_id,rule_revision,group_key,event_time,event_seq)`,
 		`CREATE TRIGGER IF NOT EXISTS events_sample_cleanup AFTER DELETE ON events_records BEGIN DELETE FROM events_rule_samples WHERE event_seq=old.seq; END`,
 		`CREATE TABLE IF NOT EXISTS events_findings(id INTEGER PRIMARY KEY AUTOINCREMENT,device_id INTEGER NOT NULL,rule_id TEXT NOT NULL,rule_revision INTEGER NOT NULL,group_key TEXT NOT NULL,title TEXT NOT NULL,summary TEXT NOT NULL,severity TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'new',assignee_id INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 1,threshold INTEGER NOT NULL,window_minutes INTEGER NOT NULL,event_count INTEGER NOT NULL,last_seq INTEGER NOT NULL,first_event INTEGER NOT NULL,last_event INTEGER NOT NULL,observed_at INTEGER NOT NULL)`,
+		`CREATE TRIGGER IF NOT EXISTS events_actions_cleanup AFTER DELETE ON events_findings BEGIN DELETE FROM events_actions WHERE finding_id=old.id; END`,
 		`CREATE INDEX IF NOT EXISTS events_findings_group ON events_findings(device_id,rule_id,rule_revision,group_key,status,last_event)`,
 		`CREATE INDEX IF NOT EXISTS events_findings_observed ON events_findings(observed_at,id)`,
 		`CREATE TABLE IF NOT EXISTS events_finding_evidence(finding_id INTEGER NOT NULL,device_id INTEGER NOT NULL,event_seq INTEGER NOT NULL,payload BLOB NOT NULL,PRIMARY KEY(finding_id,event_seq))`,
@@ -88,6 +100,11 @@ func (s *Store) initFindings() error {
 		}
 	}
 	for _, r := range builtinRules {
+		if r.Linux() {
+			if _, err := s.db.Exec(`INSERT OR IGNORE INTO events_linux_options VALUES(?,?,?,?)`, r.ID, r.Units, r.AutoTicket, r.Email); err != nil {
+				return err
+			}
+		}
 		if _, err := s.db.Exec(`INSERT OR IGNORE INTO events_rules(id,enabled,threshold,window_minutes,revision)VALUES(?,?,?,?,?)`, r.ID, r.Enabled, r.Threshold, r.WindowMinutes, r.Revision); err != nil {
 			return err
 		}
@@ -96,7 +113,7 @@ func (s *Store) initFindings() error {
 }
 
 func readRules(ctx context.Context, tx *sql.Tx) ([]Rule, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id,enabled,threshold,window_minutes,revision FROM events_rules ORDER BY id`)
+	rows, err := tx.QueryContext(ctx, `SELECT id,enabled,threshold,window_minutes,revision,COALESCE(units,''),COALESCE(ticket,0),COALESCE(email,0) FROM events_rules LEFT JOIN events_linux_options ON rule_id=id ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +121,7 @@ func readRules(ctx context.Context, tx *sql.Tx) ([]Rule, error) {
 	var result []Rule
 	for rows.Next() {
 		var r Rule
-		if err = rows.Scan(&r.ID, &r.Enabled, &r.Threshold, &r.WindowMinutes, &r.Revision); err != nil {
+		if err = rows.Scan(&r.ID, &r.Enabled, &r.Threshold, &r.WindowMinutes, &r.Revision, &r.Units, &r.AutoTicket, &r.Email); err != nil {
 			return nil, err
 		}
 		d, ok := ruleDefinition(r.ID)
@@ -130,7 +147,7 @@ func (s *Store) Rules(ctx context.Context) ([]Rule, error) {
 // snapshot. Existing raw history is never reinterpreted on enable or upgrade.
 func (s *Store) SetRule(ctx context.Context, r Rule) error {
 	_, ok := ruleDefinition(r.ID)
-	if !ok || r.WindowMinutes < 1 || r.WindowMinutes > 120 || r.Threshold < 1 || r.Threshold > 100 || r.ID != "failed_logons" && r.Threshold != 1 {
+	if !ok || r.WindowMinutes < 1 || r.WindowMinutes > 120 || r.Threshold < 1 || r.Threshold > 100 || !r.Series() && r.Threshold != 1 {
 		return ErrInvalid
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -145,7 +162,23 @@ func (s *Store) SetRule(ctx context.Context, r Rule) error {
 	if old.Revision != r.Revision {
 		return ErrFindingConflict
 	}
-	if old.Enabled == r.Enabled && old.Threshold == r.Threshold && old.WindowMinutes == r.WindowMinutes {
+	if r.Linux() {
+		if err = tx.QueryRowContext(ctx, `SELECT units,ticket,email FROM events_linux_options WHERE rule_id=?`, r.ID).Scan(&old.Units, &old.AutoTicket, &old.Email); err != nil {
+			return err
+		}
+		if r.ID == "linux_service" {
+			r.Units, err = normalizeUnits(r.Units)
+			if err != nil {
+				return err
+			}
+		} else if r.Units != "" {
+			return ErrInvalid
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE events_linux_options SET units=?,ticket=?,email=? WHERE rule_id=?`, r.Units, r.AutoTicket, r.Email, r.ID); err != nil {
+			return err
+		}
+	}
+	if old.Units == r.Units && old.AutoTicket == r.AutoTicket && old.Email == r.Email && old.Enabled == r.Enabled && old.Threshold == r.Threshold && old.WindowMinutes == r.WindowMinutes {
 		return nil
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE events_rules SET enabled=?,threshold=?,window_minutes=?,revision=revision+1 WHERE id=?`, r.Enabled, r.Threshold, r.WindowMinutes, r.ID); err != nil {
@@ -184,8 +217,11 @@ func (s *Store) Exceptions(ctx context.Context) ([]Exception, error) {
 	return readExceptions(ctx, tx, s.now())
 }
 func (s *Store) AddException(ctx context.Context, e Exception) error {
-	validScope := e.RuleID == "failed_logons" && (e.Scope == "account" || e.Scope == "ip") || e.RuleID == "service_installed" && e.Scope == "service" || e.RuleID == "log_cleared" && e.Scope == "channel"
+	validScope := (e.RuleID == "linux_sudo" && e.Scope == "account") || (e.RuleID == "linux_service" && e.Scope == "service") || (e.RuleID == "linux_ssh_failures" || e.RuleID == "linux_ssh_success" || e.RuleID == "failed_logons") && (e.Scope == "account" || e.Scope == "ip") || e.RuleID == "service_installed" && e.Scope == "service" || e.RuleID == "log_cleared" && e.Scope == "channel"
 	e.Value = strings.TrimSpace(e.Value)
+	if strings.HasPrefix(e.RuleID, "linux_") && e.Scope == "ip" {
+		e.Value = linuxIP(e.Value)
+	}
 	e.Reason = strings.TrimSpace(e.Reason)
 	if !validScope || e.DeviceID < 0 || e.Value == "" || !boundedText(e.Value, 2048, false) || utf8.RuneCountInString(e.Value) > 512 || e.Reason == "" || !boundedText(e.Reason, 2000, true) || utf8.RuneCountInString(e.Reason) > 500 || !e.ExpiresAt.After(s.now()) || e.ExpiresAt.After(s.now().Add(7*24*time.Hour)) {
 		return ErrInvalid
@@ -232,7 +268,7 @@ type observedEvent struct {
 type ruleGroup struct {
 	rule                   Rule
 	key, summary, severity string
-	anchor                 int64
+	anchor, earliest       int64
 }
 
 func ruleEvent(e Event) (id, key, summary, severity string) {
@@ -260,6 +296,17 @@ func ruleEvent(e Event) (id, key, summary, severity string) {
 
 func matchesException(ex Exception, device int64, e Event, rule string) bool {
 	if ex.RuleID != rule || ex.DeviceID != 0 && ex.DeviceID != device {
+		return false
+	}
+	if strings.HasPrefix(rule, "linux_") {
+		switch ex.Scope {
+		case "account":
+			return e.Fields["User"] == ex.Value
+		case "ip":
+			return linuxIP(e.Fields["IpAddress"]) == ex.Value
+		case "service":
+			return e.Fields["Unit"] == ex.Value
+		}
 		return false
 	}
 	value := ""
@@ -296,29 +343,39 @@ func detectFindings(ctx context.Context, tx *sql.Tx, device int64, fresh []obser
 	}
 	groups := map[string]ruleGroup{}
 	for _, item := range fresh {
-		id, key, summary, severity := ruleEvent(item.event)
-		r, ok := byID[id]
-		if !ok || !r.Enabled {
-			continue
-		}
-		excluded := false
-		for _, ex := range exceptions {
-			if matchesException(ex, device, item.event, id) {
-				excluded = true
-				break
+		for _, m := range eventMatches(item.event, byID) {
+			id, key, summary, severity := m.id, m.key, m.summary, m.severity
+			r, ok := byID[id]
+			if !ok || !r.Enabled {
+				continue
 			}
+			excluded := false
+			for _, ex := range exceptions {
+				if matchesException(ex, device, item.event, id) {
+					excluded = true
+					break
+				}
+			}
+			if excluded {
+				continue
+			}
+			if _, err = tx.ExecContext(ctx, `INSERT INTO events_rule_samples(event_seq,device_id,rule_id,rule_revision,group_key,event_time,kind)VALUES(?,?,?,?,?,?,?)`, item.seq, device, id, r.Revision, key, item.event.TimeUTC.UnixMilli(), m.kind); err != nil {
+				return err
+			}
+			if m.kind < 0 {
+				continue
+			}
+			groupID := id + key
+			g, exists := groups[groupID]
+			g.rule, g.key, g.summary, g.severity = r, key, summary, severity
+			stamp := item.event.TimeUTC.UnixMilli()
+			if !exists {
+				g.earliest, g.anchor = stamp, stamp
+			}
+			g.anchor = max(g.anchor, stamp)
+			g.earliest = min(g.earliest, stamp)
+			groups[groupID] = g
 		}
-		if excluded {
-			continue
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO events_rule_samples(event_seq,device_id,rule_id,rule_revision,group_key,event_time)VALUES(?,?,?,?,?,?)`, item.seq, device, id, r.Revision, key, item.event.TimeUTC.UnixMilli()); err != nil {
-			return err
-		}
-		groupID := id + key
-		g := groups[groupID]
-		g.rule, g.key, g.summary, g.severity = r, key, summary, severity
-		g.anchor = max(g.anchor, item.event.TimeUTC.UnixMilli())
-		groups[groupID] = g
 	}
 	for _, g := range groups {
 		if err = correlateGroup(ctx, tx, device, g, now); err != nil {
@@ -339,26 +396,42 @@ func scanFinding(row interface{ Scan(...any) error }) (Finding, error) {
 }
 
 func correlateGroup(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, now time.Time) error {
+	var cutoff int64
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(last_seq),0) FROM events_findings WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=? AND status IN('closed','false_positive')`, device, g.rule.ID, g.rule.Revision, g.key).Scan(&cutoff); err != nil {
+		return err
+	}
+	if g.rule.Linux() {
+		return correlateLinux(ctx, tx, device, g, now, cutoff)
+	}
 	// Include out-of-order deliveries in the same durable event-time window.
 	if err := tx.QueryRowContext(ctx, `SELECT MAX(event_time) FROM events_rule_samples WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=?`, device, g.rule.ID, g.rule.Revision, g.key).Scan(&g.anchor); err != nil {
 		return err
 	}
 	from := g.anchor - int64(g.rule.WindowMinutes)*int64(time.Minute/time.Millisecond)
-	var cutoff int64
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(last_seq),0) FROM events_findings WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=? AND status IN('closed','false_positive')`, device, g.rule.ID, g.rule.Revision, g.key).Scan(&cutoff); err != nil {
-		return err
-	}
+	return saveWindow(ctx, tx, device, g, now, cutoff, from)
+}
+
+func saveWindow(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, now time.Time, cutoff, from int64) error {
 	args := []any{device, g.rule.ID, g.rule.Revision, g.key, from, g.anchor, cutoff}
-	where := ` FROM events_rule_samples WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=? AND event_time>=? AND event_time<=? AND event_seq>?`
+	where := ` FROM events_rule_samples s WHERE s.device_id=? AND s.rule_id=? AND s.rule_revision=? AND s.group_key=? AND s.event_time>=? AND s.event_time<=? AND s.event_seq>?` + sampleCondition(g.rule.ID)
+	if g.rule.ID == "linux_ssh_success" {
+		// Include only preceding failures and the login which ended this window.
+		where += ` AND ((s.kind=0 AND s.event_time<?) OR (s.kind=1 AND s.event_time=?))`
+		args = append(args, g.anchor, g.anchor)
+	}
 	var count int
 	var first, last, maxSeq int64
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*),COALESCE(MIN(event_time),0),COALESCE(MAX(event_time),0),COALESCE(MAX(event_seq),0)`+where, args...).Scan(&count, &first, &last, &maxSeq); err != nil {
 		return err
 	}
-	if count < g.rule.Threshold {
+	required := g.rule.Threshold
+	if g.rule.ID == "linux_ssh_success" {
+		required++
+	}
+	if count < required {
 		return nil
 	}
-	f, err := scanFinding(tx.QueryRowContext(ctx, `SELECT `+findingColumns+` FROM events_findings WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=? AND status IN('new','in_progress') AND last_event>=? ORDER BY id DESC LIMIT 1`, device, g.rule.ID, g.rule.Revision, g.key, from))
+	f, err := scanFinding(tx.QueryRowContext(ctx, `SELECT `+findingColumns+` FROM events_findings WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=? AND status IN('new','in_progress') AND last_event>=? AND first_event<=? ORDER BY id DESC LIMIT 1`, device, g.rule.ID, g.rule.Revision, g.key, from, g.anchor+int64(g.rule.WindowMinutes)*60000))
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -369,6 +442,9 @@ func correlateGroup(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, 
 			return insertErr
 		}
 		f.ID, err = result.LastInsertId()
+		if err == nil && g.rule.Linux() && (g.rule.AutoTicket || g.rule.Email) {
+			err = queueAction(ctx, tx, f.ID, g.rule)
+		}
 		if err != nil {
 			return err
 		}
@@ -394,7 +470,7 @@ func correlateGroup(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, 
 	if saved >= MaxFindingEvidence {
 		return nil
 	}
-	query := `SELECT r.seq,r.payload FROM events_records r JOIN events_rule_samples s ON s.event_seq=r.seq WHERE s.device_id=? AND s.rule_id=? AND s.rule_revision=? AND s.group_key=? AND s.event_time>=? AND s.event_time<=? AND s.event_seq>? ORDER BY r.seq LIMIT ?`
+	query := `SELECT r.seq,r.payload FROM events_records r JOIN (SELECT s.event_seq,s.kind` + where + `) samples ON samples.event_seq=r.seq ORDER BY samples.kind DESC,r.seq LIMIT ?`
 	evidenceArgs := append([]any{}, args...)
 	evidenceArgs[6] = max(previousSeq, cutoff)
 	evidenceArgs = append(evidenceArgs, MaxFindingEvidence-saved)
@@ -443,6 +519,9 @@ func (s *Store) Findings(ctx context.Context, filter FindingFilter) ([]Finding, 
 	}
 	query := `SELECT ` + findingColumns + ` FROM events_findings WHERE observed_at>=?`
 	args := []any{s.now().Add(-RetentionDays * 24 * time.Hour).UnixMilli()}
+	if filter.LinuxOnly {
+		query += ` AND rule_id GLOB 'linux_*'`
+	}
 	if filter.DeviceID > 0 {
 		query += ` AND device_id=?`
 		args = append(args, filter.DeviceID)
@@ -465,7 +544,11 @@ func (s *Store) Findings(ctx context.Context, filter FindingFilter) ([]Finding, 
 	if limit <= 0 {
 		limit = 100
 	}
-	limit = min(limit, 100)
+	if filter.LinuxOnly {
+		limit = min(limit, maxFindings)
+	} else {
+		limit = min(limit, 100)
+	}
 	query += ` ORDER BY observed_at DESC,id DESC LIMIT ?`
 	args = append(args, limit)
 	rows, err := s.db.QueryContext(ctx, query, args...)

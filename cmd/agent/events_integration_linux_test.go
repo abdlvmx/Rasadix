@@ -127,6 +127,28 @@ func TestJournalToPanel(t *testing.T) {
 			t.Fatalf("journal page %s status %d, want %s, worker %+v", channel, resp.StatusCode, want, worker.status)
 		}
 	}
+	for i := 0; i < 5; i++ {
+		appendRecords(fmt.Sprintf("_COMM=sshd\nMESSAGE=Failed password for olga from 192.0.2.5 port %d ssh2", 6000+i))
+	}
+	appendRecords("_COMM=sshd\nMESSAGE=Accepted password for olga from 192.0.2.5 port 6666 ssh2",
+		"_COMM=sudo\nMESSAGE= bob : user NOT in sudoers ; TTY=pts/0 ; USER=root ; COMMAND=PRIVATE_TEST",
+		"_COMM=sudo\nMESSAGE= bob : user NOT in sudoers ; TTY=pts/1 ; USER=root ; COMMAND=PRIVATE_TEST",
+		"_COMM=sudo\nMESSAGE= bob : user NOT in sudoers ; TTY=pts/2 ; USER=root ; COMMAND=PRIVATE_TEST",
+		"_COMM=systemd\n_PID=1\nUNIT=nginx.service\nPRIORITY=3\nMESSAGE=nginx.service: Failed with result 'exit-code'.")
+	step()
+	step()
+	req, _ := http.NewRequest("GET", server.URL+"/events?tab=findings", nil)
+	req.AddCookie(&http.Cookie{Name: "session", Value: cookie})
+	resp, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	html := string(body)
+	if err != nil || resp.StatusCode != 200 || strings.Count(html, `href="/events/findings/`) != 4 || !strings.Contains(html, "nginx.service") || !strings.Contains(html, "olga") || !strings.Contains(html, "bob") || strings.Contains(html, "PRIVATE_TEST") {
+		t.Fatalf("expected four Linux findings, got %d links, HTTP %d", strings.Count(html, `href="/events/findings/`), resp.StatusCode)
+	}
 	if _, err = app.Events.SetPolicy(ctx, 17, "fixture-token", false, "linux_all"); err != nil {
 		t.Fatal(err)
 	}

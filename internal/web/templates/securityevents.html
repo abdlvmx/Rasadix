@@ -31,7 +31,7 @@
 </section>{{end}}
 {{if eq .Tab "findings"}}<section class="card" style="margin-bottom:18px" aria-labelledby="findings-title">
 <div class="card-header"><h2 id="findings-title" class="card-title">Обнаружения для разбора</h2>{{if .User.IsAdmin}}<a href="{{.Navigation.Rules}}">Правила и исключения</a>{{end}}</div>
-<p class="text-muted">Правила обнаружения работают с событиями Windows. <a href="{{.Navigation.Logs}}">Открыть журнал Linux и Windows</a>. Повторы объединяются; сигнал требует проверки специалистом. Автоматических действий на ПК нет.</p>
+<p class="text-muted">Здесь собраны инциденты Linux и Windows. <a href="{{.Navigation.Logs}}">Открыть журнал Linux и Windows</a>. Повторы объединяются в одну карточку. Каждый сигнал требует проверки. Автоматических действий на ПК нет.</p>
 <form method="get" action="/events" class="toolbar events-filter">
 <input type="hidden" name="tab" value="findings">
 <label>Устройство<select name="device"><option value="0">Все устройства</option>{{range .Devices}}<option value="{{.ID}}" {{if eq $.DeviceID .ID}}selected{{end}}>{{.Hostname}}</option>{{end}}</select></label>
@@ -92,16 +92,20 @@
 </tbody></table></div></div>{{end}}
 {{if eq .Tab "rules"}}<section id="events-rules" class="card" aria-labelledby="events-rules-title">
 <div class="card-header"><h2 id="events-rules-title" class="card-title">Правила и временные исключения</h2></div>
-<p class="text-muted">Изменение правила начинает новый интервал накопления; прошлые события не пересчитываются. Карточки сохраняют параметры, при которых они появились. Исключения действуют только на новые события и не удаляют сами журналы.</p>
+<p class="text-muted">После изменения правила накопление начинается заново. Прошлые события не пересчитываются. Карточки сохраняют параметры, при которых они появились. Исключения действуют только на новые события и не удаляют сами журналы.</p>
+<p class="text-muted">Новые инциденты Linux видны администратору на главной странице. На каждую карточку можно создать одну внутреннюю заявку и отправить уведомление на настроенные адреса SMTP. Имена пользователей, IP и журналы остаются в Events. Заявки хранятся отдельно.</p>
 <details open><summary>Настроить правила</summary><div class="events-rule-grid" style="margin-top:16px">
-{{range .Rules}}<div id="rule-{{.ID}}"><h3>{{.Title}}</h3><p class="text-muted">{{.Explanation}}</p>
+{{range .Rules}}{{$linux := .Linux}}<div id="rule-{{.ID}}"><h3>{{.Title}}</h3><p class="text-muted">{{.Explanation}}</p>
 <form id="events-rule-{{.ID}}" method="post" action="/events/rules/{{.ID}}" class="events-rule-form">
 <input type="hidden" name="revision" value="{{.Revision}}"><label class="check-label"><input type="checkbox" name="enabled" value="1" {{if .Enabled}}checked{{end}}>Правило включено</label>
-{{if eq .ID "failed_logons"}}<label>Порог событий<input type="number" name="threshold" min="1" max="100" value="{{.Threshold}}" required></label>{{else}}<input type="hidden" name="threshold" value="1">{{end}}
-<label>{{if eq .ID "failed_logons"}}Интервал подсчёта{{else}}Интервал объединения{{end}}, минут<input type="number" name="window" min="1" max="120" value="{{.WindowMinutes}}" required></label><button class="btn btn-primary btn-sm" {{if $.Demo}}disabled{{end}}>Сохранить правило</button></form>
+{{if eq .ID "linux_service"}}<label>Критичные службы systemd<textarea name="units" rows="3" maxlength="4096" required>{{.Units}}</textarea><small>До 64 точных имён .service через пробел или запятую</small></label>{{end}}
+{{if .Linux}}<label class="check-label"><input type="checkbox" name="ticket" value="1" {{if .AutoTicket}}checked{{end}}>Создавать внутреннюю заявку</label>
+<label class="check-label"><input type="checkbox" name="email" value="1" {{if .Email}}checked{{end}}>Уведомлять получателей SMTP</label>{{end}}
+{{if .Series}}<label>{{if .Linux}}Порог отказов{{else}}Порог событий{{end}}<input type="number" name="threshold" min="1" max="100" value="{{.Threshold}}" required></label>{{else}}<input type="hidden" name="threshold" value="1">{{end}}
+<label>{{if .Series}}Интервал подсчёта{{else}}Интервал объединения{{end}}, минут<input type="number" name="window" min="1" max="120" value="{{.WindowMinutes}}" required></label><button class="btn btn-primary btn-sm" {{if $.Demo}}disabled{{end}}>Сохранить правило</button></form>
 <details style="margin-top:14px"><summary>Добавить временное исключение</summary><form method="post" action="/events/rules/{{.ID}}/exceptions" class="events-rule-form" style="margin-top:10px">
-<label>Устройство<select name="device"><option value="0">Все устройства</option>{{range $.Devices}}{{if and .Enrolled (not .Linux)}}<option value="{{.ID}}">{{.Hostname}}</option>{{end}}{{end}}</select></label>
-<label>Сопоставлять<select name="scope">{{if eq .ID "failed_logons"}}<option value="account">Учётную запись (ДОМЕН\имя либо имя)</option><option value="ip">IP источника</option>{{else if eq .ID "service_installed"}}<option value="service">Имя службы</option>{{else}}<option value="channel">Очищенный канал</option>{{end}}</select></label>
+<label>Устройство<select name="device"><option value="0">Все устройства</option>{{range $.Devices}}{{if and .Enrolled (eq .Linux $linux)}}<option value="{{.ID}}">{{.Hostname}}</option>{{end}}{{end}}</select></label>
+<label>Сопоставлять<select name="scope">{{if and .Linux .Series}}<option value="account">Имя пользователя Linux</option>{{if ne .ID "linux_sudo"}}<option value="ip">IP источника</option>{{end}}{{else if eq .ID "failed_logons"}}<option value="account">Учётную запись (ДОМЕН\имя либо имя)</option><option value="ip">IP источника</option>{{else if or (eq .ID "service_installed") (eq .ID "linux_service")}}<option value="service">Имя службы</option>{{else}}<option value="channel">Очищенный канал</option>{{end}}</select></label>
 <label>Точное значение<input name="value" maxlength="512" required></label><label>Срок, часов (1–168)<input type="number" name="hours" min="1" max="168" value="24" required></label><label>Причина<input name="reason" maxlength="500" required></label><button class="btn btn-ghost btn-sm" {{if $.Demo}}disabled{{end}}>Добавить исключение</button></form></details>
 </div>{{end}}</div></details>
 <div class="table-wrap" style="margin-top:18px"><table id="events-exceptions"><thead><tr><th>Правило / ПК</th><th>Точное значение</th><th>Действует до</th><th>Причина</th><th></th></tr></thead><tbody>

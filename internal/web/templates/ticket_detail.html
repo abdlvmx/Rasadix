@@ -26,7 +26,7 @@
 <div class="topbar">
   <div>
     <h1>{{.T.Title}} <span class="badge {{statusBadge .T.Status}}">{{statusRu .T.Status}}</span></h1>
-    <div class="sub"><a href="/tickets" style="color:var(--accent)">← Все заявки</a> · код <b>{{.T.Code}}</b> · создана {{.T.Created}}</div>
+    <div class="sub"><a href="/tickets" style="color:var(--accent)">← Все заявки</a> · код <b style="overflow-wrap:anywhere">{{.T.Code}}</b> · создана {{.T.Created}}</div>
   </div>
 </div>
 
@@ -36,6 +36,7 @@
     <div>
       <div class="card">
         <div class="card-title" style="margin-bottom:12px">Описание</div>
+        {{if .FindingID}}<p><a href="/events/findings/{{.FindingID}}">Открыть карточку Events №{{.FindingID}}</a></p>{{end}}
         <div class="tk-desc">{{if .T.Description}}{{.T.Description}}{{else}}<span class="text-muted">—</span>{{end}}</div>
       </div>
 
