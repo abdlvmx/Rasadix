@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"netadmin/internal/config"
+	"rasadix/internal/config"
 )
 
 func TestHTTPSCookiesAreSecureAndHTTPRemainsUsable(t *testing.T) {

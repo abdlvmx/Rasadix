@@ -48,7 +48,7 @@
 <div class="table-wrap"><table id="events-devices"><thead><tr><th>ПК</th><th>Профиль и согласие</th><th>Состояние агента</th><th>Доставка</th></tr></thead><tbody>
 {{range .Devices}}<tr id="events-device-{{.ID}}">
 <td><a href="/devices/{{.ID}}"><b>{{.Hostname}}</b></a><div class="text-muted">{{.IP}}</div>
-{{if not .Enrolled}}<div class="events-health">Агент не зарегистрирован</div>{{else if not .Supported}}<div class="events-health">Сбор событий не поддерживается — установите агент NetAdmin Events</div>{{end}}
+{{if not .Enrolled}}<div class="events-health">Агент не зарегистрирован</div>{{else if not .Supported}}<div class="events-health">Сбор событий не поддерживается — установите агент Rasadix Events</div>{{end}}
 {{if .RegistrationChanged}}<div class="events-health text-red">Регистрация агента изменилась. Для сбора требуется новое согласие администратора.</div>{{end}}</td>
 <td><span class="badge {{if .Policy.Enabled}}badge-green{{else}}badge-gray{{end}}">{{if .Policy.Enabled}}Включён{{else}}Выключен{{end}}</span> {{if eq .Policy.Profile "security"}}System + Security{{else}}System{{end}}
 <details><summary>Настроить сбор</summary>
@@ -64,7 +64,7 @@
 {{if not .Status.LastCollected.IsZero}}<div class="events-health text-muted">Собрано: {{dateTime .Status.LastCollected}}</div>{{end}}</td>
 <td class="events-summary"><span class="badge {{if eq .Health.Level "ok"}}badge-green{{else if eq .Health.Level "error"}}badge-red{{else if eq .Health.Level "warning"}}badge-amber{{else}}badge-gray{{end}}">{{.Health.Title}}</span><div class="events-health">{{.Health.Detail}}</div>
 <div class="events-health">Пропущено за регистрацию: {{.Status.Dropped}} · Очередь: {{sizeMB .Status.QueueBytes}}</div><div class="events-health text-muted">Последняя связь Events: {{if .Status.LastContact.IsZero}}—{{else}}{{dateTime .Status.LastContact}}{{end}}</div><div class="events-health text-muted">Последний сохранённый пакет: {{if .Status.LastReceived.IsZero}}—{{else}}{{dateTime .Status.LastReceived}}{{end}}</div></td>
-</tr>{{else}}<tr><td colspan="4" class="empty">Компьютеров пока нет. Добавьте ПК в инвентарь и зарегистрируйте агент NetAdmin Events.</td></tr>{{end}}
+</tr>{{else}}<tr><td colspan="4" class="empty">Компьютеров пока нет. Добавьте ПК в инвентарь и зарегистрируйте агент Rasadix Events.</td></tr>{{end}}
 </tbody></table></div></div>{{end}}
 {{if eq .Tab "logs"}}<div class="card" style="margin-bottom:18px"><div class="card-header"><span class="card-title">Последние события · до 100 записей</span></div>
 <form method="get" action="/events" class="toolbar events-filter">

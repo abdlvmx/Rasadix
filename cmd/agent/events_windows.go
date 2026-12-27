@@ -19,8 +19,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"netadmin/internal/eventlog"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/eventlog"
+	"rasadix/internal/securityevents"
 )
 
 var readEventLog = eventlog.Read

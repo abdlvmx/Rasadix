@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/agentbin"
-	"netadmin/internal/edition"
+	"rasadix/internal/agentbin"
+	"rasadix/internal/edition"
 )
 
 // Установка агента одной командой.
@@ -160,7 +160,7 @@ func (a *App) EnrollScript(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		// PowerShell выполнит это как скрипт и покажет внятную причину —
 		// иначе человек увидел бы только пустой ответ.
-		fmt.Fprint(w, "throw 'На сервере NetAdmin не загружена сборка агента. "+
+		fmt.Fprint(w, "throw 'На сервере Rasadix не загружена сборка агента. "+
 			"Откройте раздел «Установка ПО» и загрузите файл agent.exe.'\n")
 		return
 	}
@@ -182,10 +182,10 @@ if (-not $pr.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw 'Запустите PowerShell от имени администратора и повторите команду.'
 }
 if (-not $t) {
-  throw 'Не задан токен. Скопируйте команду целиком со страницы «Настройки» сервера NetAdmin.'
+  throw 'Не задан токен. Скопируйте команду целиком со страницы «Настройки» сервера Rasadix.'
 }
 
-$tmp = Join-Path $env:TEMP 'netadmin-agent-setup.exe'
+$tmp = Join-Path $env:TEMP 'rasadix-agent-setup.exe'
 Write-Host 'Загрузка агента...'
 try {
   Invoke-WebRequest -Uri "$srv/agent.exe?sha256=$sha" -OutFile $tmp -UseBasicParsing

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // AgentSoftware — POST /api/agent-software : инвентарь ПО хоста (токен+HMAC+timestamp).

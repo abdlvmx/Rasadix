@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/ingest"
+	"rasadix/internal/config"
+	"rasadix/internal/ingest"
 )
 
 // Подписи сообщений агента работают поверх HTTP и HTTPS.

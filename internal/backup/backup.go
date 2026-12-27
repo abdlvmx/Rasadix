@@ -128,7 +128,7 @@ func Pending(dbPath string) bool {
 	return err == nil
 }
 
-// Verify проверяет, что файл — исправная база NetAdmin.
+// Verify проверяет, что файл — исправная база Rasadix.
 //
 // Проверяются обе стороны: целостность (integrity_check) и то, что это вообще
 // та база — у чужого файла sqlite или у обрезанной копии не окажется таблицы
@@ -161,7 +161,7 @@ func Verify(path string) error {
 
 	var users int
 	if err := d.QueryRow("SELECT COUNT(*) FROM users").Scan(&users); err != nil {
-		return fmt.Errorf("это не база NetAdmin: %w", err)
+		return fmt.Errorf("это не база Rasadix: %w", err)
 	}
 	if users == 0 {
 		return errors.New("в копии нет ни одной учётной записи — восстановление отрезало бы вход")

@@ -4,9 +4,9 @@ import (
 	"log"
 	"net/http"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // recordNetChange фиксирует изменение в сети (new|gone|changed) для истории.

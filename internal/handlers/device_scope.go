@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"net/http"
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 	"strconv"
 	"strings"
 )

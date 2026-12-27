@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/tz"
+	"rasadix/internal/auth"
+	"rasadix/internal/tz"
 )
 
 // допустимые окна (часы)

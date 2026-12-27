@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // AgentServices — POST /api/agent-services : снапшот служб хоста (токен+HMAC+timestamp).

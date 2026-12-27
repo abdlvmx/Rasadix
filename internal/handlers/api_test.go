@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // metricSeries за 30 дней должен объединять свежее сырьё и старые агрегаты.

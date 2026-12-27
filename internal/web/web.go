@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/edition"
-	"netadmin/internal/tz"
+	"rasadix/internal/edition"
+	"rasadix/internal/tz"
 )
 
 //go:embed templates

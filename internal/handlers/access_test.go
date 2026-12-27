@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"netadmin/internal/netaccess"
+	"rasadix/internal/netaccess"
 )
 
 // call прогоняет запрос через полный роутер от имени указанного адреса.

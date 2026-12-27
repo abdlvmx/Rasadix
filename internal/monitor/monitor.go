@@ -34,8 +34,7 @@ func Check(typ, target string) Result {
 	case "http", "https":
 		return checkHTTP(typ, target, start)
 	case "dns":
-		_, err := net.LookupHost(target)
-		return done(start, err == nil, errText(err))
+		return checkDNS(target, start, net.LookupHost)
 	default: // tcp, rdp, smtp, imap — TCP-коннект
 		addr := target
 		if !strings.Contains(addr, ":") {
@@ -49,6 +48,11 @@ func Check(typ, target string) Result {
 		}
 		return done(start, err == nil, errText(err))
 	}
+}
+
+func checkDNS(target string, start time.Time, lookup func(string) ([]string, error)) Result {
+	_, err := lookup(target)
+	return done(start, err == nil, errText(err))
 }
 
 func checkHTTP(typ, target string, start time.Time) Result {

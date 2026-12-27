@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/monitor"
-	"netadmin/internal/notify"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/monitor"
+	"rasadix/internal/notify"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 var checkTypes = map[string]bool{

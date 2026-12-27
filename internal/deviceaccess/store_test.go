@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"netadmin/internal/db"
+	"rasadix/internal/db"
 	"path/filepath"
 	"testing"
 )

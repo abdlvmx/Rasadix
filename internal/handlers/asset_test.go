@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"netadmin/internal/ingest"
+	"rasadix/internal/ingest"
 )
 
 func TestHeartbeatTracksHardwareChanges(t *testing.T) {

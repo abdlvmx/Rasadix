@@ -5,9 +5,9 @@ import (
 	"os"
 	"strings"
 
-	"netadmin/internal/instdir"
-	"netadmin/internal/wincon"
-	"netadmin/internal/winsvc"
+	"rasadix/internal/instdir"
+	"rasadix/internal/wincon"
+	"rasadix/internal/winsvc"
 )
 
 // Установка агента диалогом.
@@ -162,7 +162,7 @@ func runInteractiveSetup() {
 	}
 	fmt.Println()
 	fmt.Println("  ──────────────────────────────────────────────────────────")
-	fmt.Println("  NetAdmin — установка агента")
+	fmt.Println("  Rasadix — установка агента")
 	fmt.Println("  ──────────────────────────────────────────────────────────")
 	fmt.Println()
 

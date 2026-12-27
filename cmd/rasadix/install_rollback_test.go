@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"netadmin/internal/db"
-	"netadmin/internal/installtxn"
+	"rasadix/internal/db"
+	"rasadix/internal/installtxn"
 )
 
 // A new build can change the schema before failing to bind its HTTP port.

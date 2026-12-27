@@ -1,4 +1,4 @@
-// Команда netadmin — HTTP-сервер NetAdmin (Go-порт).
+// Команда rasadix — HTTP-сервер Rasadix (Go-порт).
 package main
 
 import (
@@ -17,34 +17,35 @@ import (
 	"syscall"
 	"time"
 
-	"netadmin/internal/agentbin"
-	"netadmin/internal/auth"
-	"netadmin/internal/backup"
-	"netadmin/internal/config"
-	"netadmin/internal/db"
-	"netadmin/internal/demo"
-	"netadmin/internal/edition"
-	"netadmin/internal/handlers"
-	"netadmin/internal/ingest"
-	"netadmin/internal/netaccess"
-	"netadmin/internal/netiface"
-	"netadmin/internal/notify"
-	"netadmin/internal/tz"
-	"netadmin/internal/version"
-	"netadmin/internal/web"
-	"netadmin/internal/winsvc"
+	"rasadix/internal/agentbin"
+	"rasadix/internal/auth"
+	"rasadix/internal/backup"
+	"rasadix/internal/config"
+	"rasadix/internal/db"
+	"rasadix/internal/demo"
+	"rasadix/internal/edition"
+	"rasadix/internal/handlers"
+	"rasadix/internal/ingest"
+	"rasadix/internal/netaccess"
+	"rasadix/internal/netiface"
+	"rasadix/internal/notify"
+	"rasadix/internal/tz"
+	"rasadix/internal/version"
+	"rasadix/internal/web"
+	"rasadix/internal/winsvc"
 )
 
 func main() {
+	setInstalledDataDir()
 	demoMode := flag.Bool("demo", false,
 		"витрина: временная база с вымышленными данными, сеть не сканируется")
 	install := flag.Bool("install", false,
-		"установить службу Windows и запустить её (права запросит Windows)")
+		"установить и запустить службу")
 	uninstall := flag.Bool("uninstall", false,
-		"остановить и удалить службу Windows (данные сохраняются)")
-	status := flag.Bool("status", false, "показать состояние службы Windows")
+		"остановить и удалить службу (данные сохраняются)")
+	status := flag.Bool("status", false, "показать состояние службы")
 	restart := flag.Bool("restart", false,
-		"перезапустить службу Windows (применить изменения настроек или восстановление)")
+		"перезапустить службу (применить изменения настроек или восстановление)")
 	firewall := flag.Bool("firewall", false,
 		"при установке открыть порт 8765 в брандмауэре без вопросов")
 	noFirewall := flag.Bool("no-firewall", false,
@@ -58,7 +59,27 @@ func main() {
 	resetUser := flag.String("user", "",
 		"для -reset-password: чей пароль менять, если администраторов несколько")
 	welcome := flag.Bool("welcome", false, "открыть понятный мастер запуска в браузере")
+	waitService := flag.String("wait-service", "", "проверить запуск службы после указанного времени UTC")
+	healthCheck := flag.Bool("healthcheck", false, "однократно проверить готовность работающего сервера и базы")
 	flag.Parse()
+	if *healthCheck {
+		dir := config.DataDir()
+		if runtime.GOOS == "windows" {
+			dir = installDir()
+		}
+		if _, err := probeRunningServer(dir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *waitService != "" {
+		if err := verifyNativeServer(*waitService); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *showEdition {
 		fmt.Println(edition.ID)
 		return
@@ -73,7 +94,7 @@ func main() {
 		return
 	}
 	if *welcome && (flag.NFlag() != 1 || flag.NArg() != 0) {
-		fmt.Println("Мастер запуска открывается командой netadmin.exe -welcome без других аргументов.")
+		fmt.Println("Мастер запуска открывается командой rasadix.exe -welcome без других аргументов.")
 		holdWindow()
 		os.Exit(1)
 	}
@@ -113,7 +134,9 @@ func main() {
 	// и -status, и он должен быть один во всех ответах. Отказ не смертелен:
 	// сервер работает в зоне самой машины и жалуется в журнал — показывать
 	// местное время с жалобой честнее, чем чужое молча.
-	if installationGuardErr == nil && !*install && !*uninstall && !*restart {
+	// На Unix статус запрашивается у менеджера служб. Загрузка настроек
+	// создала бы новый config.json рядом с распакованным установщиком.
+	if installationGuardErr == nil && !*install && !*uninstall && !*restart && (!*status || runtime.GOOS == "windows") {
 		zone := ""
 		if !*demoMode && config.ValidateFile() == nil {
 			zone = config.Load().Timezone
@@ -133,7 +156,7 @@ func main() {
 		// пароля обычный сервер — худший из возможных ответов: человек решит,
 		// что пароль сменён.
 		fmt.Println("ОШИБКА: -user задаётся вместе с -reset-password. " +
-			"Пароль меняет netadmin.exe -reset-password -user=" + *resetUser)
+			"Пароль меняет rasadix.exe -reset-password -user=" + *resetUser)
 		holdWindow()
 		os.Exit(1)
 	case *restart:
@@ -282,12 +305,12 @@ func firewallArgs(fw firewallChoice) []string {
 // кода, в журнале остаётся «terminated unexpectedly», а настроенные действия
 // восстановления загоняют службу в цикл перезапусков без единой строки о
 // причине.
-// консольный запуск, и службу Windows.
+// консольный запуск, и службу.
 func serve(demoMode bool, stop <-chan struct{}) error {
 	// Демо-режим готовится до открытия базы: каталог данных выбирается по
 	// переменной окружения, и подменить его позже уже нельзя.
 	if demoMode {
-		dir, err := os.MkdirTemp("", "netadmin-demo-")
+		dir, err := os.MkdirTemp("", "rasadix-demo-")
 		if err != nil {
 			return fmt.Errorf("демо-режим: не удалось создать временный каталог: %w", err)
 		}
@@ -397,7 +420,7 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 		InstallAgent: localAgentInstaller(),
 		// Запущен ли сервер службой — первый вопрос чек-листа первых шагов:
 		// сервер из консоли закрывается вместе с окном.
-		IsService: winsvc.IsService(),
+		IsService: managedServer(),
 	}
 	closeEvents, err := app.StartEvents(config.DataDir())
 	if err != nil {
@@ -484,7 +507,7 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 
 	// Браузер открываем только при запуске из консоли: у службы нет рабочего
 	// стола, и rundll32 от имени SYSTEM ничего не показал бы никому.
-	if os.Getenv("NETADMIN_NO_BROWSER") == "" && !winsvc.IsService() {
+	if os.Getenv("NETADMIN_NO_BROWSER") == "" && !managedServer() {
 		go openBrowser(panelURL)
 	}
 
@@ -492,8 +515,8 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 	// Прежде и ему доставались строки с отметками времени: работающий сервер
 	// выглядел как отладочный вывод, и даже то, что окно закрывать нельзя,
 	// приходилось угадывать.
-	if winsvc.IsService() {
-		log.Printf("NetAdmin слушает %s (UI: %s)", listenAddr, panelURL)
+	if managedServer() {
+		log.Printf("Rasadix слушает %s (UI: %s)", listenAddr, panelURL)
 		log.Printf("Доступ разрешён с адресов: %s (источник: %s)", allow, allowSet.Source)
 		if allow.Unrestricted() && !transport.Enabled() {
 			log.Print("ВНИМАНИЕ: ограничение по подсетям снято, сервер обслуживает " +
@@ -532,8 +555,12 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 		IdleTimeout:    2 * time.Minute,
 		MaxHeaderBytes: 1 << 20,
 	}
-	if winsvc.IsService() {
-		if err := saveServerRuntime(installDir(), listenAddr, transport); err != nil {
+	if managedServer() {
+		dir := config.DataDir()
+		if winsvc.IsService() {
+			dir = installDir()
+		}
+		if err := saveServerRuntime(dir, listenAddr, transport); err != nil {
 			log.Printf("не удалось сохранить адрес службы для проверки установки: %v", err)
 		}
 	}
@@ -551,7 +578,7 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 		}
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			failed <- fmt.Errorf("не удалось занять адрес %s: %w.\n"+
-				"Порт занят другой программой или другой копией NetAdmin. Освободите его "+
+				"Порт занят другой программой или другой копией Rasadix. Освободите его "+
 				"или задайте другой адрес: listen_addr в config.json.", listenAddr, err)
 		}
 	}()
@@ -604,7 +631,7 @@ func warnStaleAgent() {
 	fmt.Printf("  а сам сервер — из %s. Собрано не в том порядке.\n", server.Short())
 	fmt.Println("  Пересоберите:")
 	fmt.Println("      go build -o internal/agentbin/bin/agent.exe ./cmd/agent")
-	fmt.Println("      go build -o netadmin.exe ./cmd/netadmin")
+	fmt.Println("      go build -o rasadix.exe ./cmd/rasadix")
 }
 
 // runBackups снимает копии базы по расписанию из настроек.
@@ -752,4 +779,8 @@ func launchBrowser(url string) error {
 		return err
 	}
 	return cmd.Process.Release()
+}
+
+func managedServer() bool {
+	return winsvc.IsService() || (runtime.GOOS != "windows" && os.Getenv("RASADIX_SERVICE") == "1")
 }

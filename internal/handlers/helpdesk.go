@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/config"
-	"netadmin/internal/notify"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/config"
+	"rasadix/internal/notify"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // Публичный портал заявок (/help) — без логина, для сотрудников организации.

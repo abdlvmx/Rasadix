@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/db"
+	"rasadix/internal/config"
+	"rasadix/internal/db"
 )
 
 // newTestApp поднимает App с реальной схемой во временном файле БД.

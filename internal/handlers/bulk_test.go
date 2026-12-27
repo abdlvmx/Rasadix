@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // sessionFor заводит пользователя с нужной ролью и возвращает cookie сессии.

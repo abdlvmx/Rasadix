@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 func mfaRequest(a *App, method, path string, form url.Values, cookies ...*http.Cookie) *httptest.ResponseRecorder {

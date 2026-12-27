@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"debug/buildinfo"
 
-	"netadmin/internal/edition"
+	"rasadix/internal/edition"
 )
 
 // EmbeddedEdition reports the actual embedded file, including mismatches.

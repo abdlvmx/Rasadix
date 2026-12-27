@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/diagnostics"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/diagnostics"
 )
 
 func diagnosticRequest(t *testing.T, a *App, role string, handler http.HandlerFunc) *httptest.ResponseRecorder {

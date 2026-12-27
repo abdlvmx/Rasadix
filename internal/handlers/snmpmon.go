@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/notify"
-	"netadmin/internal/snmp"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/notify"
+	"rasadix/internal/snmp"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 const snmpTimeout = 2 * time.Second
@@ -232,13 +232,13 @@ func (a *App) reportSupplyState(id int64, kind, ip, label string, det snmpDetail
 		text := label + " (" + ip + "): " + strings.Join(msgs, ", ")
 		a.DB.Exec(`INSERT INTO events (hostname, source, severity, category, message)
 			VALUES (?,?, 'warning','snmp', ?)`, label, "monitor", text)
-		notify.Message("NetAdmin: " + text)
+		notify.Message("Rasadix: " + text)
 		a.DB.Exec("UPDATE snmp_devices SET supply_alert=1 WHERE id=?", id)
 	case len(msgs) == 0 && was == 1:
 		text := label + " (" + ip + "): состояние в норме"
 		a.DB.Exec(`INSERT INTO events (hostname, source, severity, category, message)
 			VALUES (?,?, 'info','snmp', ?)`, label, "monitor", text)
-		notify.Message("NetAdmin: " + text)
+		notify.Message("Rasadix: " + text)
 		a.DB.Exec("UPDATE snmp_devices SET supply_alert=0 WHERE id=?", id)
 	}
 }

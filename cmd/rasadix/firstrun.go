@@ -2,14 +2,15 @@ package main
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 
-	"netadmin/internal/config"
-	"netadmin/internal/demo"
-	"netadmin/internal/netaccess"
-	"netadmin/internal/tz"
-	"netadmin/internal/version"
-	"netadmin/internal/wincon"
+	"rasadix/internal/config"
+	"rasadix/internal/demo"
+	"rasadix/internal/netaccess"
+	"rasadix/internal/tz"
+	"rasadix/internal/version"
+	"rasadix/internal/wincon"
 )
 
 // Запуск двойным щелчком.
@@ -37,7 +38,7 @@ const (
 // кто просто жмёт Enter, хочет посмотреть, а не настраивать.
 func askFirstRun() firstRunChoice {
 	fmt.Println()
-	fmt.Println("  NetAdmin — учёт и мониторинг сети")
+	fmt.Println("  Rasadix — учёт и мониторинг сети")
 	fmt.Println()
 	fmt.Println("  1  Посмотреть на примере — вымышленные данные, вашу сеть не трогаем")
 	fmt.Println("  2  Настроить для своей организации")
@@ -74,7 +75,7 @@ func bannerRule() { fmt.Println("  " + strings.Repeat("─", bannerWidth)) }
 func printDemoBanner(port string) {
 	fmt.Println()
 	bannerRule()
-	fmt.Println("  NetAdmin — демонстрационный режим")
+	fmt.Println("  Rasadix — демонстрационный режим")
 	bannerRule()
 	fmt.Println()
 	fmt.Printf("  Версия:    %s\n", version.Full())
@@ -84,9 +85,11 @@ func printDemoBanner(port string) {
 	fmt.Println("  Все устройства, сотрудники и заявки вымышлены. Ваша сеть не")
 	fmt.Println("  сканируется, письма не отправляются, база временная и удалится.")
 	fmt.Println()
-	fmt.Println("  Понравилось? Установите для своей организации:")
-	fmt.Println("      netadmin.exe -install")
-	fmt.Println()
+	if runtime.GOOS == "windows" {
+		fmt.Println("  Понравилось? Установите для своей организации:")
+		fmt.Println("      rasadix.exe -install")
+		fmt.Println()
+	}
 	fmt.Println("  Остановить — Ctrl+C. Пока смотрите, окно не закрывайте.")
 	fmt.Println()
 }
@@ -104,7 +107,7 @@ func printServerBanner(port string, allow netaccess.List, allowSource string) {
 func printServerBannerForURL(port string, allow netaccess.List, allowSource, panelURL string, encrypted bool) {
 	fmt.Println()
 	bannerRule()
-	fmt.Println("  NetAdmin работает")
+	fmt.Println("  Rasadix работает")
 	bannerRule()
 	fmt.Println()
 	fmt.Printf("  Версия:    %s\n", version.Full())
@@ -149,7 +152,9 @@ func printServerBannerForURL(port string, allow netaccess.List, allowSource, pan
 	fmt.Println("  Не закрывайте это окно: сервер работает, пока оно открыто.")
 	fmt.Println("  Остановить — Ctrl+C.")
 	fmt.Println()
-	fmt.Println("  Чтобы работал постоянно и запускался сам:")
-	fmt.Println("      netadmin.exe -install")
-	fmt.Println()
+	if runtime.GOOS == "windows" {
+		fmt.Println("  Чтобы работал постоянно и запускался сам:")
+		fmt.Println("      rasadix.exe -install")
+		fmt.Println()
+	}
 }

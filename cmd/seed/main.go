@@ -3,7 +3,7 @@
 // Инструмент разработчика: заполняет пустую базу правдоподобными данными,
 // чтобы страницы можно было смотреть не на пустых таблицах. В поставку
 // не входит и на рабочей базе не запускается. Сами данные живут в
-// internal/demo — тот же набор показывает `netadmin -demo`.
+// internal/demo — тот же набор показывает `rasadix -demo`.
 package main
 
 import (
@@ -16,9 +16,9 @@ import (
 	"syscall"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/db"
-	"netadmin/internal/demo"
+	"rasadix/internal/config"
+	"rasadix/internal/db"
+	"rasadix/internal/demo"
 )
 
 func main() {

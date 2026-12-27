@@ -8,13 +8,13 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/db"
-	"netadmin/internal/wincon"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/db"
+	"rasadix/internal/wincon"
 )
 
-// Восстановление доступа: `netadmin.exe -reset-password`.
+// Восстановление доступа: `rasadix.exe -reset-password`.
 //
 // Единственный администратор, забывший пароль, до сих пор оставался с
 // работающим сервером, в который нельзя войти. Пароли хранятся хешами, сбросить

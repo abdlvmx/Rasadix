@@ -61,7 +61,7 @@ func TestReleaseStampsVersion(t *testing.T) {
 
 	// Полный путь символа: при переименовании пакета ключ -X молча перестаёт
 	// что-либо задавать — линковщик о промахе не сообщает.
-	const symbol = "-X netadmin/internal/version.Value="
+	const symbol = "-X rasadix/internal/version.Value="
 	if !strings.Contains(helper, symbol+"$Version") {
 		t.Fatalf("в build-windows.ps1 нет %q с переданной версией — релиз уйдёт с версией по умолчанию (%s)",
 			symbol, Value)
@@ -69,7 +69,7 @@ func TestReleaseStampsVersion(t *testing.T) {
 
 	// Оба бинарника собираются с одними ключами: разошедшись, сервер и агент
 	// стали бы называть разные версии одной и той же сборки.
-	for _, cmd := range []string{"./cmd/agent", "./cmd/netadmin"} {
+	for _, cmd := range []string{"./cmd/agent", "./cmd/rasadix"} {
 		line := buildLine(helper, cmd)
 		if line == "" {
 			t.Errorf("в build-windows.ps1 не найдена сборка %s", cmd)

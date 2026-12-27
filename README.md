@@ -1,21 +1,61 @@
-# NetAdmin
+# Rasadix
 
 [![Release](https://img.shields.io/github/v/release/abdlvmx/NetAdmin?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C&color=0078D6)](https://github.com/abdlvmx/NetAdmin/releases/latest)
 [![CI](https://github.com/abdlvmx/NetAdmin/actions/workflows/ci.yml/badge.svg)](https://github.com/abdlvmx/NetAdmin/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/Go-1.26.6%2B-00ADD8?logo=go&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-0078D6)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![No external deps](https://img.shields.io/badge/dependencies-none%20at%20runtime-blue)
 
-Учёт и мониторинг ИТ-инфраструктуры для организации **без домена**. Один статичный
-`.exe` — сервер с веб-интерфейсом, плюс лёгкий агент для устройств. Без cgo, без
-Python, без внешних служб: шаблоны, статика и база лежат внутри бинарника или рядом
-с ним.
+Rasadix помогает вести учёт и мониторинг ИТ-инфраструктуры без домена.
+Сервер с веб-панелью и агент работают на **Linux, Windows и macOS**.
+Один сервер может обслуживать устройства с разными ОС. Отдельная СУБД не нужна.
+
+**[Установка сервера и агента, команды и различия между ОС](docs/platforms.md)**.
+Для Linux доступны сборки x64 и ARM64 с установкой через systemd, для macOS —
+Intel и Apple Silicon с запуском при входе пользователя. На Windows доступны
+мастер настройки и системные службы.
+
+**Сервер в Docker Compose на Linux** запускается из корня проекта одной командой.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Создайте администратора на [локальной панели](http://127.0.0.1:8765).
+Данные сохраняются в томе `rasadix_data`. После получения новой версии запустите
+`sh scripts/compose-update.sh` для обновления с полной копией данных.
+[Удалённый доступ, HTTPS, Events и восстановление](docs/docker.md).
+
+**Rasadix — новое имя NetAdmin.** В выпусках до v1.3.0 включительно ищите
+архивы `NetAdmin-*.zip` и запускайте `netadmin.exe`. Ниже указаны имена
+для сборок Rasadix. [Совместимость и план развития](docs/rasadix.md).
+
+**Демо на macOS и Linux** можно запустить из корня проекта с Go 1.26.6 или новее.
+Для редакции Events добавьте `-tags securityevents` после `go run`.
+
+```sh
+NETADMIN_ADDR=127.0.0.1:8765 go run ./cmd/rasadix -demo
+```
+
+Откройте [локальную панель](http://127.0.0.1:8765) и войдите как
+`admin` с паролем `Parol12345`. При остановке через Ctrl+C временная база
+удаляется.
+
+**Сборка комплектов** требует Go и Python 3.11+. Из корня проекта выполните
+
+```sh
+python3 scripts/build-platforms.py --version 1.3.0-rasadix.dev --targets linux-amd64 linux-arm64 windows-amd64
+```
+
+На Mac с Xcode Command Line Tools можно добавить `darwin-arm64 darwin-amd64`
+в конец команды. В `dist/platforms` появятся архивы обеих редакций и контрольные
+суммы для выбранных платформ. Для одной редакции укажите `--edition standard`
+или `--edition events`.
 
 **[Скачать готовый комплект для Windows](https://github.com/abdlvmx/NetAdmin/releases/latest)**
 
-1. В Releases выберите **NetAdmin-Windows-x64.zip** или **NetAdmin-Events-Windows-x64.zip**, скачайте и выберите **«Извлечь всё»**.
-2. Откройте **netadmin.exe** двойным щелчком.
+1. В Releases выберите **Rasadix-Windows-x64.zip** или **Rasadix-Events-Windows-x64.zip**, скачайте и выберите **«Извлечь всё»**.
+2. Откройте **rasadix.exe** двойным щелчком.
 3. В мастере выберите **демо**, **настройку сервера** или **подключение компьютера**.
 
 Ничего доустанавливать не нужно. Для первого знакомства выберите демо — откроется
@@ -24,7 +64,7 @@ Python, без внешних служб: шаблоны, статика и ба
 Кнопка GitHub **Code → Download ZIP** скачивает исходный код; готовая программа
 находится по ссылке выше и в разделе [Releases](https://github.com/abdlvmx/NetAdmin/releases/latest).
 
-В исходниках также доступна отдельная редакция **NetAdmin Events** с ограниченным
+В исходниках также доступна отдельная редакция **Rasadix Events** с ограниченным
 сбором и просмотром журналов Windows. Сбор выключен по умолчанию; администратор
 выбирает ПК после настройки HTTPS. [Описание Events](docs/events.md) и
 [сборка двух комплектов](docs/events-builds.md). Доступны контроль доставки,
@@ -36,7 +76,7 @@ Python, без внешних служб: шаблоны, статика и ба
 ![Дашборд](screenshots/дашборд.png)
 
 <sub>Здесь и далее скриншоты сняты на вымышленных данных — тех же, что показывает
-`netadmin.exe -demo`. Реальных сведений организации на них нет.</sub>
+`rasadix.exe -demo`. Реальных сведений организации на них нет.</sub>
 
 ## Зачем
 
@@ -92,7 +132,7 @@ Python, без внешних служб: шаблоны, статика и ба
 
 ## Попробовать
 
-Извлеките скачанный комплект и откройте `netadmin.exe` двойным щелчком.
+Извлеките скачанный комплект и откройте `rasadix.exe` двойным щелчком.
 В открывшемся в браузере мастере выберите **«Посмотреть демо»** — получите
 готовую панель на вымышленных данных: девять устройств, сотрудники, заявки,
 история метрик, проблемные диски. Вход — `admin` / `Parol12345`.
@@ -105,7 +145,7 @@ Python, без внешних служб: шаблоны, статика и ба
 
 ## Установка
 
-Откройте `netadmin.exe` двойным щелчком и выберите **«Настроить сервер»**.
+Откройте `rasadix.exe` двойным щелчком и выберите **«Настроить сервер»**.
 Нажмите **«Установить для постоянной работы»**: Windows запросит права, сервер
 установится службой, затем откроется панель для создания администратора.
 Кнопка **«Запустить сейчас»** запускает сервер без установки службы; его окно
@@ -119,7 +159,7 @@ Python, без внешних служб: шаблоны, статика и ба
 # 1. Установка сервера — Windows сама спросит права.
 #    Сервер станет службой, база уедет в C:\ProgramData\NetAdmin,
 #    установщик предложит открыть порт 8765 в брандмауэре.
-.\netadmin.exe -install
+.\rasadix.exe -install
 
 # 2. Откроется браузер: создайте администратора.
 #    Дальше дашборд сам ведёт по шагам — карточка «Начать работу»
@@ -130,7 +170,7 @@ Python, без внешних служб: шаблоны, статика и ба
 powershell -c "$t='ТОКЕН'; irm http://192.168.1.10:8765/enroll.ps1 | iex"
 ```
 
-Агент едет внутри `netadmin.exe`: сервер отдаёт его сам, загружать ничего не
+Агент едет внутри `rasadix.exe`: сервер отдаёт его сам, загружать ничего не
 нужно. Скрипт скачивает агента с вашего же сервера, сверяет контрольную сумму,
 ставит службой и регистрирует устройство.
 
@@ -158,20 +198,20 @@ powershell -c "$t='ТОКЕН'; irm http://192.168.1.10:8765/enroll.ps1 | iex"
 
 | Команда | Сервер | Агент |
 |---|---|---|
-| Установить службой | `netadmin.exe -install` | `agent.exe -install -server=… -token=…` |
-| Удалить службу | `netadmin.exe -uninstall` | `agent.exe -uninstall` |
-| Состояние | `netadmin.exe -status` | `agent.exe -check` |
-| Перезапустить | `netadmin.exe -restart` | — |
-| Версия сборки | `netadmin.exe -version` | `agent.exe -version` |
-| Открыть мастер запуска | `netadmin.exe -welcome` | — |
-| Задать пароль администратору | `netadmin.exe -reset-password` | — |
+| Установить службой | `rasadix.exe -install` | `agent.exe -install -server=… -token=…` |
+| Удалить службу | `rasadix.exe -uninstall` | `agent.exe -uninstall` |
+| Состояние | `rasadix.exe -status` | `agent.exe -check` |
+| Перезапустить | `rasadix.exe -restart` | — |
+| Версия сборки | `rasadix.exe -version` | `agent.exe -version` |
+| Открыть мастер запуска | `rasadix.exe -welcome` | — |
+| Задать пароль администратору | `rasadix.exe -reset-password` | — |
 
 Версия у сервера и агента общая: собираются они вместе и уезжают одним релизом.
 К номеру приписана ревизия исходников — ту же строку показывают «Настройки»
 и первая строка журнала службы, и её стоит прикладывать к сообщению об ошибке.
 
 **Забыт пароль единственного администратора.** Сбросить его через интерфейс
-некому, поэтому это делается с консоли сервера: `netadmin.exe -reset-password`
+некому, поэтому это делается с консоли сервера: `rasadix.exe -reset-password`
 спросит, кому и какой пароль задать. Права запросит Windows — база лежит там,
 куда пускают только администраторов машины. Прежние сессии закрываются,
 действие остаётся в журнале.
@@ -205,12 +245,12 @@ powershell -c "$t='ТОКЕН'; irm http://192.168.1.10:8765/enroll.ps1 | iex"
 <details>
 <summary>Сборка из исходников</summary>
 
-Нужен Go 1.26.6 или новее — версия зафиксирована в `go.mod`. Ни cgo, ни Python,
-ни внешних служб; зависимости тянутся модулями:
+Для комплекта Windows выполните команды в PowerShell на Windows.
+Нужен Go 1.26.6 или новее. Зависимости загрузятся автоматически.
 
 ```powershell
 go build -o internal/agentbin/bin/agent.exe ./cmd/agent
-go build -o netadmin.exe ./cmd/netadmin
+go build -o rasadix.exe ./cmd/rasadix
 Copy-Item internal/agentbin/bin/agent.exe agent.exe
 ```
 
@@ -257,7 +297,7 @@ Copy-Item internal/agentbin/bin/agent.exe agent.exe
 - [HTTPS](docs/https.md) — сертификат, доверие на ПК и переход с HTTP
 - [Удалённые задачи](docs/agent-tasks.md) — доставка, таймауты, отмена и перезапуски
 - [Центр заданий](docs/task-center.md) — массовые действия, прогресс и повтор ошибок
-- [NetAdmin Events](docs/events.md) — отдельная редакция, выбор ПК и сбор Windows
+- [Rasadix Events](docs/events.md) — отдельная редакция, выбор ПК и сбор Windows
 - [Группы устройств](docs/device-groups.md) — назначение ПК и доступ специалистов
 
 ## Структура проекта
@@ -265,7 +305,7 @@ Copy-Item internal/agentbin/bin/agent.exe agent.exe
 ```
 .
 ├── cmd/
-│   ├── netadmin/      точка входа сервера (HTTP, фоновые задачи)
+│   ├── rasadix/       точка входа сервера (HTTP, фоновые задачи)
 │   ├── agent/         агент: метрики и инвентарь ПО, служб, автозагрузки, задач
 │   ├── seed/          инструмент разработчика: наполнение базы для просмотра интерфейса
 │   └── icongen/       инструмент разработчика: значок продукта (.exe, вкладка браузера)

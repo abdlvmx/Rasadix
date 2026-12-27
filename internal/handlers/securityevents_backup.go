@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/securityevents"
 )
 
 type eventsBackupPanel struct {

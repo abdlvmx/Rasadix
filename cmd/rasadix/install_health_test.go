@@ -61,7 +61,7 @@ func TestInstalledServerHealthURLRejectsCorruptConfiguration(t *testing.T) {
 	}
 }
 
-// Another NetAdmin process answering the same port must not make a failed
+// Another Rasadix process answering the same port must not make a failed
 // candidate installation look healthy, even when both builds share a version.
 func TestCheckServerHealthRequiresReadyBodyVersionAndServiceProcess(t *testing.T) {
 	const wantVersion = "1.2.3"

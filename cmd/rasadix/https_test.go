@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/version"
+	"rasadix/internal/config"
+	"rasadix/internal/version"
 )
 
 func TestHTTPSHealthPinsConfiguredCertificateAndDialsLocalListener(t *testing.T) {

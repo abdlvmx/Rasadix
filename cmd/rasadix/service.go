@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/agentbin"
-	"netadmin/internal/installtxn"
-	"netadmin/internal/instdir"
-	"netadmin/internal/tz"
-	"netadmin/internal/version"
-	"netadmin/internal/winsvc"
+	"rasadix/internal/agentbin"
+	"rasadix/internal/installtxn"
+	"rasadix/internal/instdir"
+	"rasadix/internal/tz"
+	"rasadix/internal/version"
+	"rasadix/internal/winsvc"
 )
 
 // Имя и описание службы. Имя видно в services.msc и в `sc query`, поэтому
@@ -28,8 +28,8 @@ import (
 // вместо замены первой.
 const (
 	serviceName        = "NetAdmin"
-	serviceDisplayName = "NetAdmin — учёт и мониторинг сети"
-	serviceDescription = "Сервер NetAdmin: веб-интерфейс, приём данных от агентов, " +
+	serviceDisplayName = "Rasadix — учёт и мониторинг сети"
+	serviceDescription = "Сервер Rasadix: веб-интерфейс, приём данных от агентов, " +
 		"мониторинг сервисов и портал заявок."
 	// logMaxBytes — при каком размере журнал службы уезжает в .old.
 	// У службы нет консоли, журнал — единственный способ понять, что случилось,
@@ -45,12 +45,16 @@ const (
 // Каталог общий с агентом, поэтому и путь, и права на него живут в одном месте.
 func installDir() string { return instdir.Path() }
 
+// Имя файла службы оставляем прежним для обновления и отката NetAdmin.
 func serviceExePath() string { return filepath.Join(installDir(), "netadmin.exe") }
 
 // installServer копирует сервер в постоянный каталог и регистрирует службу.
 func installServer(firewall firewallChoice) error {
 	if runtime.GOOS != "windows" {
-		return fmt.Errorf("установка службой доступна только в Windows")
+		if firewall == firewallYes {
+			return fmt.Errorf("-firewall доступен только в Windows")
+		}
+		return nativeService("install")
 	}
 
 	src, err := os.Executable()
@@ -185,7 +189,7 @@ func installServer(firewall firewallChoice) error {
 		log.Printf("ярлык на рабочем столе не создан: %v", err) // не повод считать установку неудачной
 	}
 
-	fmt.Println("Служба NetAdmin установлена; веб-интерфейс и база подтвердили готовность.")
+	fmt.Println("Служба Rasadix установлена; веб-интерфейс и база подтвердили готовность.")
 	fmt.Printf("  Версия:             %s\n", version.Full())
 	fmt.Printf("  Программа:          %s\n", dir)
 	fmt.Printf("  База и настройки:   %s\n", dataDir)
@@ -203,7 +207,7 @@ func installServer(firewall firewallChoice) error {
 	applyFirewall(firewall, address.Port())
 
 	fmt.Println()
-	fmt.Println("Состояние: netadmin.exe -status     Удалить: netadmin.exe -uninstall")
+	fmt.Println("Состояние: rasadix.exe -status     Удалить: rasadix.exe -uninstall")
 	if ownsConsole() && os.Getenv("NETADMIN_NO_BROWSER") == "" {
 		openBrowser(panelURL)
 	}
@@ -232,7 +236,7 @@ func applyFirewall(choice firewallChoice, port string) {
 	switch choice {
 	case firewallNo:
 		fmt.Printf("Порт %s в брандмауэре не открыт — агенты с других машин не подключатся.\n", port)
-		fmt.Println("Открыть позже: netadmin.exe -install -firewall")
+		fmt.Println("Открыть позже: rasadix.exe -install -firewall")
 		return
 	case firewallAsk:
 		fmt.Println("Чтобы агенты с других компьютеров достучались до сервера, нужно открыть")
@@ -242,7 +246,7 @@ func applyFirewall(choice firewallChoice, port string) {
 	}
 
 	if !open {
-		fmt.Println("Порт не открыт. Открыть позже: netadmin.exe -install -firewall")
+		fmt.Println("Порт не открыт. Открыть позже: rasadix.exe -install -firewall")
 		return
 	}
 	if err := openFirewallPort(port); err != nil {
@@ -262,21 +266,21 @@ func applyFirewall(choice firewallChoice, port string) {
 // накопленных данных вместе со службой — не то, чего ждут от -uninstall.
 func uninstallServer() error {
 	if runtime.GOOS != "windows" {
-		return fmt.Errorf("служба Windows на этой системе не используется")
+		return nativeService("uninstall")
 	}
 	if err := winsvc.Uninstall(serviceName); err != nil {
 		return err
 	}
 	_ = os.Remove(shortcutPath())
 
-	fmt.Println("Служба NetAdmin остановлена и удалена.")
+	fmt.Println("Служба Rasadix остановлена и удалена.")
 	fmt.Printf("Данные остались в %s — удалите каталог вручную, если они больше не нужны.\n", installDir())
 	return nil
 }
 
 func printServerStatus() error {
 	if runtime.GOOS != "windows" {
-		return fmt.Errorf("служба Windows на этой системе не используется")
+		return nativeService("status")
 	}
 	state, err := winsvc.State(serviceName)
 	if err != nil {
@@ -288,7 +292,7 @@ func printServerStatus() error {
 	fmt.Printf("  Версия:  %s\n", version.Full())
 	fmt.Printf("  Время:   %s\n", tz.Label())
 	if state == winsvc.StateNotInstalled {
-		fmt.Println("Установить: netadmin.exe -install (от имени администратора)")
+		fmt.Println("Установить: rasadix.exe -install (от имени администратора)")
 		return nil
 	}
 	fmt.Printf("  Каталог: %s\n", installDir())
@@ -315,7 +319,7 @@ func startServiceLog() {
 	// Первой строкой — какая это сборка. Журнал службы — единственный след
 	// происходившего, и разбирать его, не зная версии, значит гадать, к какому
 	// коду относятся сообщения. Заодно строка отмечает границу перезапуска.
-	log.Printf("NetAdmin %s запускается", version.Full())
+	log.Printf("Rasadix %s запускается", version.Full())
 }
 
 // shortcutPath — ярлык на общем рабочем столе. Формат .url выбран вместо .lnk
@@ -326,7 +330,12 @@ func shortcutPath() string {
 	if pub == "" {
 		pub = `C:\Users\Public`
 	}
-	return filepath.Join(pub, "Desktop", "NetAdmin.url")
+	// При обновлении сохраняем существующий ярлык, чтобы не создать второй.
+	legacy := filepath.Join(pub, "Desktop", "NetAdmin.url")
+	if _, err := os.Lstat(legacy); err == nil {
+		return legacy
+	}
+	return filepath.Join(pub, "Desktop", "Rasadix.url")
 }
 
 func writeShortcut(url string) error {
@@ -336,7 +345,7 @@ func writeShortcut(url string) error {
 // shortcutBody — содержимое ярлыка.
 //
 // Значок задан явно: без IconFile Windows рисует .url значком браузера по
-// умолчанию, и NetAdmin лежит на рабочем столе неотличимо от случайной
+// умолчанию, и Rasadix лежит на рабочем столе неотличимо от случайной
 // закладки. Берём его из установленного .exe — значок там уже есть
 // (см. cmd/icongen), класть рядом отдельный .ico не нужно.
 func shortcutBody(exe string) string {
@@ -382,7 +391,7 @@ func copyFile(src, dst string) error {
 // вызвавший Stop, будет остановлен вместе с ней.
 func restartServer() error {
 	if runtime.GOOS != "windows" {
-		return fmt.Errorf("служба Windows на этой системе не используется")
+		return nativeService("restart")
 	}
 	// Пауза даёт вызвавшей стороне (странице настроек) дописать ответ до того,
 	// как сервер уйдёт на перезапуск.
@@ -390,7 +399,7 @@ func restartServer() error {
 	if err := winsvc.Restart(serviceName); err != nil {
 		return err
 	}
-	fmt.Println("Служба NetAdmin перезапущена.")
+	fmt.Println("Служба Rasadix перезапущена.")
 	return nil
 }
 

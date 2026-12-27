@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/notify"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/notify"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // ticketCategories — категории заявок для портала и фильтров.

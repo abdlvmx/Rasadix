@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 // Смоук-тесты: страницы заявок и портала исполняются без ошибок шаблона.

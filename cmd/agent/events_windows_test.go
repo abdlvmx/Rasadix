@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/eventlog"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/eventlog"
+	"rasadix/internal/securityevents"
 )
 
 func eventTestIdentity(t *testing.T) {

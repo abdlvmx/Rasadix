@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/securityevents"
+	"rasadix/internal/securityevents"
 )
 
 func findingFixture(t *testing.T, a *App) securityevents.Finding {

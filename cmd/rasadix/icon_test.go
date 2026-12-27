@@ -8,8 +8,27 @@ import (
 	"testing"
 )
 
+func TestShortcutNameAfterRebrand(t *testing.T) {
+	public := t.TempDir()
+	t.Setenv("PUBLIC", public)
+	desktop := filepath.Join(public, "Desktop")
+	if err := os.Mkdir(desktop, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if got := shortcutPath(); got != filepath.Join(desktop, "Rasadix.url") {
+		t.Fatalf("ярлык новой установки: %s", got)
+	}
+	legacy := filepath.Join(desktop, "NetAdmin.url")
+	if err := os.WriteFile(legacy, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := shortcutPath(); got != legacy {
+		t.Fatalf("при обновлении появится второй ярлык: %s", got)
+	}
+}
+
 // Ярлык на рабочем столе — то, чем человек открывает панель каждый день. Без
-// строки IconFile Windows рисует .url значком браузера по умолчанию, и NetAdmin
+// строки IconFile Windows рисует .url значком браузера по умолчанию, и Rasadix
 // лежит среди случайных закладок неотличимо от них.
 func TestShortcutCarriesIcon(t *testing.T) {
 	const exe = `C:\ProgramData\NetAdmin\netadmin.exe`
@@ -58,9 +77,9 @@ func TestAppIconIsBuiltIn(t *testing.T) {
 // берёт ближайшую готовую. Пропажа мелких граней видна только на глаз и только
 // в «Проводнике», поэтому список закреплён здесь.
 func TestAppIconHasAllSizes(t *testing.T) {
-	raw, err := os.ReadFile("netadmin.ico")
+	raw, err := os.ReadFile("rasadix.ico")
 	if err != nil {
-		t.Fatalf("чтение netadmin.ico: %v", err)
+		t.Fatalf("чтение rasadix.ico: %v", err)
 	}
 	if len(raw) < 6 || binary.LittleEndian.Uint16(raw[2:4]) != 1 {
 		t.Fatal("это не .ico: не совпала сигнатура")

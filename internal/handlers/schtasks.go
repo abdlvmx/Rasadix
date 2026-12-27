@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // AgentSchTasks — POST /api/agent-schtasks : снапшот задач планировщика (токен+HMAC+timestamp).

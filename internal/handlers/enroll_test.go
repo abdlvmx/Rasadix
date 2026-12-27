@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/edition"
+	"rasadix/internal/edition"
 )
 
 func readAll(t *testing.T, resp *http.Response) string {

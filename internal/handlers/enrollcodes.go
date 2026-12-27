@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
 )
 
 // Одноразовые коды регистрации.

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/db"
+	"rasadix/internal/auth"
+	"rasadix/internal/db"
 )
 
 // Проверки сброса пароля с консоли. Команда трогает единственное, чем держится

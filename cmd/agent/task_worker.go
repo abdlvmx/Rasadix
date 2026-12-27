@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os"
 
-	"netadmin/internal/taskrun"
+	"rasadix/internal/taskrun"
 )
 
 type taskReply struct {

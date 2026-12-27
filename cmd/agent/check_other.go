@@ -2,17 +2,19 @@
 
 package main
 
-import "netadmin/internal/wincon"
-
 import "fmt"
 
-// checkInventory — на не-Windows агент шлёт только метрики, инвентарь
-// конфигурации не собирается.
 func checkInventory() int {
-	fmt.Println("\nЧто соберётся с этой машины")
-	fmt.Println("  инвентарь ПО, служб и автозагрузки собирается только на Windows")
+	fmt.Println("\nИнвентарь", osName())
+	for _, src := range inventorySources(&agentState{}) {
+		rows := src.collect()
+		if rows == nil {
+			fmt.Printf("  %-20s нет данных или нет доступа\n", src.label)
+		} else {
+			fmt.Printf("  %-20s %d\n", src.label, len(rows))
+		}
+	}
 	return 0
 }
 
-// holdWindow нужен только там, где агент запускают двойным щелчком.
-func holdWindow() { wincon.Hold() }
+func holdWindow() {}

@@ -11,7 +11,46 @@ permissions:
   contents: write # нужно для создания релиза
 
 jobs:
+  platforms:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux
+          - os: macos-latest
+            target: darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Проверка и сборка Linux и macOS
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          go test -tags integration ./...
+          go test -tags integration,securityevents ./...
+          python3 scripts/build-platforms.py --version "${RELEASE_TAG#v}" --targets "$TARGET-amd64" "$TARGET-arm64"
+          if [ "$TARGET" = linux ]; then
+            python3 scripts/package-compose.py --version "${RELEASE_TAG#v}"
+            mv dist/Rasadix-Compose.tar.gz dist/platforms/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unix-${{ matrix.target }}
+          path: dist/platforms/*.tar.gz
+          if-no-files-found: error
   release:
+    needs: platforms
     # Сборка идёт на Windows намеренно, хотя кросс-компиляция из Linux дешевле:
     # половина кода агента лежит в файлах _windows.go, и на Linux их тесты
     # просто не запускаются — релиз уходил бы непроверенным там, где работает.
@@ -51,6 +90,12 @@ jobs:
           }
           ./scripts/build-windows.ps1 -Version $ver -Edition all
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: unix-*
+          merge-multiple: true
+          path: dist/platforms
+
       - name: Комплект Windows и проверка архива
         shell: pwsh
         env:
@@ -59,7 +104,12 @@ jobs:
           $ver = $env:RELEASE_TAG -replace '^v', ''
           ./scripts/package-windows.ps1 -Version $ver -Edition standard -DistDir dist/standard
           ./scripts/package-windows.ps1 -Version $ver -Edition events -DistDir dist/events
-          $archivePaths = @('dist/standard/NetAdmin-Windows-x64.zip', 'dist/events/NetAdmin-Events-Windows-x64.zip')
+          $archivePaths = @('dist/standard/Rasadix-Windows-x64.zip', 'dist/events/Rasadix-Events-Windows-x64.zip')
+          $unixArchives = @(Get-ChildItem dist/platforms/*.tar.gz)
+          if ($unixArchives.Count -ne 9 -or !(Test-Path dist/platforms/Rasadix-Compose.tar.gz)) {
+            throw "Неполный комплект Linux/macOS/Compose"
+          }
+          $archivePaths += $unixArchives.FullName
           $checksumLines = foreach ($archivePath in $archivePaths) {
             $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $([System.IO.Path]::GetFileName($archivePath))"
@@ -70,12 +120,25 @@ jobs:
         shell: pwsh
         run: |
           @'
-          ## Как запустить
+          ## Docker Compose на Linux
 
-          1. Скачайте **NetAdmin-Windows-x64.zip** для обычной редакции либо
-             **NetAdmin-Events-Windows-x64.zip** для редакции Events.
+          Скачайте и распакуйте **Rasadix-Compose.tar.gz**. Из папки Rasadix-Compose
+          выполните `docker compose up -d --build --wait`. Панель доступна на
+          http://127.0.0.1:8765. Инструкция по обновлению с полной копией данных
+          находится в README.md внутри архива.
+
+          ## Linux и macOS
+
+          Выберите архив для своей архитектуры, распакуйте и откройте START-HERE.md.
+          Внутри находятся сервер rasadix и агент rasadix-agent. Для демо выполните
+          `./rasadix -demo`. На Linux доступна установка службы systemd.
+
+          ## Windows
+
+          1. Скачайте **Rasadix-Windows-x64.zip** для обычной редакции либо
+             **Rasadix-Events-Windows-x64.zip** для редакции Events.
           2. Нажмите на ZIP правой кнопкой и выберите **«Извлечь всё»**.
-          3. Откройте **netadmin.exe** двойным щелчком. Мастер поможет посмотреть
+          3. Откройте **rasadix.exe** двойным щелчком. Мастер поможет посмотреть
              демо, настроить сервер или подключить компьютер к готовому серверу.
 
           Ничего доустанавливать не нужно. Инструкция **START-HERE.txt** находится
@@ -101,5 +164,13 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         shell: pwsh
         run: |
-          gh release create $env:RELEASE_TAG dist/standard/NetAdmin-Windows-x64.zip dist/events/NetAdmin-Events-Windows-x64.zip dist/SHA256SUMS.txt --title "NetAdmin $env:RELEASE_TAG" --notes-file notes.md
+          $unixFiles = @(Get-ChildItem dist/platforms/*.tar.gz -Name | ForEach-Object { "dist/platforms/$_" })
+          gh release create $env:RELEASE_TAG @unixFiles dist/standard/Rasadix-Windows-x64.zip dist/events/Rasadix-Events-Windows-x64.zip dist/SHA256SUMS.txt --title "Rasadix $env:RELEASE_TAG" --notes-file notes.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  images:
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml

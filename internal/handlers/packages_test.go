@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 func TestKindByExt(t *testing.T) {
@@ -46,7 +46,7 @@ func TestPackagesPageShowsAgentUpdate(t *testing.T) {
 	web.RenderPage(rec, "packages", packagesData{
 		User: &auth.User{ID: 1, Username: "admin", Role: "admin"}, Active: "packages",
 		Packages: []pkgRow{
-			{ID: 1, Name: "NetAdmin agent 1.1.0", Kind: "exe", SizeMB: "9.3 МБ"},
+			{ID: 1, Name: "Rasadix agent 1.1.0", Kind: "exe", SizeMB: "9.3 МБ"},
 			{ID: 2, Name: "7-Zip", Kind: "msi", SizeMB: "1.5 МБ"},
 		},
 		AgentVersions: []verRow{{Version: "1.1.0", Count: 12}, {Version: "неизвестна", Count: 3}},
@@ -62,7 +62,7 @@ func TestPackagesPageShowsAgentUpdate(t *testing.T) {
 		t.Fatal("нет сводки версий агента")
 	}
 	// в списке сборок агента предлагаются только .exe
-	if !strings.Contains(body, "NetAdmin agent 1.1.0 (9.3 МБ)") {
+	if !strings.Contains(body, "Rasadix agent 1.1.0 (9.3 МБ)") {
 		t.Fatal("сборка .exe не предложена")
 	}
 	if strings.Contains(body, "7-Zip (1.5 МБ)") {

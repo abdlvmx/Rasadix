@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/taskrun"
+	"rasadix/internal/taskrun"
 )
 
 func TestTaskPumpKeepsResultAcrossLostAcknowledgementAndRestart(t *testing.T) {

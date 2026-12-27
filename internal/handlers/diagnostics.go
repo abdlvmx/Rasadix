@@ -10,11 +10,11 @@ import (
 	"os"
 	"strconv"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/diagnostics"
-	"netadmin/internal/version"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/diagnostics"
+	"rasadix/internal/version"
+	"rasadix/internal/web"
 )
 
 const maxDiagnosticConfigBytes = 64 << 10
@@ -139,7 +139,7 @@ func (a *App) DiagnosticsArchive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="NetAdmin-diagnostics-`+report.Summary.CreatedAt.Format("20060102-150405")+`.zip"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="Rasadix-diagnostics-`+report.Summary.CreatedAt.Format("20060102-150405")+`.zip"`)
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(b)

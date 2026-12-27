@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // AgentAutoruns — POST /api/agent-autoruns : снапшот точек автозапуска (токен+HMAC+timestamp).

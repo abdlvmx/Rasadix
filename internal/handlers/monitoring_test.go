@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 // Epic 6: проверка сервиса выполняется и пишет статус+историю.

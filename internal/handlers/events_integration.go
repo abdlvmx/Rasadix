@@ -5,8 +5,8 @@ package handlers
 import (
 	"context"
 	"log"
-	"netadmin/internal/config"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/config"
+	"rasadix/internal/securityevents"
 	"path/filepath"
 	"sync"
 	"time"

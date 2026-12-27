@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/config"
+	"rasadix/internal/config"
 )
 
 // Занятый адрес не должен гасить процесс.

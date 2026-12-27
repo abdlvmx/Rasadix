@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/securityevents"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/securityevents"
+	"rasadix/internal/web"
 )
 
 type eventsPCRow struct {

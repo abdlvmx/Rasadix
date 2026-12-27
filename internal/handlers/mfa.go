@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/edition"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/edition"
+	"rasadix/internal/web"
 )
 
 const mfaCookie = "mfa_challenge"

@@ -88,7 +88,7 @@
         </form>
       </details>
       {{else if .MFA.SetupSecret}}
-      <p class="mfa-help">В приложении-аутентификаторе выберите добавление учётной записи по ключу. Имя: <strong>NetAdmin — {{.User.Username}}</strong>. Тип: по времени, 6 цифр, 30 секунд.</p>
+      <p class="mfa-help">В приложении-аутентификаторе выберите добавление учётной записи по ключу. Имя: <strong>Rasadix — {{.User.Username}}</strong>. Тип: по времени, 6 цифр, 30 секунд.</p>
       <label for="mfa-setup-secret">Ключ для приложения</label><code id="mfa-setup-secret" class="mfa-secret">{{.MFA.SetupSecret}}</code>
       <p class="mfa-help">Введите код приложения в течение 10 минут. До подтверждения вход остаётся без второго фактора.</p>
       <form class="mfa-form" method="post" action="/profile/mfa/enable">

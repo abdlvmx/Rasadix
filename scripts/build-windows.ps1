@@ -41,7 +41,7 @@ try {
     $locationPushed = $true
     $env:GOOS = 'windows'
     $env:GOARCH = 'amd64'
-    $linkerFlags = "-s -w -X netadmin/internal/version.Value=$Version"
+    $linkerFlags = "-s -w -X rasadix/internal/version.Value=$Version"
     $editions = if ($Edition -eq 'all') { @('standard', 'events') } else { @($Edition) }
     $embeddedAgent = Join-Path $workspace 'internal\agentbin\bin\agent.exe'
     $nonce = [guid]::NewGuid().ToString('N')
@@ -58,13 +58,13 @@ try {
             New-Item -ItemType Directory -Path $editionStage | Out-Null
             $buildTags = if ($currentEdition -eq 'events') { 'securityevents' } else { '' }
             $agentPath = Join-Path $editionStage 'agent.exe'
-            $serverPath = Join-Path $editionStage 'netadmin.exe'
-            Write-Host "Building NetAdmin $currentEdition $Version (Windows x64)"
+            $serverPath = Join-Path $editionStage 'rasadix.exe'
+            Write-Host "Building Rasadix $currentEdition $Version (Windows x64)"
             # Explicit -tags also overrides an inherited GOFLAGS edition tag.
             & go build -trimpath "-tags=$buildTags" -ldflags $linkerFlags -o $agentPath ./cmd/agent
             if ($LASTEXITCODE -ne 0) { throw "Agent build failed for $currentEdition (exit $LASTEXITCODE)." }
             Copy-Item -LiteralPath $agentPath -Destination $embeddedAgent -Force
-            & go build -trimpath "-tags=$buildTags" -ldflags $linkerFlags -o $serverPath ./cmd/netadmin
+            & go build -trimpath "-tags=$buildTags" -ldflags $linkerFlags -o $serverPath ./cmd/rasadix
             if ($LASTEXITCODE -ne 0) { throw "Server build failed for $currentEdition (exit $LASTEXITCODE)." }
         }
         # Publish only after all Go builds finish; output directories are separate.
@@ -73,7 +73,7 @@ try {
             $outputPath = Join-Path $distPath $currentEdition
             New-Item -ItemType Directory -Path $outputPath -Force | Out-Null
             Copy-Item -LiteralPath (Join-Path $editionStage 'agent.exe') -Destination (Join-Path $outputPath 'agent.exe') -Force
-            Copy-Item -LiteralPath (Join-Path $editionStage 'netadmin.exe') -Destination (Join-Path $outputPath 'netadmin.exe') -Force
+            Copy-Item -LiteralPath (Join-Path $editionStage 'rasadix.exe') -Destination (Join-Path $outputPath 'rasadix.exe') -Force
             Write-Host "Built $currentEdition in $outputPath"
         }
     } finally {

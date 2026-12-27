@@ -12,9 +12,9 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/securityevents"
 )
 
 func (a *App) registerEventsRoutes(mux *http.ServeMux) {

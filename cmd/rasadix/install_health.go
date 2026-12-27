@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/version"
-	"netadmin/internal/winsvc"
+	"rasadix/internal/config"
+	"rasadix/internal/version"
+	"rasadix/internal/winsvc"
 )
 
 type serverRuntime struct {
@@ -117,6 +117,30 @@ func serverHealthURL(listenAddr string) (string, error) {
 	return "http://" + net.JoinHostPort(host, port) + "/healthz", nil
 }
 
+// Read the actual listener without loading (or initializing) configuration.
+// The HTTPS probe validates the public name but connects to the local port.
+func probeRunningServer(dir string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "server_runtime.json"))
+	if err != nil {
+		return "", err
+	}
+	var live serverRuntime
+	if err := json.Unmarshal(b, &live); err != nil {
+		return "", err
+	}
+	address, err := serverHealthURL(live.ListenAddr)
+	if err != nil {
+		return "", err
+	}
+	if live.PublicURL != "" {
+		if live.TLSCertFile == "" || !strings.HasPrefix(live.PublicURL, "https://") {
+			return "", errors.New("некорректные данные о запуске HTTPS")
+		}
+		address = live.PublicURL + "/healthz"
+	}
+	return address, checkServerHealthTLS(address, version.Value, live.ProcessID, live.TLSCertFile, live.ListenAddr)
+}
+
 func installedServerHealthURL(dir string) (string, error) {
 	cfg, transport, err := installedServerTransport(dir)
 	if err != nil {
@@ -201,7 +225,7 @@ func checkServerHealthTLS(probeURL, expectedVersion string, expectedPID int, cer
 		return fmt.Errorf("интерфейс не готов (HTTP %d)", resp.StatusCode)
 	}
 	if resp.Header.Get("X-NetAdmin-Version") != expectedVersion || expectedPID <= 0 || resp.Header.Get("X-NetAdmin-PID") != strconv.Itoa(expectedPID) {
-		return fmt.Errorf("на указанном адресе отвечает другая версия или другой процесс NetAdmin")
+		return fmt.Errorf("на указанном адресе отвечает другая версия или другой процесс Rasadix")
 	}
 	return nil
 }

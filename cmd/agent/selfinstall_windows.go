@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/agentstatus"
-	"netadmin/internal/installtxn"
-	"netadmin/internal/instdir"
-	"netadmin/internal/winsvc"
+	"rasadix/internal/agentstatus"
+	"rasadix/internal/installtxn"
+	"rasadix/internal/instdir"
+	"rasadix/internal/winsvc"
 )
 
 // Установка агента без .bat-файла.
@@ -27,8 +27,8 @@ import (
 // агент поднимался сам, а не лежал до перезагрузки.
 const (
 	agentServiceName    = "NetAdminAgent"
-	agentServiceDisplay = "NetAdmin Agent"
-	agentServiceDesc    = "Агент NetAdmin: метрики и инвентарь ПО, служб, автозагрузки и задач."
+	agentServiceDisplay = "Rasadix Agent"
+	agentServiceDesc    = "Агент Rasadix: метрики и инвентарь ПО, служб, автозагрузки и задач."
 )
 
 // agentInstallDir — каталог установки, общий с сервером: агент обслуживает в
@@ -170,7 +170,7 @@ func installAgent(server, tok string, transfer, keepRegistration bool) error {
 	// сбой подготовки не должен менять способ запуска действующего агента.
 	removeLegacyTask()
 
-	fmt.Println("Агент NetAdmin установлен: регистрация подтверждена, сервер получил данные.")
+	fmt.Println("Агент Rasadix установлен: регистрация подтверждена, сервер получил данные.")
 	fmt.Printf("  Сервер:    %s\n", plan.Config.ServerURL)
 	fmt.Printf("  Каталог:   %s\n", dir)
 	if tightened {
@@ -214,7 +214,7 @@ func uninstallAgent() error {
 			fmt.Printf("  не удалось удалить %s: %v\n", name, err)
 		}
 	}
-	fmt.Println("Агент NetAdmin удалён.")
+	fmt.Println("Агент Rasadix удалён.")
 	return nil
 }
 

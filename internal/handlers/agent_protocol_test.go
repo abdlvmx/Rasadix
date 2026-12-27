@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/ingest"
+	"rasadix/internal/ingest"
 )
 
 // heartbeatSrv поднимает сервер только с эндпоинтом heartbeat.

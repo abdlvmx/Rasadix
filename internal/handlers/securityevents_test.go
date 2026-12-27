@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/config"
+	"rasadix/internal/securityevents"
 )
 
 func newEventsTestApp(t *testing.T) *App {

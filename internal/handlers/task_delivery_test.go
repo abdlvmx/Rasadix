@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 func taskServer(t *testing.T) (*App, *httptest.Server, int64, string) {

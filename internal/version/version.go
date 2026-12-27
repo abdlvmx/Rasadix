@@ -14,7 +14,7 @@ import (
 
 // Value — номер версии. При сборке релиза подменяется номером тега:
 //
-//	go build -ldflags "-X netadmin/internal/version.Value=1.2.0" ./cmd/netadmin
+//	go build -ldflags "-X rasadix/internal/version.Value=1.2.0" ./cmd/rasadix
 //
 // Так это делает .github/workflows/release.yml; совпадение имени символа с
 // тем, что записано в рабочем процессе, держит TestReleaseStampsVersion.

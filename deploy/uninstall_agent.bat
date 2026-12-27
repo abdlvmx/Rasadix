@@ -1,5 +1,5 @@
 @echo off
-REM ===  NetAdmin Agent — удаление. Запускать ОТ ИМЕНИ АДМИНИСТРАТОРА.  ===
+REM ===  Rasadix Agent — удаление. Запускать ОТ ИМЕНИ АДМИНИСТРАТОРА.  ===
 setlocal
 set "TASK=NetAdminAgent"
 set "DEST=%ProgramData%\NetAdmin"

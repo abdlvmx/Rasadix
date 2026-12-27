@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"netadmin/internal/wincon"
+	"rasadix/internal/wincon"
 )
 
 // Console-помощники общие с агентом; netsh и профили сетевых подключений

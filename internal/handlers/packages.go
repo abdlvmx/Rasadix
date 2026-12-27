@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -13,12 +14,12 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/deviceaccess"
-	"netadmin/internal/edition"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/deviceaccess"
+	"rasadix/internal/edition"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // packagesDir — каталог хранения загруженных дистрибутивов.
@@ -113,7 +114,7 @@ func (a *App) PackagesPage(w http.ResponseWriter, r *http.Request) {
 		}
 		rows.Close()
 	}
-	if rows, err := a.DB.Query(`SELECT id, hostname FROM devices WHERE COALESCE(agent_token,'')<>'' ORDER BY hostname`); err == nil {
+	if rows, err := a.DB.Query(`SELECT id, hostname FROM devices WHERE COALESCE(agent_token,'')<>'' AND NOT ` + unixAgentSQL + ` ORDER BY hostname`); err == nil {
 		for rows.Next() {
 			var o employeeOpt
 			if rows.Scan(&o.ID, &o.Name) == nil {
@@ -234,7 +235,7 @@ func (a *App) DeployPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	var targets []int64
 	if r.FormValue("all") != "" {
-		targets = a.agentDeviceIDs()
+		targets = a.compatibleAgentIDs(false)
 	} else {
 		var err error
 		targets, err = deviceaccess.IDs(r.Form["device"], 5000)
@@ -249,6 +250,10 @@ func (a *App) DeployPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	payload, _ := json.Marshal(p)
 	job, err := a.enqueueJob(r.Context(), targets, taskSpec{Kind: "install", Payload: string(payload), Label: "Установка: " + p.Name, PackageID: p.ID}, user.ID)
+	if errors.Is(err, errUnsupportedTask) {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if err != nil {
 		http.Error(w, "Установка не поставлена. Обновите выборку и повторите действие.", 503)
 		return
@@ -290,7 +295,7 @@ func (a *App) DeployAgentUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targets := a.agentDeviceIDs()
+	targets := a.compatibleAgentIDs(false)
 	if len(targets) == 0 {
 		http.Redirect(w, r, "/packages?error=Нет+устройств+с+агентом", http.StatusSeeOther)
 		return
@@ -308,7 +313,7 @@ func (a *App) DeployAgentUpdate(w http.ResponseWriter, r *http.Request) {
 // agentVersions — сводка версий агента по парку (что уже обновилось).
 func (a *App) agentVersions() []verRow {
 	rows, err := a.DB.Query(`SELECT COALESCE(NULLIF(agent_version,''),'неизвестна'), COUNT(*)
-		FROM devices WHERE COALESCE(agent_token,'')<>''
+		FROM devices WHERE COALESCE(agent_token,'')<>'' AND NOT ` + unixAgentSQL + `
 		GROUP BY 1 ORDER BY 2 DESC`)
 	if err != nil {
 		log.Printf("версии агента: %v", err)

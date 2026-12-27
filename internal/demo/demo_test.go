@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/db"
+	"rasadix/internal/auth"
+	"rasadix/internal/db"
 )
 
 // newTestDB поднимает реальную схему во временном файле.

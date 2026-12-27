@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/edition"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/edition"
+	"rasadix/internal/web"
 )
 
 // Root — / : направляет на setup/login/dashboard.

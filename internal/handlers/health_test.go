@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"testing"
 
-	"netadmin/internal/version"
+	"rasadix/internal/version"
 )
 
 func TestHealthReportsReadyBuildAndProcessWithoutLogin(t *testing.T) {

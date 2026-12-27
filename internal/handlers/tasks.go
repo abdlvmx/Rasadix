@@ -10,9 +10,9 @@ import (
 	"sort"
 	"strconv"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/taskrun"
-	"netadmin/internal/tz"
+	"rasadix/internal/auth"
+	"rasadix/internal/taskrun"
+	"rasadix/internal/tz"
 )
 
 // enqueueTask ставит задачу устройству в очередь (pull-модель: агент заберёт сам).

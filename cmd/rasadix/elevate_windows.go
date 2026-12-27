@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"netadmin/internal/wincon"
+	"rasadix/internal/wincon"
 )
 
 // Запуск двойным щелчком.

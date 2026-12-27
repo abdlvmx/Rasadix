@@ -20,8 +20,8 @@ import (
 	"syscall"
 	"time"
 
-	"netadmin/internal/agentbin"
-	"netadmin/internal/version"
+	"rasadix/internal/agentbin"
+	"rasadix/internal/version"
 )
 
 //go:embed welcome.html
@@ -59,7 +59,7 @@ func (h *welcomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+h.token+"'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	// Exact loopback Host prevents DNS rebinding to this local launcher.
 	if r.Host != h.host {
-		http.Error(w, "Откройте адрес мастера, показанный в окне NetAdmin.", http.StatusForbidden)
+		http.Error(w, "Откройте адрес мастера, показанный в окне Rasadix.", http.StatusForbidden)
 		return
 	}
 	if r.URL.Path != h.path {
@@ -70,7 +70,7 @@ func (h *welcomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		done := h.chosen
 		h.mu.Unlock()
-		h.page(w, "Действие уже выбрано. Следуйте указаниям в окне NetAdmin.", done)
+		h.page(w, "Действие уже выбрано. Следуйте указаниям в окне Rasadix.", done)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -95,15 +95,15 @@ func (h *welcomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var message string
 	switch r.PostForm.Get("action") {
 	case "demo":
-		result.Choice, message = choiceDemo, "Запускаем пример. Панель откроется в новой вкладке; вход и пароль показаны в окне NetAdmin. Пока смотрите демо, оставьте это окно открытым."
+		result.Choice, message = choiceDemo, "Запускаем пример. Панель откроется в новой вкладке; вход и пароль показаны в окне Rasadix. Пока смотрите демо, оставьте это окно открытым."
 	case "setup":
-		result.Choice, message = choiceSetup, "Запускаем сервер. Панель откроется в новой вкладке: создайте учётную запись администратора. Сервер работает, пока окно NetAdmin открыто."
+		result.Choice, message = choiceSetup, "Запускаем сервер. Панель откроется в новой вкладке: создайте учётную запись администратора. Сервер работает, пока окно Rasadix открыто."
 	case "install":
 		if !h.canInstall {
 			http.Error(w, "Постоянная установка доступна в Windows.", http.StatusBadRequest)
 			return
 		}
-		result.Choice, message = choiceInstall, "Открываем установку. Подтвердите запрос прав Windows. После успешной установки откроется панель; ярлык NetAdmin появится на рабочем столе. При ошибке установщик покажет причину."
+		result.Choice, message = choiceInstall, "Открываем установку. Подтвердите запрос прав Windows. После успешной установки откроется панель; ярлык Rasadix появится на рабочем столе. При ошибке установщик покажет причину."
 		if r.PostForm.Get("lan") == "yes" {
 			result.Firewall = firewallYes
 		}
@@ -114,7 +114,7 @@ func (h *welcomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		result.Choice, message = choiceAgent, "Открываем установку агента в отдельном окне. Подтвердите запрос прав Windows и введите адрес и код, полученные от администратора. Подготовленный агент из панели сервера уже содержит эти сведения."
 	case "quit":
-		result.Choice, message = choiceQuit, "Мастер закрыт. Вы можете закрыть эту вкладку и снова запустить NetAdmin позже."
+		result.Choice, message = choiceQuit, "Мастер закрыт. Вы можете закрыть эту вкладку и снова запустить Rasadix позже."
 	default:
 		http.Error(w, "Выберите одно из действий на странице.", http.StatusBadRequest)
 		return
@@ -123,7 +123,7 @@ func (h *welcomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer h.mu.Unlock()
 	if h.chosen {
 		w.WriteHeader(http.StatusConflict)
-		h.page(w, "Действие уже выбрано. Следуйте указаниям в окне NetAdmin.", true)
+		h.page(w, "Действие уже выбрано. Следуйте указаниям в окне Rasadix.", true)
 		return
 	}
 	h.chosen = true
@@ -166,7 +166,7 @@ func chooseWelcome(explicit bool) (welcomeResult, error) {
 		_ = server.Shutdown(ctx)
 	}()
 	address := "http://" + h.host + h.path
-	fmt.Println("\n  NetAdmin — мастер запуска")
+	fmt.Println("\n  Rasadix — мастер запуска")
 	fmt.Println("  Выберите действие в браузере. Оставьте это окно открытым.")
 	fmt.Println("  Если вкладка не появилась, откройте:", address)
 	if os.Getenv("NETADMIN_NO_BROWSER") == "" {
@@ -185,7 +185,7 @@ func chooseWelcome(explicit bool) (welcomeResult, error) {
 	case <-ctx.Done():
 		return welcomeResult{Choice: choiceQuit}, nil
 	case <-timer.C:
-		fmt.Println("  Мастер закрыт после 30 минут без выбора. Запустите NetAdmin снова.")
+		fmt.Println("  Мастер закрыт после 30 минут без выбора. Запустите Rasadix снова.")
 		return welcomeResult{Choice: choiceQuit}, nil
 	case err := <-errorsCh:
 		if errors.Is(err, http.ErrServerClosed) {
@@ -225,7 +225,7 @@ func launchWelcomeAgent() error {
 			return err
 		}
 		sum := sha256.Sum256(data)
-		dir := filepath.Join(cache, "NetAdmin", fmt.Sprintf("agent-setup-%x", sum[:8]))
+		dir := filepath.Join(cache, "Rasadix", fmt.Sprintf("agent-setup-%x", sum[:8]))
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return err
 		}

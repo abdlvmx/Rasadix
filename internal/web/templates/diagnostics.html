@@ -14,7 +14,7 @@
     <div class="card-header" style="flex-wrap:wrap">
       <div>
         <h2 class="card-title" style="margin:0">{{if .Report.AttentionCount}}Требуют внимания: {{.Report.AttentionCount}}{{else if .Report.UncheckedCount}}Есть незавершённые проверки{{else}}Проверки завершены{{end}}</h2>
-        <p class="text-muted" style="margin:8px 0 0">Снимок от {{dateTime .Report.Summary.CreatedAt}} · NetAdmin {{.Report.Summary.Version}}</p>
+        <p class="text-muted" style="margin:8px 0 0">Снимок от {{dateTime .Report.Summary.CreatedAt}} · {{editionName}} {{.Report.Summary.Version}}</p>
       </div>
       <a class="btn btn-ghost" href="/settings/diagnostics">Повторить проверку</a>
     </div>

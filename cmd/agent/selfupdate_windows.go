@@ -17,11 +17,11 @@ import (
 	"time"
 	"unicode"
 
-	"netadmin/internal/agentstatus"
-	"netadmin/internal/edition"
-	"netadmin/internal/installtxn"
-	"netadmin/internal/instdir"
-	"netadmin/internal/winsvc"
+	"rasadix/internal/agentstatus"
+	"rasadix/internal/edition"
+	"rasadix/internal/installtxn"
+	"rasadix/internal/instdir"
+	"rasadix/internal/winsvc"
 
 	"golang.org/x/sys/windows"
 )

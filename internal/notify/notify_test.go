@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/config"
+	"rasadix/internal/config"
 )
 
 func TestRecipients(t *testing.T) {
