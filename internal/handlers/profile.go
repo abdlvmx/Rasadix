@@ -3,7 +3,7 @@ package handlers
 import (
 	"net/http"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 type profileData struct {

@@ -1,6 +1,10 @@
 const sel = document.getElementById('cmd-select');
 if(sel){
   sel.addEventListener('change', function(){
+    document.querySelectorAll('#dev-list input[data-unix="1"]').forEach(function(box){
+      box.disabled = !!sel.value && sel.value !== 'systeminfo';
+      if (box.disabled) box.checked = false;
+    });
     const o = sel.options[sel.selectedIndex];
     document.getElementById('cmd-desc').textContent = o ? (o.dataset.desc||'') : '';
   });

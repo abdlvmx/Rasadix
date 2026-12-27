@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/backup"
-	"netadmin/internal/config"
-	"netadmin/internal/netaccess"
+	"rasadix/internal/auth"
+	"rasadix/internal/backup"
+	"rasadix/internal/config"
+	"rasadix/internal/netaccess"
 )
 
 // Сетевые настройки и восстановление из копии — то, что читается только при

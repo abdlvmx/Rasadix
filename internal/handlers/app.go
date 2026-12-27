@@ -1,4 +1,4 @@
-// Package handlers — HTTP-хендлеры NetAdmin.
+// Package handlers — HTTP-хендлеры Rasadix.
 package handlers
 
 import (
@@ -11,12 +11,12 @@ import (
 	"strconv"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/ingest"
-	"netadmin/internal/netaccess"
-	"netadmin/internal/version"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/ingest"
+	"rasadix/internal/netaccess"
+	"rasadix/internal/version"
+	"rasadix/internal/web"
 )
 
 // App держит общие зависимости хендлеров.
@@ -28,7 +28,7 @@ type App struct {
 	// «только локальные и частные сети», поэтому пустая конфигурация
 	// не открывает сервер наружу.
 	Allow netaccess.List
-	// Demo — режим витрины (`netadmin -demo`): активные действия в сети
+	// Demo — режим витрины (`rasadix -demo`): активные действия в сети
 	// запрещены, чтобы показ продукта не трогал сеть смотрящего.
 	Demo bool
 	// Restart перезапускает сервер, если это умеет текущий способ запуска
@@ -283,7 +283,15 @@ func (a *App) Routes() http.Handler {
 // agentDeviceIDs возвращает id всех устройств с установленным агентом —
 // цели для команд и раздачи ПО «на все ПК».
 func (a *App) agentDeviceIDs() []int64 {
-	rows, err := a.DB.Query(`SELECT id FROM devices WHERE COALESCE(agent_token,'')<>'' AND ` + a.deviceScopeSQL("devices.id"))
+	return a.compatibleAgentIDs(true)
+}
+
+func (a *App) compatibleAgentIDs(portable bool) []int64 {
+	condition := ""
+	if !portable {
+		condition = " AND NOT " + unixAgentSQL
+	}
+	rows, err := a.DB.Query(`SELECT id FROM devices WHERE COALESCE(agent_token,'')<>'' AND ` + a.deviceScopeSQL("devices.id") + condition)
 	if err != nil {
 		log.Printf("выбор устройств с агентом: %v", err)
 		return nil

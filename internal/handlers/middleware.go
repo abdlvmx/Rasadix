@@ -134,6 +134,10 @@ func (a *App) withSecurity(next http.Handler) http.Handler {
 
 		// ограничение размера тела запроса (анти-DoS)
 		bodyLimit := int64(1 << 20) // 1 МБ по умолчанию
+		if r.URL.Path == "/api/agent-software" || r.URL.Path == "/api/agent-services" {
+			// На серверах с тысячами пакетов снимок может превышать 1 МиБ.
+			bodyLimit = 8 << 20
+		}
 		if r.URL.Path == "/packages/upload" {
 			bodyLimit = 1 << 30 // 1 ГБ — загрузка дистрибутивов ПО
 		}

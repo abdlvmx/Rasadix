@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"netadmin/internal/db"
+	"rasadix/internal/db"
 )
 
 func testDB(t *testing.T) *sql.DB {

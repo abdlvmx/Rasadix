@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 func (a *App) AgentTaskStart(w http.ResponseWriter, r *http.Request) {

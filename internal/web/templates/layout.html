@@ -486,7 +486,7 @@
     {{if not .User.DeviceRestricted}}<a title="Заявки" href="/tickets" class="{{if eq .Active "tickets"}}active{{end}}"><svg class="ico"><use href="#i-ticket"/></svg> <span class="label">Заявки</span></a>{{end}}
     <a title="Команды" href="/commands" class="{{if eq .Active "commands"}}active{{end}}"><svg class="ico"><use href="#i-terminal"/></svg> <span class="label">Команды</span></a>
     <a title="Центр заданий" href="/jobs" class="{{if eq .Active "jobs"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">Центр заданий</span></a>
-    {{if and (eventsEnabled) .User.CanAnalyzeEvents}}<a title="События Windows" href="/events" class="{{if eq .Active "securityevents"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">События Windows</span></a>{{end}}
+    {{if and (eventsEnabled) .User.CanAnalyzeEvents}}<a title="События ОС" href="/events" class="{{if eq .Active "securityevents"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">События ОС</span></a>{{end}}
     {{if not .User.DeviceRestricted}}
     <a title="Установка ПО" href="/packages" class="{{if eq .Active "packages"}}active{{end}}"><svg class="ico"><use href="#i-package"/></svg> <span class="label">Установка ПО</span></a>
 

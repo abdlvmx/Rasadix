@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/securityevents"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/securityevents"
+	"rasadix/internal/web"
 )
 
 type findingRow struct {
@@ -35,6 +35,7 @@ type findingPageData struct {
 	Events   []eventsDisplayRow
 	Comments []securityevents.FindingComment
 	Admins   []findingAdmin
+	TicketID int64
 }
 
 func (a *App) findingAdmins(r *http.Request) ([]findingAdmin, error) {
@@ -236,6 +237,11 @@ func (a *App) SecurityFindingPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := findingPageData{User: u, Active: "securityevents", Demo: a.Demo, Finding: findingView(f.Finding, hostname, owner), Comments: f.Comments, Admins: admins}
+	if u.IsAdmin() {
+		if key, err := a.Events.TicketKey(r.Context(), id); err == nil {
+			_ = a.DB.QueryRowContext(r.Context(), `SELECT id FROM tickets WHERE code=?`, incidentCode(key)).Scan(&data.TicketID)
+		}
+	}
 	for _, e := range f.Evidence {
 		data.Events = append(data.Events, eventsDisplayRow{StoredEvent: securityevents.StoredEvent{DeviceID: f.DeviceID, Event: e}, EventDescription: securityevents.DescribeEvent(e), Hostname: hostname})
 	}
@@ -323,11 +329,16 @@ func (a *App) UpdateSecurityRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rule := securityevents.Rule{ID: r.PathValue("id"), Enabled: r.FormValue("enabled") == "1", Threshold: threshold, WindowMinutes: window, Revision: revision}
+	if rule.Linux() {
+		rule.Units = r.FormValue("units")
+		rule.AutoTicket = r.FormValue("ticket") == "1"
+		rule.Email = r.FormValue("email") == "1"
+	}
 	if err = a.Events.SetRule(r.Context(), rule); err != nil {
 		findingError(w, err)
 		return
 	}
-	auth.LogAction(a.DB, u.ID, "events_rule", rule.ID, fmt.Sprintf("enabled=%t threshold=%d window_minutes=%d", rule.Enabled, threshold, window))
+	auth.LogAction(a.DB, u.ID, "events_rule", rule.ID, fmt.Sprintf("enabled=%t threshold=%d window_minutes=%d ticket=%t email=%t", rule.Enabled, threshold, window, rule.AutoTicket, rule.Email))
 	http.Redirect(w, r, "/events?tab=rules#events-rules", http.StatusSeeOther)
 }
 
@@ -352,7 +363,7 @@ func (a *App) AddSecurityException(w http.ResponseWriter, r *http.Request) {
 			findingError(w, readErr)
 			return
 		}
-		if !d.isPC() || d.Token == "" {
+		if !d.eligible() || d.linux() != (securityevents.Rule{ID: r.PathValue("id")}).Linux() || d.Token == "" {
 			findingError(w, securityevents.ErrInvalid)
 			return
 		}

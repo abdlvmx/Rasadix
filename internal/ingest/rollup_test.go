@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"netadmin/internal/db"
+	"rasadix/internal/db"
 )
 
 func TestRollup(t *testing.T) {

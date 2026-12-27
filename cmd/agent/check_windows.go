@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"netadmin/internal/wincon"
+	"rasadix/internal/wincon"
 )
 
 // checkInventory показывает, что агент соберёт с этой машины. Нули там, где

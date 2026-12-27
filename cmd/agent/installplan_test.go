@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/agentstatus"
-	"netadmin/internal/installtxn"
+	"rasadix/internal/agentstatus"
+	"rasadix/internal/installtxn"
 )
 
 func writeInstallFixture(t *testing.T, dir string, cfg agentConfig, st agentState) {

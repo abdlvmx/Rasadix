@@ -3,12 +3,14 @@ package handlers
 import (
 	"errors"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 // Копии — единственная защита от потери всего учёта разом, и молчаливо
@@ -89,25 +91,21 @@ func TestBackupToleratesOneMissedInterval(t *testing.T) {
 	}
 }
 
-// Копия на том же диске, что и база, от отказа диска не спасает — а ради него
-// копии и заводят.
-func TestBackupSameVolume(t *testing.T) {
-	s := backupState{Dir: `C:\ProgramData\NetAdmin\backups`}
-	if !s.SameVolume(`C:\ProgramData\NetAdmin\netadmin.db`) {
-		t.Error("один диск не распознан")
+func TestBackupSameVolumeLocal(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "netadmin.db")
+	if err := os.WriteFile(dbPath, nil, 0600); err != nil {
+		t.Fatal(err)
 	}
-	if s.SameVolume(`D:\backup\netadmin.db`) {
-		t.Error("разные диски приняты за один")
+	backupDir := filepath.Join(dir, "backups")
+	if err := os.Mkdir(backupDir, 0700); err != nil {
+		t.Fatal(err)
 	}
-
-	// Сетевая папка — другой том, и это как раз то, чего мы хотим.
-	unc := backupState{Dir: `\\nas\backups`}
-	if unc.SameVolume(`C:\ProgramData\NetAdmin\netadmin.db`) {
-		t.Error("сетевая папка принята за тот же диск")
+	if !(backupState{Dir: backupDir}).SameVolume(dbPath) {
+		t.Error("не распознан каталог копий рядом с базой")
 	}
-	// Каталог не определён — судить не о чем, и молчание лучше догадки.
-	if (backupState{}).SameVolume(`C:\netadmin.db`) {
-		t.Error("вывод сделан без каталога копий")
+	if (backupState{Dir: backupDir, DirErr: os.ErrPermission}).SameVolume(dbPath) {
+		t.Error("для недоступного каталога том неизвестен")
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 )
 
 // newDB создаёт базу с таблицей users — минимум, по которому Verify узнаёт
-// базу NetAdmin.
+// базу Rasadix.
 func newDB(t *testing.T, path string, users int) {
 	t.Helper()
 	d, err := sql.Open("sqlite", path)
@@ -48,7 +48,7 @@ func TestVerifyRejectsUnusableFiles(t *testing.T) {
 		{"empty.db", "пустой файл"},
 		{"garbage.db", "не база SQLite"},
 		{"other.db", "чужая база без таблицы users"},
-		{"nousers.db", "база NetAdmin без учётных записей"},
+		{"nousers.db", "база Rasadix без учётных записей"},
 	}
 
 	if err := os.WriteFile(filepath.Join(dir, "empty.db"), nil, 0o600); err != nil {

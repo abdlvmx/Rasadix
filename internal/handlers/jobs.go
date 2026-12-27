@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"netadmin/internal/auth"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 	"strconv"
 	"strings"
 )

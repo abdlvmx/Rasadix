@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/config"
+	"rasadix/internal/securityevents"
 )
 
 func backupTestApp(t *testing.T) *App {

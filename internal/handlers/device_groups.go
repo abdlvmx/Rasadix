@@ -4,9 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"netadmin/internal/auth"
-	"netadmin/internal/deviceaccess"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/deviceaccess"
+	"rasadix/internal/web"
 	"strconv"
 	"strings"
 )

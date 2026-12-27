@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 func TestCmdByKey(t *testing.T) {

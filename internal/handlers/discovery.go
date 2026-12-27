@@ -7,10 +7,10 @@ import (
 	"strings"
 	"sync"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/netscan"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/netscan"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // DiscoverPassive читает ARP-кэш ОС (пассивно, без активного скана) и складывает

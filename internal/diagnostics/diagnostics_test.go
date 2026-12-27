@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/config"
-	"netadmin/internal/db"
+	"rasadix/internal/config"
+	"rasadix/internal/db"
 )
 
 func testInput(t *testing.T) Input {

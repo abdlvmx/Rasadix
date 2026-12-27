@@ -2,12 +2,10 @@ package handlers
 
 import (
 	"fmt"
-	"path/filepath"
-	"strings"
 	"time"
 
-	"netadmin/internal/backup"
-	"netadmin/internal/config"
+	"rasadix/internal/backup"
+	"rasadix/internal/config"
 )
 
 // Тревога по резервным копиям.
@@ -88,17 +86,7 @@ func (s backupState) SameVolume(dbPath string) bool {
 	if s.Dir == "" || s.DirErr != nil {
 		return false
 	}
-	a := strings.ToLower(filepath.VolumeName(mustAbs(s.Dir)))
-	b := strings.ToLower(filepath.VolumeName(mustAbs(dbPath)))
-	// Пустое имя тома — путь без буквы диска (не Windows): судить не о чем.
-	return a != "" && a == b
-}
-
-func mustAbs(p string) string {
-	if abs, err := filepath.Abs(p); err == nil {
-		return abs
-	}
-	return p
+	return sameVolume(s.Dir, dbPath)
 }
 
 // backupStatus собирает состояние копий по текущим настройкам.

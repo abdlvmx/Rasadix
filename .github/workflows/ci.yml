@@ -25,6 +25,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверка комплекта Docker Compose
+        run: |
+          python3 scripts/package-compose.py --version 0.0.0-ci
+          tar -xzf dist/Rasadix-GHCR.tar.gz -C "$RUNNER_TEMP"
+          docker compose -f "$RUNNER_TEMP/Rasadix-GHCR/compose.ghcr.yaml" config --images | grep -Fx ghcr.io/abdlvmx/rasadix:standard-0.0.0-ci
+          tar -xzf dist/Rasadix-Compose.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/Rasadix-Compose"
+          docker compose config --quiet
+          docker compose build server
+      - name: Обновление и восстановление Docker Compose в обеих редакциях
+        run: python3 integration/compose_test.py
+
   test:
     # Windows намеренно, как и в релизе: половина кода агента лежит в файлах
     # _windows.go, и на Linux их тесты просто не запускаются — проверка шла бы
@@ -58,23 +75,82 @@ jobs:
       # помечает почти весь репозиторий. Проверка была бы красной всегда и
       # поэтому не значила бы ничего.
 
-      - name: Сборка под Linux
-        # Половина файлов проекта — с суффиксом _other: они существуют только
-        # ради сборок вне Windows, и сломать их можно, ни разу не заметив.
-        # Тесты там не гоняем — гоняется то, что действительно проверяемо.
-        env:
-          GOOS: linux
-          GOARCH: amd64
-        shell: pwsh
-        run: |
-          go build ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go build -tags securityevents ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Проверка обоих комплектов Windows
         shell: pwsh
         run: |
           ./scripts/build-windows.ps1 -Version 0.0.0-ci -Edition all
           ./scripts/package-windows.ps1 -Version 0.0.0-ci -Edition standard -DistDir dist/standard
           ./scripts/package-windows.ps1 -Version 0.0.0-ci -Edition events -DistDir dist/events
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Обычная редакция
+        run: |
+          go vet ./...
+          go test ./...
+          go build ./...
+      - name: Редакция Events
+        run: |
+          go vet -tags securityevents ./...
+          go test -tags securityevents ./...
+          go build -tags securityevents ./...
+      - name: Регистрация и повторное подключение агента
+        run: |
+          go test -count=1 -tags integration ./integration
+          go test -count=1 -tags integration,securityevents ./integration
+      - name: Доставка из тестового журнала systemd в панель Events
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends systemd-journal-remote
+          test -x /usr/lib/systemd/systemd-journal-remote
+          go test -count=1 -tags integration,securityevents -run '^TestJournalToPanel$' -v ./cmd/agent
+      - name: Проверка служб Linux на временной машине
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/rasadix" ./cmd/rasadix
+          go build -o "$RUNNER_TEMP/rasadix-agent" ./cmd/agent
+          cd "$RUNNER_TEMP"
+          sudo mkdir -p /etc/systemd/system/rasadix-server.service.d
+          printf '[Service]\nEnvironment=NETADMIN_ADDR=127.0.0.1:18765\n' | sudo tee /etc/systemd/system/rasadix-server.service.d/ci.conf >/dev/null
+          sudo ./rasadix -install
+          sudo python3 -c 'import json; print(json.load(open("/var/lib/rasadix-server/config.json"))["agent_token"])' | sudo ./rasadix-agent -install -server=http://127.0.0.1:18765
+          for unit in rasadix-agent rasadix-server; do
+            test "$(stat -c '%U:%a' "/var/lib/$unit")" = "$unit:700"
+            test "$(stat -c '%U:%a' "/usr/local/lib/rasadix/$unit")" = "root:755"
+            test "$(systemctl show -p User --value "$unit")" = "$unit"
+            sudo systemd-analyze verify "/etc/systemd/system/$unit.service"
+          done
+          device_id() {
+            sudo python3 -c 'import json; print(json.load(open("/var/lib/rasadix-agent/agent_state.json"))["device_id"])'
+          }
+          original_id="$(device_id)"
+          test "$original_id" -gt 0
+          sudo ./rasadix -install
+          sudo ./rasadix-agent -install
+          test "$(device_id)" = "$original_id"
+          systemctl is-enabled rasadix-agent rasadix-server
+          sudo ./rasadix -restart
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18765/healthz
+          since="$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)"
+          sudo ./rasadix-agent -restart
+          sudo -u rasadix-agent /usr/local/lib/rasadix/rasadix-agent -wait-service="$since"
+          ./rasadix -status
+          ./rasadix-agent -status
+          sudo ./rasadix-agent -uninstall
+          sudo ./rasadix -uninstall
+          sudo test -s /var/lib/rasadix-server/netadmin.db
+          test "$(device_id)" = "$original_id"

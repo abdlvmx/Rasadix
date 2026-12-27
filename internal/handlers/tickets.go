@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/notify"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/notify"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // ticketCategories — категории заявок для портала и фильтров.
@@ -153,12 +153,13 @@ type ticketDetail struct {
 }
 
 type ticketDetailData struct {
-	User     *auth.User
-	Active   string
-	T        ticketDetail
-	Comments []ticketComment
-	Staff    []employeeOpt // пользователи-исполнители (id, имя)
-	Devices  []employeeOpt // устройства для привязки (id, hostname)
+	FindingID int64
+	User      *auth.User
+	Active    string
+	T         ticketDetail
+	Comments  []ticketComment
+	Staff     []employeeOpt // пользователи-исполнители (id, имя)
+	Devices   []employeeOpt // устройства для привязки (id, hostname)
 }
 
 // TicketDetailPage — GET /tickets/{id}.
@@ -191,6 +192,9 @@ func (a *App) TicketDetailPage(w http.ResponseWriter, r *http.Request) {
 	t.Created, t.Updated = tz.DateTime(t.Created), tz.DateTime(t.Updated)
 
 	data := ticketDetailData{User: user, Active: "tickets", T: t}
+	if user.IsAdmin() {
+		data.FindingID = a.ticketFindingID(r.Context(), t.Code)
+	}
 	if rows, err := a.DB.Query(`SELECT COALESCE(author_name,''), COALESCE(body,''),
 		is_internal, COALESCE(created_at,'') FROM ticket_comments WHERE ticket_id=?
 		ORDER BY created_at`, id); err == nil {

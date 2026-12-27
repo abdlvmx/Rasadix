@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/edition"
+	"rasadix/internal/edition"
 )
 
 func wrongAgentEdition() string {

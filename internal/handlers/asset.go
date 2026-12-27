@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/tz"
+	"rasadix/internal/auth"
+	"rasadix/internal/tz"
 )
 
 // recordDeviceChange фиксирует изменение характеристики устройства (Asset Change Tracking).

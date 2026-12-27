@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/edition"
+	"rasadix/internal/edition"
 )
 
 func TestAgentUpdateConfirmsNewServiceBeforeCommit(t *testing.T) {

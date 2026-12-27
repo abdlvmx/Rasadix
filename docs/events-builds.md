@@ -1,4 +1,4 @@
-# Сборка обычной редакции и NetAdmin Events
+# Сборка обычной редакции и Rasadix Events
 
 Редакции выбираются при компиляции. Обычная сборка не содержит модуля Events;
 сборка с тегом Go `securityevents` содержит сервер и агент Events. Сбор событий
@@ -17,10 +17,10 @@
 
 | Редакция | EXE | Готовый комплект |
 |---|---|---|
-| Обычная | `dist/standard/netadmin.exe`, `dist/standard/agent.exe` | `dist/standard/NetAdmin-Windows-x64.zip` |
-| Events | `dist/events/netadmin.exe`, `dist/events/agent.exe` | `dist/events/NetAdmin-Events-Windows-x64.zip` |
+| Обычная | `dist/standard/rasadix.exe`, `dist/standard/agent.exe` | `dist/standard/Rasadix-Windows-x64.zip` |
+| Events | `dist/events/rasadix.exe`, `dist/events/agent.exe` | `dist/events/Rasadix-Events-Windows-x64.zip` |
 
-Каждый ZIP содержит ровно `netadmin.exe`, `agent.exe`, `START-HERE.txt` и
+Каждый ZIP содержит ровно `rasadix.exe`, `agent.exe`, `START-HERE.txt` и
 `SHA256SUMS.txt`. Внутренний файл сумм проверяет оба EXE; файл рядом с ZIP
 также содержит сумму архива. Локальные базы, настройки и коды подключения
 в комплект не включаются.
@@ -50,18 +50,18 @@ EXE, а также `-embedded-agent-edition` у сервера и `-build-versio
 самостоятельно:
 
 ```powershell
-./dist/events/netadmin.exe -edition
-./dist/events/netadmin.exe -embedded-agent-edition
+./dist/events/rasadix.exe -edition
+./dist/events/rasadix.exe -embedded-agent-edition
 ./dist/events/agent.exe -edition
-./dist/events/netadmin.exe -version
+./dist/events/rasadix.exe -version
 ./dist/events/agent.exe -version
 ./dist/events/agent.exe -build-version
 ```
 
 Первые три команды должны вывести `events`. Сервер с `-version` и агент с
-`-build-version` выводят одинаковую строку `NetAdmin Events 1.1.0` с ревизией
+`-build-version` выводят одинаковую строку `Rasadix Events 1.1.0` с ревизией
 Git и возможной отметкой «с правками». Для обычной редакции это `standard`
-и `NetAdmin 1.1.0`. Агент с `-version` выводит только `1.1.0`: этот формат
+и `Rasadix 1.1.0`. Агент с `-version` выводит только `1.1.0`: этот формат
 использует механизм самообновления.
 Workflow релиза по тегу `v<версия>` выполняет проверки обеих редакций,
 передаёт версию из тега helper и публикует оба ZIP вместе с их SHA-256.

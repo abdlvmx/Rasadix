@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/deviceaccess"
-	"netadmin/internal/netscan"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/deviceaccess"
+	"rasadix/internal/netscan"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 type deviceRow struct {
@@ -76,6 +76,7 @@ type deviceDetail struct {
 	CPUModel    string
 	RAMTotalGB  int
 	DiskTotalGB int
+	UnixAgent   bool
 	OSVersion   string
 }
 
@@ -100,12 +101,21 @@ func (a *App) DeviceDetailPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/devices?error=Устройство+не+найдено", http.StatusSeeOther)
 		return
 	}
+	commands := commandLibrary
+	if d.UnixAgent {
+		commands = nil
+		for _, c := range commandLibrary {
+			if portableTask("command", c.Key) {
+				commands = append(commands, c)
+			}
+		}
+	}
 	web.RenderPage(w, "device_detail", deviceDetailData{
 		User:      user,
 		Active:    "devices",
 		Device:    d,
 		Employees: a.listEmployees(),
-		Commands:  commandLibrary,
+		Commands:  commands,
 	})
 }
 
@@ -121,7 +131,7 @@ func (a *App) deviceDetailByID(id int64) (deviceDetail, bool) {
 		       COALESCE(d.employee_id,0), COALESCE(u.username,''), COALESCE(e.full_name,''),
 		       (COALESCE(d.agent_token,'')<>''), COALESCE(d.os_guess,''), COALESCE(d.open_ports,''),
 		       COALESCE(d.critical,0), COALESCE(d.cpu_model,''), COALESCE(d.ram_total_gb,0),
-		       COALESCE(d.disk_total_gb,0), COALESCE(d.os_version,'')
+		       COALESCE(d.disk_total_gb,0), COALESCE(d.os_version,''), `+unixAgentSQL+`
 		FROM devices d
 		LEFT JOIN users u ON d.owner_id=u.id
 		LEFT JOIN employees e ON d.employee_id=e.id
@@ -129,7 +139,7 @@ func (a *App) deviceDetailByID(id int64) (deviceDetail, bool) {
 		&d.ID, &d.Hostname, &d.IP, &d.MAC, &d.OSType, &d.Status, &d.LastSeen,
 		&d.DeviceType, &d.Manufacturer, &d.Model, &d.SerialNumber, &d.Location, &d.Notes,
 		&d.EmployeeID, &d.OwnerName, &d.EmployeeName, &hasToken, &d.OSGuess, &openPorts,
-		&critical, &d.CPUModel, &d.RAMTotalGB, &d.DiskTotalGB, &d.OSVersion)
+		&critical, &d.CPUModel, &d.RAMTotalGB, &d.DiskTotalGB, &d.OSVersion, &d.UnixAgent)
 	if err != nil {
 		return d, false
 	}

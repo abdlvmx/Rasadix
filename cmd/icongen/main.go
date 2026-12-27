@@ -7,7 +7,7 @@
 //
 // Значок собран из тех же двух фигур, что и плашка в боковом меню: скруглённый
 // квадрат и щит внутри. Разница одна, и она вынужденная. В интерфейсе плашка
-// серая, потому что рядом с ней стоит подпись «NetAdmin» и кричать незачем;
+// серая, потому что рядом с ней стоит подпись «Rasadix» и кричать незачем;
 // в панели задач и в «Проводнике» рядом не стоит ничего, и серый щит на сером
 // фоне не виден вовсе. Поэтому здесь квадрат акцентного цвета, а щит белый —
 // композиция та же, контраст другой.
@@ -15,8 +15,8 @@
 // Перерисовать всё после правки геометрии:
 //
 //	go run ./cmd/icongen
-//	go run github.com/akavel/rsrc@v0.10.2 -ico cmd/netadmin/netadmin.ico -arch amd64 -o cmd/netadmin/rsrc_windows_amd64.syso
-//	go run github.com/akavel/rsrc@v0.10.2 -ico cmd/netadmin/netadmin.ico -arch amd64 -o cmd/agent/rsrc_windows_amd64.syso
+//	go run github.com/akavel/rsrc@v0.10.2 -ico cmd/rasadix/rasadix.ico -arch amd64 -o cmd/rasadix/rsrc_windows_amd64.syso
+//	go run github.com/akavel/rsrc@v0.10.2 -ico cmd/rasadix/rasadix.ico -arch amd64 -o cmd/agent/rsrc_windows_amd64.syso
 //
 // Второй и третий шаги — единственное место, где нужна сеть, и нужны они
 // только при перерисовке: .syso лежат в репозитории собранными.
@@ -355,7 +355,7 @@ func main() {
 		path string
 		data []byte
 	}{
-		{filepath.Join("cmd", "netadmin", "netadmin.ico"), appIcon()},
+		{filepath.Join("cmd", "rasadix", "rasadix.ico"), appIcon()},
 		{filepath.Join("internal", "web", "static", "favicon.ico"), webIcon()},
 		{filepath.Join("internal", "web", "static", "favicon.svg"), webSVG()},
 	}

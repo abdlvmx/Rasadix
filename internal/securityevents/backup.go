@@ -148,7 +148,7 @@ func VerifyBackup(ctx context.Context, path string) error {
 	if !valid || n != 1 {
 		return errors.New("копия Events повреждена")
 	}
-	for _, query := range []string{
+	queries := []string{
 		`SELECT device_id,enabled,profile,generation,consent_hash FROM events_policies LIMIT 0`,
 		`SELECT device_id,current_hash FROM events_registrations LIMIT 0`,
 		`SELECT device_id,payload,last_received FROM events_status LIMIT 0`,
@@ -162,7 +162,15 @@ func VerifyBackup(ctx context.Context, path string) error {
 		`SELECT finding_id,device_id,event_seq,payload FROM events_finding_evidence LIMIT 0`,
 		`SELECT id,finding_id,device_id,author,body,created_at FROM events_finding_comments LIMIT 0`,
 		`SELECT id,device_id,rule_id,scope,value,reason,expires_at FROM events_rule_exceptions LIMIT 0`,
-	} {
+	}
+	var modern bool
+	if err = d.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_table_info('events_rule_samples') WHERE name='kind')`).Scan(&modern); err != nil {
+		return err
+	}
+	if modern {
+		queries = append(queries, `SELECT rule_id,units,ticket,email FROM events_linux_options LIMIT 0`, `SELECT finding_id,action_key,ticket,email,done FROM events_actions LIMIT 0`)
+	}
+	for _, query := range queries {
 		r, e := d.QueryContext(ctx, query)
 		if e != nil {
 			return fmt.Errorf("схема копии Events: %w", e)
@@ -278,6 +286,17 @@ func prepareRestore(ctx context.Context, path string) error {
 			return e
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE events_policies SET enabled=0,generation=? WHERE device_id=?`, generation, id); err != nil {
+			return err
+		}
+	}
+	// Restoring a historical snapshot must not resend notifications or
+	// create tickets. Older backups predate the action queue.
+	var actions bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='events_actions')`).Scan(&actions); err != nil {
+		return err
+	}
+	if actions {
+		if _, err = tx.ExecContext(ctx, `UPDATE events_actions SET done=1 WHERE done=0`); err != nil {
 			return err
 		}
 	}

@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // searchItem — одна строка результата поиска.

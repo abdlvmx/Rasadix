@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"netadmin/internal/ingest"
+	"rasadix/internal/ingest"
 )
 
 // В инвентарной редакции новая служба пишется в историю устройства, но НЕ создаёт

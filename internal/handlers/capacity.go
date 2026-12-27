@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"sort"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 const capacityThreshold = 95.0 // % заполнения, на который прогнозируем выход

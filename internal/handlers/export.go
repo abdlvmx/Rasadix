@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // writeCSV отдаёт CSV с UTF-8 BOM и разделителем ';' (корректно в русском Excel).

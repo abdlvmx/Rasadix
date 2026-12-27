@@ -1,15 +1,16 @@
 package handlers
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/deviceaccess"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/deviceaccess"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // cmdDef — запись готовой библиотеки команд. Сами скрипты живут в АГЕНТЕ
@@ -25,7 +26,7 @@ type cmdDef struct {
 var commandLibrary = []cmdDef{
 	{"flushdns", "Очистить кэш DNS", "ipconfig /flushdns", false},
 	{"ipconfig", "Сетевая конфигурация", "Вывод ipconfig /all (диагностика)", false},
-	{"systeminfo", "Сведения о системе", "Вывод systeminfo (диагностика)", false},
+	{"systeminfo", "Сведения о системе", "Windows, Linux и macOS. Версия ОС и оборудование.", false},
 	{"list_users", "Кто в системе", "Список вошедших пользователей", false},
 	{"restart_spooler", "Перезапустить службу печати", "Restart-Service Spooler", false},
 	{"clear_print_queue", "Очистить очередь печати", "Остановить спулер, удалить задания, запустить", true},
@@ -57,6 +58,7 @@ type commandsData struct {
 	User    *auth.User
 	Active  string
 	Library []cmdDef
+	Unix    map[int64]bool
 	Devices []employeeOpt // устройства с агентом (id, hostname)
 	Recent  []cmdRunRow
 	Msg     string
@@ -69,13 +71,15 @@ func (a *App) CommandsPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	data := commandsData{User: user, Active: "commands", Library: commandLibrary, Msg: r.URL.Query().Get("message")}
+	data := commandsData{Unix: map[int64]bool{}, User: user, Active: "commands", Library: commandLibrary, Msg: r.URL.Query().Get("message")}
 
-	if rows, err := a.DB.Query(`SELECT id, hostname FROM devices
+	if rows, err := a.DB.Query(`SELECT id, hostname, ` + unixAgentSQL + ` FROM devices
 		WHERE COALESCE(agent_token,'')<>'' AND ` + a.deviceScopeSQL("devices.id") + ` ORDER BY hostname`); err == nil {
 		for rows.Next() {
 			var o employeeOpt
-			if rows.Scan(&o.ID, &o.Name) == nil {
+			var unixAgent bool
+			if rows.Scan(&o.ID, &o.Name, &unixAgent) == nil {
+				data.Unix[o.ID] = unixAgent
 				data.Devices = append(data.Devices, o)
 			}
 		}
@@ -121,7 +125,7 @@ func (a *App) RunCommand(w http.ResponseWriter, r *http.Request) {
 	// цели: либо все ПК с агентом, либо отмеченные
 	var targets []int64
 	if r.FormValue("all") != "" {
-		targets = a.agentDeviceIDs()
+		targets = a.compatibleAgentIDs(portableTask("command", def.Key))
 	} else {
 		for _, s := range r.Form["device"] {
 			if id, err := strconv.ParseInt(s, 10, 64); err == nil {
@@ -145,6 +149,10 @@ func (a *App) RunCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	job, err := a.enqueueJob(r.Context(), targets, taskSpec{Kind: "command", Payload: def.Key, Label: "Команда: " + def.Name}, user.ID)
+	if errors.Is(err, errUnsupportedTask) {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if err != nil {
 		http.Error(w, "Команды не поставлены. Обновите выборку и повторите действие.", 503)
 		return
@@ -172,6 +180,10 @@ func (a *App) RunDeviceCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	job, err := a.enqueueJob(r.Context(), []int64{id}, taskSpec{Kind: "command", Payload: def.Key, Label: "Команда: " + def.Name}, user.ID)
+	if errors.Is(err, errUnsupportedTask) {
+		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
 	if err != nil {
 		http.Error(w, "Задание не поставлено", 503)
 		return

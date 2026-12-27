@@ -5,6 +5,8 @@ package securityevents
 import (
 	"encoding/json"
 	"strings"
+
+	"rasadix/internal/eventlog"
 )
 
 type DisplayField struct{ Label, Value string }
@@ -56,8 +58,22 @@ func DescribeEvent(e Event) EventDescription {
 		d.Title = "Зарегистрировано неожиданное выключение"
 	default:
 		d.Title = "Событие Windows"
+		if spec, ok := eventlog.LinuxSpec(e.EventID); ok && spec.Channel == e.Channel {
+			d.Title = spec.Title
+			parts := []string{}
+			for _, key := range []string{"Unit", "User", "IpAddress", "RunAs", "Service"} {
+				if v := e.Fields[key]; v != "" {
+					if key == "RunAs" {
+						v = "от имени " + v
+					}
+					parts = append(parts, v)
+				}
+			}
+			d.Summary = strings.Join(parts, " · ")
+		}
 	}
 	fields := []struct{ key, label string }{
+		{"User", "Пользователь"}, {"RunAs", "От имени"}, {"Method", "Способ входа"}, {"Unit", "Служба systemd"}, {"Service", "Служба PAM"}, {"Priority", "Приоритет журнала"},
 		{"ServiceName", "Имя службы"}, {"ServiceType", "Тип службы"}, {"StartType", "Режим запуска"},
 		{"Channel", "Очищенный канал"}, {"TargetUserName", "Учётная запись"}, {"TargetDomainName", "Домен / компьютер"},
 		{"IpAddress", "IP источника"}, {"LogonType", "Тип входа"}, {"Status", "Код отказа"}, {"SubStatus", "Дополнительный код"}, {"FailureReason", "Причина отказа (данные Windows)"},

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // Проверка прав доступа по всей таблице маршрутов.

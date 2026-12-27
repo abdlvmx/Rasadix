@@ -2,10 +2,11 @@ package handlers
 
 import (
 	"net/http"
+	"runtime"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/backup"
-	"netadmin/internal/config"
+	"rasadix/internal/auth"
+	"rasadix/internal/backup"
+	"rasadix/internal/config"
 )
 
 // Чек-лист первых шагов.
@@ -32,6 +33,7 @@ import (
 // проверялись тестом: службу Windows, парк машин и настроенную почту в тесте
 // не соберёшь, а решение «что показать» проверить надо.
 type onboardingFacts struct {
+	ServerOS     string
 	IsService    bool // сервер запущен диспетчером служб, а не из консоли
 	AgentsTotal  int  // устройств с установленным агентом
 	Discovered   int  // строк в очереди обнаружения
@@ -82,7 +84,7 @@ func buildOnboarding(f onboardingFacts) onboarding {
 				"и панель погаснет, а агенты перестанут отчитываться. Установка службой " +
 				"запускает его вместе с Windows и не требует, чтобы кто-то был в системе. " +
 				"Выполните команду в консоли на этой машине — Windows сама запросит права.",
-			Cmd: "netadmin.exe -install",
+			Cmd: "rasadix.exe -install",
 		},
 		{
 			Title: "Агент на первом компьютере",
@@ -99,7 +101,7 @@ func buildOnboarding(f onboardingFacts) onboarding {
 				"машине в PowerShell от имени администратора. Код сам перестаёт действовать " +
 				"по сроку и числу установок. Если агент не подключается — скорее всего, " +
 				"на этом компьютере закрыт порт 8765: откройте его командой " +
-				"netadmin.exe -install -firewall.",
+				"rasadix.exe -install -firewall.",
 			Action: "Создать код",
 			Href:   "/settings",
 		},
@@ -127,10 +129,20 @@ func buildOnboarding(f onboardingFacts) onboarding {
 	// Кнопка установки агента на эту машину есть не всегда: сервер может быть
 	// собран без встроенного агента или запущен не в Windows. Тогда шаг ведёт
 	// в настройки, где перечислены остальные способы, — но не исчезает.
+	if f.ServerOS == "linux" || f.ServerOS == "darwin" {
+		steps[0].Cmd = "./rasadix -install"
+		steps[0].Detail = "Запустите установку из терминала. Служба launchd будет работать после входа в систему."
+		if f.ServerOS == "linux" {
+			steps[0].Cmd = "sudo ./rasadix -install"
+			steps[0].Detail = "Установите службу systemd для автоматического запуска при загрузке Linux."
+		}
+		steps[1].Detail = "Откройте настройки, создайте код регистрации и выберите агент для ОС этого компьютера."
+		steps[2].Detail = "Для каждого устройства выберите комплект своей ОС и используйте временный код регистрации."
+	}
 	if f.CanInstallLocalAgent {
 		steps[1].Action = "Установить на этот компьютер"
 		steps[1].Post = "/settings/agent-install-local"
-		steps[1].Ask = "Установить агент NetAdmin на этот компьютер?"
+		steps[1].Ask = "Установить агент Rasadix на этот компьютер?"
 	} else {
 		steps[1].Action = "Открыть настройки"
 		steps[1].Href = "/settings"
@@ -187,6 +199,7 @@ func (a *App) onboardingFor(user *auth.User, cfg config.Config) *onboarding {
 	}
 
 	f := onboardingFacts{
+		ServerOS:             runtime.GOOS,
 		IsService:            a.IsService,
 		CanInstallLocalAgent: a.InstallAgent != nil,
 		BackupsOn:            cfg.BackupIntervalHours > 0,

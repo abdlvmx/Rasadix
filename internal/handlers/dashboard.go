@@ -12,10 +12,10 @@ import (
 	"sort"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 type dashStats struct {

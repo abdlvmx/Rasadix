@@ -7,8 +7,8 @@
 <div class="topbar finding-topbar"><div><h1>{{.Finding.Title}}</h1><div class="sub">Карточка № {{.Finding.ID}} · {{.Finding.Hostname}}</div></div><a class="btn btn-ghost" href="/events">К списку обнаружений</a></div>
 <div class="content">
 <section class="card"><div class="card-header"><h2 class="card-title">{{.Finding.StateLabel}}</h2><span class="badge {{if eq .Finding.Severity "high"}}badge-red{{else if eq .Finding.Severity "medium"}}badge-yellow{{else}}badge-gray{{end}}">{{.Finding.SeverityLabel}}</span></div>
-<p class="finding-summary">{{.Finding.Summary}}</p><div class="finding-grid"><div><b>Событий: {{.Finding.EventCount}}</b><p>Первое: {{dateTime .Finding.FirstEvent}}<br>Последнее: {{dateTime .Finding.LastEvent}}</p></div><div>Ответственный: {{.Finding.AssigneeName}}<p>Параметры при создании: порог {{.Finding.Threshold}}, интервал {{.Finding.WindowMinutes}} мин.</p></div></div>
-<p class="text-muted">Это повод для проверки. Сверьте событие с установкой ПО и действиями администратора. В карточке сохраняется до 50 подтверждающих событий; общее количество показано выше.</p></section>
+{{if .TicketID}}<p><a href="/tickets/{{.TicketID}}">Внутренняя заявка №{{.TicketID}}</a></p>{{end}}<p class="finding-summary">{{.Finding.Summary}}</p><div class="finding-grid"><div><b>Событий: {{.Finding.EventCount}}</b><p>Первое: {{dateTime .Finding.FirstEvent}}<br>Последнее: {{dateTime .Finding.LastEvent}}</p></div><div>Ответственный: {{.Finding.AssigneeName}}<p>Параметры при создании: порог {{.Finding.Threshold}}, интервал {{.Finding.WindowMinutes}} мин.</p></div></div>
+<p class="text-muted">Это повод для проверки. Сверьте время и обстоятельства с действиями пользователя и плановыми работами. В карточке сохраняется до 50 подтверждающих событий; общее количество показано выше.</p></section>
 <section class="card" style="margin-top:18px"><h2 class="card-title">Разбор обнаружения</h2>
 {{if .Demo}}<p>Изменения недоступны в демо.</p>{{end}}
 <form id="finding-update" method="post" action="/events/findings/{{.Finding.ID}}" class="finding-form">

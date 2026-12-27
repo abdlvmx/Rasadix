@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
 
 // powerLabels — человекочитаемые подписи действий питания.

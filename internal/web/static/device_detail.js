@@ -61,7 +61,7 @@ const loaders = {
     c=>`<tr><td class="text-muted" style="white-space:nowrap">${esc(c.ts)}</td><td><b>${esc(c.field)}</b></td><td>${c.old?esc(c.old):'—'} <span class="text-muted">→</span> ${c.new?esc(c.new):'—'}</td></tr>`, 3),
   disks: () => loadTable(`/api/devices/${DEV_ID}/disks`, 'disks', 'disk-body', 'disk-empty', 'disk-count', 'disk-search',
     d=>{ const sev = d.severity==='critical' ? `<span class="badge badge-red">⚠ ${esc(d.issue)}</span>`
-        : (d.severity==='warning' ? `<span class="badge badge-amber">${esc(d.issue)}</span>` : '<span class="badge badge-green">исправен</span>');
+        : (d.severity==='warning' ? `<span class="badge badge-amber">${esc(d.issue)}</span>` : d.health==='Unknown' ? '<span class="badge badge-gray">нет данных SMART</span>' : '<span class="badge badge-green">исправен</span>');
       return `<tr><td>${esc(d.model)||'—'}${d.serial?`<div class="text-muted" style="font-size:12px">S/N ${esc(d.serial)}</div>`:''}</td>`+
         `<td>${esc(d.media_type)||'—'}</td><td>${d.size_gb?d.size_gb+' ГБ':'—'}</td>`+
         `<td>${d.wear_pct?d.wear_pct+'%':'—'}</td><td>${d.temperature?d.temperature+'°C':'—'}</td>`+

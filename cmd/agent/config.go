@@ -7,8 +7,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
-	"netadmin/internal/agentcfg"
+	"rasadix/internal/agentcfg"
 )
 
 // agentConfig — постоянные настройки, которые записывает `agent -install`.
@@ -47,7 +48,13 @@ var settingsDenied bool
 // rawServerURL — адрес до достраивания до полного вида, как его задали.
 var rawServerURL string
 
+// Рабочий каталог отделён от неизменяемого бинарника системной службы.
 func exeDir() string {
+	if runtime.GOOS != "windows" {
+		if dir := os.Getenv("RASADIX_AGENT_DIR"); dir != "" {
+			return dir
+		}
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return "."
@@ -74,7 +81,9 @@ func readAgentConfig(dir string) (agentConfig, error) {
 		}
 		return c, err
 	}
-	_ = json.Unmarshal(b, &c)
+	if err := json.Unmarshal(b, &c); err != nil {
+		return agentConfig{}, err
+	}
 	return c, nil
 }
 

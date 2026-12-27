@@ -12,9 +12,9 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/securityevents"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/securityevents"
 )
 
 func (a *App) registerEventsRoutes(mux *http.ServeMux) {
@@ -39,13 +39,13 @@ func eventsNativeTLSConfigured(r *http.Request) bool {
 	return err == nil && s.Enabled()
 }
 
-func eventsHasCapability(raw string) bool {
+func eventsHasCapability(raw, expected string) bool {
 	var caps []string
 	if json.Unmarshal([]byte(raw), &caps) != nil {
 		return false
 	}
 	for _, c := range caps {
-		if c == securityevents.Capability {
+		if c == expected {
 			return true
 		}
 	}
@@ -59,8 +59,21 @@ type eventsDevice struct {
 	Ports                     string
 }
 
-func (d eventsDevice) isPC() bool {
-	return inferDeviceType(d.DeviceType, d.OS, d.Vendor, d.Hostname, d.Ports) == "pc"
+func (d eventsDevice) eligible() bool {
+	kind := inferDeviceType(d.DeviceType, d.OS, d.Vendor, d.Hostname, d.Ports)
+	return kind == "pc" || d.linux() && (kind == "server" || strings.TrimSpace(d.DeviceType) == "")
+}
+func (d eventsDevice) linux() bool {
+	return strings.EqualFold(strings.TrimSpace(d.OS), "linux")
+}
+func (d eventsDevice) supported() bool {
+	if d.linux() {
+		return eventsHasCapability(d.Caps, securityevents.LinuxCapability)
+	}
+	return eventsHasCapability(d.Caps, securityevents.Capability)
+}
+func (d eventsDevice) allows(profile string) bool {
+	return d.supported() && d.linux() == strings.HasPrefix(profile, "linux_")
 }
 
 func (a *App) eventsDevice(r *http.Request, id int64) (eventsDevice, error) {
@@ -101,7 +114,7 @@ func (a *App) SetSecurityEventsPolicy(w http.ResponseWriter, r *http.Request) {
 	if profile == "" && !enabled {
 		profile = "system"
 	}
-	if profile != "system" && profile != "security" {
+	if !securityevents.ValidProfile(profile) {
 		http.Error(w, "invalid profile", http.StatusBadRequest)
 		return
 	}
@@ -119,12 +132,12 @@ func (a *App) SetSecurityEventsPolicy(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Для Events настройте HTTPS сервера и откройте панель по HTTPS", http.StatusForbidden)
 			return
 		}
-		if !d.isPC() || d.Token == "" || !eventsHasCapability(d.Caps) {
-			http.Error(w, "Events requires an enrolled PC supporting security_events_v1", http.StatusConflict)
+		if !d.eligible() || d.Token == "" || !d.allows(profile) {
+			http.Error(w, "Профиль недоступен для этой ОС или агента", http.StatusConflict)
 			return
 		}
-		if r.FormValue("consent") != "1" || (profile == "security" && r.FormValue("security_privacy") != "1") {
-			http.Error(w, "Подтвердите сбор событий и обработку персональных данных Security", http.StatusBadRequest)
+		if r.FormValue("consent") != "1" || ((profile == "security" || profile == "linux_auth" || profile == "linux_all") && r.FormValue("security_privacy") != "1") {
+			http.Error(w, "Подтвердите сбор событий и обработку персональных данных", http.StatusBadRequest)
 			return
 		}
 	}
@@ -201,15 +214,14 @@ func (a *App) AgentEventsPoll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "policy unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	if !d.isPC() || !eventsHasCapability(string(caps)) {
-		if policy.Enabled {
-			policy, err = a.Events.SetPolicy(r.Context(), ag.DeviceID, ag.Key, false, policy.Profile)
-			if err != nil {
-				http.Error(w, "policy not saved", http.StatusServiceUnavailable)
-				return
-			}
-			auth.LogAction(a.DB, 0, "events_policy", d.Hostname, "Сбор автоматически выключен: ПК или агент перестал поддерживать Events; требуется новое согласие администратора")
+	d.Caps = string(caps)
+	if policy.Enabled && (!d.eligible() || !d.allows(policy.Profile)) {
+		policy, err = a.Events.SetPolicy(r.Context(), ag.DeviceID, ag.Key, false, policy.Profile)
+		if err != nil {
+			http.Error(w, "policy not saved", http.StatusServiceUnavailable)
+			return
 		}
+		auth.LogAction(a.DB, 0, "events_policy", d.Hostname, "Сбор автоматически выключен: ПК или агент перестал поддерживать Events; требуется новое согласие администратора")
 	}
 	if err = a.Events.UpdateStatus(r.Context(), ag.DeviceID, ag.Key, p.Status); err != nil {
 		if errors.Is(err, securityevents.ErrInvalid) {
@@ -245,8 +257,17 @@ func (a *App) AgentEventsBatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "agent registration changed", http.StatusUnauthorized)
 		return
 	}
-	if !d.isPC() || !eventsHasCapability(d.Caps) {
+	if !d.eligible() || !d.supported() {
 		http.Error(w, "unsupported device", http.StatusForbidden)
+		return
+	}
+	policy, err := a.Events.Policy(r.Context(), ag.DeviceID, ag.Key)
+	if err != nil {
+		http.Error(w, "policy unavailable", 503)
+		return
+	}
+	if policy.Enabled && !d.allows(policy.Profile) {
+		http.Error(w, "unsupported profile", 403)
 		return
 	}
 	if err = a.Events.AcceptBatch(r.Context(), ag.DeviceID, ag.Key, p.Batch); err != nil {

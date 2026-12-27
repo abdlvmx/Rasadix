@@ -3,7 +3,7 @@ package handlers
 import (
 	"testing"
 
-	"netadmin/internal/netscan"
+	"rasadix/internal/netscan"
 )
 
 // Машина, сменившая адрес по DHCP, должна опознаваться по MAC, а не заводиться

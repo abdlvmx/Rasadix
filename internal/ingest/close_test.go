@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"netadmin/internal/db"
+	"rasadix/internal/db"
 )
 
 // Метрики пишутся пачками — до сотни строк или до пяти секунд. Остановка

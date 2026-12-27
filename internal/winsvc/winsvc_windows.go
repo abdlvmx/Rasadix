@@ -161,7 +161,7 @@ func Stop(name string) error {
 // прослушивания, разрешённые подсети, восстановленную из копии базу. Служба
 // не может перезапустить себя изнутри — процесс, вызывающий Stop, будет
 // остановлен вместе с ней, — поэтому Restart вызывается из отдельного
-// процесса (`netadmin.exe -restart`).
+// процесса (`rasadix.exe -restart`).
 func Restart(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {

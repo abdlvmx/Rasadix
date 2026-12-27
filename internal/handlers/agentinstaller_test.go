@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/web"
 )
 
 // adminRequest выполняет запрос от имени администратора.
@@ -83,6 +83,12 @@ func TestAgentInstallerAvoidsLocalhost(t *testing.T) {
 	_ = config.Save(cfg)
 
 	rec := adminRequest(t, a, "GET", "http://127.0.0.1:8765/settings/agent-installer")
+	if len(localIPv4s()) == 0 {
+		if rec.Code != http.StatusConflict || strings.Contains(rec.Body.String(), cfg.AgentToken) {
+			t.Fatal("без сетевого адреса нельзя выдавать установщик с токеном")
+		}
+		return
+	}
 	if rec.Code != http.StatusOK {
 		t.Fatalf("код %d", rec.Code)
 	}

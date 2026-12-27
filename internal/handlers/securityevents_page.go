@@ -10,22 +10,22 @@ import (
 	"strconv"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/securityevents"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/securityevents"
+	"rasadix/internal/web"
 )
 
 type eventsPCRow struct {
-	ID                  int64
-	Hostname, IP        string
-	Enrolled, Supported bool
-	CanEnable           bool
-	RegistrationChanged bool
-	Policy              securityevents.Policy
-	Status              securityevents.DeviceStatus
-	StateLabel          string
-	Channels            []eventsChannelRow
-	Health              securityevents.DeliveryHealth
+	ID                         int64
+	Hostname, IP               string
+	Enrolled, Supported, Linux bool
+	CanEnable                  bool
+	RegistrationChanged        bool
+	Policy                     securityevents.Policy
+	Status                     securityevents.DeviceStatus
+	StateLabel                 string
+	Channels                   []eventsChannelRow
+	Health                     securityevents.DeliveryHealth
 }
 
 type eventsChannelRow struct{ Channel, State, Error string }
@@ -182,7 +182,7 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if data.Channel != "" && data.Channel != "System" && data.Channel != "Security" {
+	if data.Channel != "" && !securityevents.ValidChannel(data.Channel) {
 		http.Error(w, "invalid channel filter", http.StatusBadRequest)
 		return
 	}
@@ -207,7 +207,7 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		names[d.ID] = d.Hostname
-		if d.isPC() {
+		if d.eligible() {
 			devices = append(devices, d)
 		}
 	}
@@ -220,7 +220,7 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, d := range devices {
-		pc := eventsPCRow{ID: d.ID, Hostname: d.Hostname, IP: d.IP, Enrolled: d.Token != "", Supported: eventsHasCapability(d.Caps)}
+		pc := eventsPCRow{ID: d.ID, Hostname: d.Hostname, IP: d.IP, Enrolled: d.Token != "", Supported: d.supported(), Linux: d.linux()}
 		if data.Tab == "collection" {
 			pc.RegistrationChanged, err = a.Events.RegistrationChanged(r.Context(), d.ID, d.Token)
 		}

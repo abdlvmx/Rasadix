@@ -9,15 +9,15 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/agentbin"
-	"netadmin/internal/auth"
-	"netadmin/internal/backup"
-	"netadmin/internal/config"
-	"netadmin/internal/netiface"
-	"netadmin/internal/notify"
-	"netadmin/internal/tz"
-	"netadmin/internal/version"
-	"netadmin/internal/web"
+	"rasadix/internal/agentbin"
+	"rasadix/internal/auth"
+	"rasadix/internal/backup"
+	"rasadix/internal/config"
+	"rasadix/internal/netiface"
+	"rasadix/internal/notify"
+	"rasadix/internal/tz"
+	"rasadix/internal/version"
+	"rasadix/internal/web"
 )
 
 type settingsData struct {
@@ -305,7 +305,11 @@ func (a *App) AgentInstaller(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out := strings.ReplaceAll(string(tmpl), "YOUR_URL_HERE", agentServerURL(r))
+	server, ok := installerAddress(w, r)
+	if !ok {
+		return
+	}
+	out := strings.ReplaceAll(string(tmpl), "YOUR_URL_HERE", server)
 	out = strings.ReplaceAll(out, "YOUR_TOKEN_HERE", cfg.AgentToken)
 	// .bat исполняет cmd.exe: перевод строки должен быть в стиле Windows,
 	// иначе строки склеиваются и скрипт ломается на чужих редакторах.
@@ -509,4 +513,19 @@ func zoneChoices() []zoneChoice {
 		out = append(out, zoneChoice{Name: z.Name, Title: z.Title, Offset: tz.ZoneOffset(z.Name)})
 	}
 	return out
+}
+
+// Для установки на других компьютерах нужен адрес, доступный за пределами
+// сервера. На изолированном хосте сетевого интерфейса может ещё не быть.
+func installerAddress(w http.ResponseWriter, r *http.Request) (string, bool) {
+	raw := agentServerURL(r)
+	u, err := url.Parse(raw)
+	if err == nil && u.Hostname() != "" && !strings.EqualFold(u.Hostname(), "localhost") {
+		ip := net.ParseIP(u.Hostname())
+		if ip == nil || (!ip.IsLoopback() && !ip.IsUnspecified()) {
+			return raw, true
+		}
+	}
+	http.Error(w, "Нет сетевого адреса для установки на другом компьютере. Откройте панель по доступному агентам адресу.", http.StatusConflict)
+	return "", false
 }

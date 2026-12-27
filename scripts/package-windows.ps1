@@ -22,9 +22,9 @@ if (-not $PSBoundParameters.ContainsKey('DistDir')) {
 }
 $distPath = (Resolve-Path -LiteralPath $DistDir).ProviderPath
 $instruction = (Resolve-Path -LiteralPath $InstructionPath).ProviderPath
-$binaryNames = @('netadmin.exe', 'agent.exe')
-$archiveName = if ($Edition -eq 'events') { 'NetAdmin-Events-Windows-x64.zip' } else { 'NetAdmin-Windows-x64.zip' }
-$productName = if ($Edition -eq 'events') { 'NetAdmin Events' } else { 'NetAdmin' }
+$binaryNames = @('rasadix.exe', 'agent.exe')
+$archiveName = if ($Edition -eq 'events') { 'Rasadix-Events-Windows-x64.zip' } else { 'Rasadix-Windows-x64.zip' }
+$productName = if ($Edition -eq 'events') { 'Rasadix Events' } else { 'Rasadix' }
 
 function Invoke-BinaryProbe([string] $BinaryPath, [string] $Argument) {
     $name = [System.IO.Path]::GetFileName($BinaryPath)
@@ -92,7 +92,7 @@ foreach ($name in $binaryNames) {
     $releaseVersion = $output
     Write-Host "$name : $output ($binaryEdition)"
 }
-$embeddedEdition = Invoke-BinaryProbe (Join-Path $distPath 'netadmin.exe') '-embedded-agent-edition'
+$embeddedEdition = Invoke-BinaryProbe (Join-Path $distPath 'rasadix.exe') '-embedded-agent-edition'
 if ($embeddedEdition -cne $Edition) {
     throw "Wrong embedded agent edition: expected $Edition, got $embeddedEdition"
 }
@@ -119,11 +119,11 @@ try {
     $startText = [System.IO.File]::ReadAllText($instruction)
     if ($Edition -eq 'events') {
         $eventsIntro = @'
-NetAdmin Events — редакция с событиями Windows
+Rasadix Events — редакция с событиями Windows
 ============================================
 Сервер, встроенный агент и agent.exe в этом комплекте относятся к Events.
 Сбор событий выключен по умолчанию. Настройте HTTPS и явно включите сбор
-для выбранных ПК в разделе «События Windows» → «Сбор». Для смены редакции агента
+для выбранных ПК в разделе «События ОС» → «Сбор». Для смены редакции агента
 нужна переустановка; обычное самообновление редакцию не меняет.
 По новым событиям создаются карточки: серии неудачных входов, очистка журнала
 и установка службы. Откройте карточку, проверьте события, назначьте
@@ -142,7 +142,7 @@ NetAdmin Events — редакция с событиями Windows
     }
     [System.IO.File]::WriteAllText((Join-Path $packageDir 'START-HERE.txt'), $startText, $utf8Bom)
 
-    $memberNames = @('netadmin.exe', 'agent.exe', 'START-HERE.txt', 'SHA256SUMS.txt')
+    $memberNames = @('rasadix.exe', 'agent.exe', 'START-HERE.txt', 'SHA256SUMS.txt')
     $packageFiles = @($memberNames | ForEach-Object { Join-Path $packageDir $_ })
     Compress-Archive -LiteralPath $packageFiles -DestinationPath $temporaryArchive -CompressionLevel Optimal
 

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/netscan"
+	"rasadix/internal/auth"
+	"rasadix/internal/netscan"
 )
 
 // Scan — POST /api/scan : ручное сканирование локальной сети.

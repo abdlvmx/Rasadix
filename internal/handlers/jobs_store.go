@@ -5,8 +5,18 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"netadmin/internal/auth"
+	"rasadix/internal/auth"
 )
+
+// Старые Windows-агенты могли ещё не прислать os_type. Отдельно
+// отмечаем Unix-агенты, чтобы ручная правка карточки не меняла их возможности.
+const unixAgentSQL = `(lower(trim(COALESCE(os_type,''))) IN ('linux','macos','darwin') OR instr(COALESCE(agent_capabilities,''),'"unix_inventory_v1"')>0)`
+
+var errUnsupportedTask = errors.New("задание недоступно для Linux или macOS")
+
+func portableTask(kind, key string) bool {
+	return kind == "check" || (kind == "command" && key == "systeminfo")
+}
 
 type taskSpec struct {
 	Kind, Payload, Label string
@@ -55,8 +65,14 @@ func (a *App) enqueueJobTx(ctx context.Context, tx *sql.Tx, ids []int64, spec ta
 	}
 	// Validate all targets inside the same transaction, including unrestricted
 	// callers. A stale selection never produces a partly queued batch.
-	if err := a.validateScopedTx(ctx, tx, targets); err != nil {
-		return queuedJob{}, err
+	for _, id := range targets {
+		var unixAgent bool
+		if err := tx.QueryRowContext(ctx, "SELECT "+unixAgentSQL+" FROM devices WHERE id=? AND "+a.deviceScopeSQL("devices.id"), id).Scan(&unixAgent); err != nil {
+			return queuedJob{}, err
+		}
+		if unixAgent && !portableTask(spec.Kind, spec.Payload) {
+			return queuedJob{}, errUnsupportedTask
+		}
 	}
 	result, err := tx.ExecContext(ctx, "INSERT INTO agent_jobs(kind,label,created_by,target_count,parent_id) VALUES(?,?,?,?,?)", spec.Kind, spec.Label, actor, len(targets), parent)
 	if err != nil {

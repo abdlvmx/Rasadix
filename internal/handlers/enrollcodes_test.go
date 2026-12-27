@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/ingest"
+	"rasadix/internal/ingest"
 )
 
 // makeCode заводит код напрямую в базе: так тест задаёт срок и лимит точно,

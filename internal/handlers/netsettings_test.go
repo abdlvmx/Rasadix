@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/config"
-	"netadmin/internal/netaccess"
+	"rasadix/internal/config"
+	"rasadix/internal/netaccess"
 )
 
 func location(rec *httptest.ResponseRecorder) string { return rec.Header().Get("Location") }

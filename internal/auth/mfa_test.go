@@ -313,3 +313,19 @@ func TestMFADisabledAccountExpiredDraftAndChallenge(t *testing.T) {
 		t.Fatal("disabled account authenticated")
 	}
 }
+
+// Тестовая запись получена через MFA.seal в NetAdmin v1.3.0 с нулевым ключом.
+func TestRasadixReadsNetAdminMFA(t *testing.T) {
+	m := MFA{KeyPath: filepath.Join(t.TempDir(), "mfa.key")}
+	if err := os.WriteFile(m.KeyPath, make([]byte, 32), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const legacy = "v1:Byvb1tjDnilqfE/Sg28MbbziedKsJLZLJy3CWqvPTwOZMgA1MLg"
+	if got, err := m.unseal(42, legacy); err != nil || got != "TESTSECRET" {
+		t.Fatalf("не удалось открыть тестовую запись NetAdmin: %v", err)
+	}
+	uri := ProvisioningURI("test", "TESTSECRET")
+	if !strings.HasPrefix(uri, "otpauth://totp/Rasadix:test?") || !strings.Contains(uri, "issuer=Rasadix&") {
+		t.Error("в новой записи аутентификатора должно быть имя Rasadix")
+	}
+}

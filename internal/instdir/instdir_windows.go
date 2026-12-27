@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	"netadmin/internal/winsvc"
+	"rasadix/internal/winsvc"
 
 	"golang.org/x/sys/windows"
 )

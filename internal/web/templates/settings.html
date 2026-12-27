@@ -177,7 +177,7 @@
             Начните отсюда: агент уже внутри сервера, скачивать и копировать
             ничего не нужно.</p>
           <form method="post" action="/settings/agent-install-local"
-                data-confirm="Установить агент NetAdmin на этот компьютер?">
+                data-confirm="Установить агент Rasadix на этот компьютер?">
             <button class="btn btn-primary">Установить агент на этот компьютер</button>
           </form>
           {{else}}
@@ -252,15 +252,21 @@
             Осталось {{if lt .Left 0}}без ограничения{{else}}{{.Left}}{{end}}
             установок · истекает через {{.ExpiresIn}}
           </div>
+          <div class="text-muted" style="font-size:12px;margin-bottom:5px">Linux и macOS · код для установки агента</div>
+          <div class="token-box">
+            <input id="unix-code-{{.ID}}" value="{{.Code}}" readonly data-act="selectAll">
+            <button type="button" class="btn" data-act="copy" data-target="unix-code-{{.ID}}">Копировать код</button>
+          </div>
+          <p class="text-muted">Из архива для вашей ОС запустите <code>./rasadix-agent -install -server=https://имя-сервера:8765</code> с адресом своей панели. На Linux добавьте <code>sudo</code>, на macOS запускайте от своего пользователя. Введите код по запросу.</p>
           {{if $.AgentUpload}}
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-            <a class="btn btn-primary" href="/settings/enroll-code/{{.ID}}/installer?host={{$.PickedAddr}}">Скачать готовый файл</a>
+            <a class="btn btn-primary" href="/settings/enroll-code/{{.ID}}/installer?host={{$.PickedAddr}}">Скачать готовый файл для Windows</a>
             <span class="text-muted" style="font-size:12px">
               Агент с этим кодом внутри: положить на общую папку, запустить на
               машине двойным щелчком — ни консоли, ни набора команды.</span>
           </div>
           {{end}}
-          <div class="text-muted" style="font-size:12px;margin-bottom:5px">Или строкой в PowerShell:</div>
+          <div class="text-muted" style="font-size:12px;margin-bottom:5px">Windows · команда PowerShell</div>
           <div class="token-box">
             <input id="cmd-{{.ID}}" value="{{.Command}}" readonly data-act="selectAll">
             <button class="btn" data-act="copy" data-target="cmd-{{.ID}}">Копировать</button>
@@ -368,7 +374,7 @@
           </div>
           <div class="form-group">
             <label for="backup-dir">Каталог (пусто — рядом с базой)</label>
-            <input type="text" id="backup-dir" name="dir" value="{{.BackupDir}}" placeholder="напр. D:\backup\netadmin">
+            <input type="text" id="backup-dir" name="dir" value="{{.BackupDir}}" placeholder="напр. D:\backup\rasadix">
           </div>
         </div>
         <div class="modal-footer"><button class="btn btn-primary">Сохранить</button></div>
@@ -444,7 +450,7 @@
         </div>
         <div class="form-row cols-2">
           <div class="form-group"><label for="smtp-from">От кого (From)</label>
-            <input id="smtp-from" name="smtp_from" value="{{.SMTPFrom}}" placeholder="netadmin@company.ru"></div>
+            <input id="smtp-from" name="smtp_from" value="{{.SMTPFrom}}" placeholder="rasadix@company.ru"></div>
           <div class="form-group"><label for="smtp-to">Кому (через запятую)</label>
             <input id="smtp-to" name="smtp_to" value="{{.SMTPTo}}" placeholder="admin@company.ru, it@company.ru"></div>
         </div>
@@ -583,7 +589,7 @@
       <p class="text-muted" style="font-size:13px">Изменить свой пароль можно на странице <a href="/profile" style="color:var(--accent)">Профиль</a>.</p>
       <p class="text-muted" style="font-size:12.5px;margin-top:8px">
         Единственный администратор, потерявший пароль, восстанавливает доступ с
-        консоли сервера: <code>netadmin.exe -reset-password</code> от имени
+        консоли сервера: <code>rasadix.exe -reset-password</code> от имени
         администратора компьютера.</p>
     </div>
 
@@ -595,7 +601,7 @@
         Номер до точки — поколение продукта, после разделителя — ревизия
         исходников, из которой собран этот файл. Приложите строку целиком к
         сообщению об ошибке: по ней видно, о какой именно сборке речь. То же
-        показывают <code>netadmin.exe -version</code> и первая строка журнала
+        показывают <code>rasadix.exe -version</code> и первая строка журнала
         службы.</p>
     </div>
   </div>

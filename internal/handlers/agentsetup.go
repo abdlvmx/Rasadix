@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"netadmin/internal/agentcfg"
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
+	"rasadix/internal/agentcfg"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
 )
 
 // Готовый установщик агента: тот же agent.exe, но с уже вписанными адресом
@@ -77,8 +77,12 @@ func (a *App) serveAgentSetup(w http.ResponseWriter, r *http.Request, user *auth
 			"агента — загрузите agent.exe в разделе «Установка ПО»", http.StatusNotFound)
 		return
 	}
+	server, ok := installerAddress(w, r)
+	if !ok {
+		return
+	}
 	out, err := agentcfg.Append(exe, agentcfg.Settings{
-		ServerURL: agentServerURL(r),
+		ServerURL: server,
 		Token:     token,
 	})
 	if err != nil {
@@ -89,7 +93,7 @@ func (a *App) serveAgentSetup(w http.ResponseWriter, r *http.Request, user *auth
 
 	auth.LogAction(a.DB, user.ID, "download_agent_setup", "settings", kind)
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", `attachment; filename="netadmin-agent-setup.exe"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="rasadix-agent-setup.exe"`)
 	// Содержимое своё у каждой выдачи (адрес, код), поэтому ServeContent с его
 	// проверками кэша здесь не к месту: файл собирается заново каждый раз.
 	w.Header().Set("Cache-Control", "no-store")

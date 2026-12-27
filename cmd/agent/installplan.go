@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"netadmin/internal/installtxn"
+	"rasadix/internal/installtxn"
 )
 
 type agentInstallPlan struct {
@@ -235,7 +235,7 @@ func checkInstallServer(server string) error {
 		return fmt.Errorf("чтение проверки сервера: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK || strings.TrimSpace(string(body)) != "ok" {
-		return fmt.Errorf("сервер %s не готов к установке (HTTP %d, ожидается ответ NetAdmin /healthz); действующий агент пока не остановлен", server, resp.StatusCode)
+		return fmt.Errorf("сервер %s не готов к установке (HTTP %d, ожидается ответ Rasadix /healthz); действующий агент пока не остановлен", server, resp.StatusCode)
 	}
 	return nil
 }

@@ -2,7 +2,7 @@
 и загружать его в раздел «Установка ПО» не нужно.
 
     go build -o internal/agentbin/bin/agent.exe ./cmd/agent
-    go build -o netadmin.exe ./cmd/netadmin
+    go build -o rasadix.exe ./cmd/rasadix
 
 Порядок важен: сервер встраивает то, что лежит здесь на момент его сборки.
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/agentbin"
+	"rasadix/internal/agentbin"
 )
 
 // withBuildMatch подставляет результат сверки встроенного агента с сервером:

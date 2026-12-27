@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/deviceaccess"
-	"netadmin/internal/edition"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/deviceaccess"
+	"rasadix/internal/edition"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 type userRow struct {

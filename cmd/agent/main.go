@@ -1,6 +1,4 @@
-// Команда agent — NetAdmin агент: heartbeat (gopsutil) + инвентарь ПО/служб/
-// автозагрузки/задач планировщика. Инвентарь конфигурации работает только на
-// Windows. На прочих ОС агент шлёт только heartbeat.
+// Команда agent собирает метрики и инвентарь для Rasadix.
 package main
 
 import (
@@ -22,19 +20,21 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
-	"netadmin/internal/agentstatus"
-	"netadmin/internal/edition"
-	"netadmin/internal/taskrun"
-	"netadmin/internal/version"
-	"netadmin/internal/wincon"
-	"netadmin/internal/winsvc"
+	"rasadix/internal/agentstatus"
+	"rasadix/internal/edition"
+	"rasadix/internal/taskrun"
+	"rasadix/internal/version"
+	"rasadix/internal/wincon"
+	"rasadix/internal/winsvc"
 
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
@@ -121,13 +121,7 @@ func envOr(k, def string) string {
 	return def
 }
 
-func statePath() string {
-	dir, err := os.Executable()
-	if err != nil {
-		return "agent_state.json"
-	}
-	return filepath.Join(filepath.Dir(dir), "agent_state.json")
-}
+func statePath() string { return filepath.Join(exeDir(), "agent_state.json") }
 
 type agentState struct {
 	DeviceID     int64  `json:"device_id"`     // идентификатор устройства на сервере
@@ -262,13 +256,18 @@ func hardwareInfo() map[string]any {
 	if du, err := disk.Usage(diskPath()); err == nil && du.Total > 0 {
 		hw["disk_total_gb"] = int(du.Total / (1 << 30))
 	}
-	if hi, err := host.Info(); err == nil {
-		osv := strings.TrimSpace(hi.Platform)
-		if osv == "" {
-			osv = hi.OS
-		}
-		hw["os_version"] = osv
+	// Для версии ОС не нужны прочие данные host.Info, часть которых
+	// может быть недоступна агенту с ограниченными правами.
+	platform, _, version, _ := host.PlatformInformation()
+	if strings.TrimSpace(platform) == "" || runtime.GOOS == "darwin" {
+		platform = osName()
 	}
+	// В Windows название продукта уже содержит версию. Изменение формата
+	// добавило бы в историю каждого ПК ложную запись о смене ОС.
+	if runtime.GOOS != "windows" {
+		platform += " " + version
+	}
+	hw["os_version"] = strings.TrimSpace(platform)
 	hwCache = hw
 	return hw
 }
@@ -454,6 +453,7 @@ func main() {
 		return
 	}
 
+	setInstalledDataDir()
 	if handled, code := runUpdateHelperCommand(os.Args[1:]); handled {
 		os.Exit(code)
 	}
@@ -469,17 +469,35 @@ func main() {
 	}
 
 	install := flag.Bool("install", false,
-		"установить агента службой Windows (нужны права администратора)")
+		"установить агента службой")
 	uninstall := flag.Bool("uninstall", false, "остановить и удалить службу агента")
 	setup := flag.Bool("setup", false, "открыть мастер установки агента")
 	transfer := flag.Bool("transfer", false, "перенести регистрацию на другой сервер с новым кодом")
 	keepRegistration := flag.Bool("keep-registration", false, "сохранить регистрацию при смене адреса прежнего сервера")
 	srv := flag.String("server", "", "адрес сервера, например http://192.168.1.10:8765")
 	tok := flag.String("token", "", "enrollment-токен со страницы «Настройки» сервера")
+	native := registerNativeFlags()
 	flag.Parse()
+	if handled, err := native(*srv, *tok, *transfer, *keepRegistration); handled {
+		if err != nil {
+			fmt.Println("ОШИБКА:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	switch {
 	case *setup:
+		if runtime.GOOS != "windows" {
+			if *srv == "" {
+				*srv, _ = wincon.AskLine("Адрес сервера: ")
+			}
+			if err := installAgent(*srv, *tok, *transfer, *keepRegistration); err != nil {
+				fmt.Println("ОШИБКА:", err)
+				os.Exit(1)
+			}
+			return
+		}
 		runInteractiveSetup()
 		return
 	case *install:
@@ -500,6 +518,10 @@ func main() {
 		return
 	}
 
+	if runtime.GOOS != "windows" && (*srv != "" || *tok != "" || *transfer || *keepRegistration) {
+		fmt.Println("Для сохранения адреса и регистрации укажите -configure или -install.")
+		os.Exit(1)
+	}
 	// Запуск двойным щелчком: спрашиваем адрес и код вместо того, чтобы
 	// закрыться с ошибкой в окне, которое человек не успевает прочитать.
 	if flag.NFlag() == 0 && wincon.OwnsConsole() {
@@ -520,7 +542,9 @@ func main() {
 		}
 		return
 	}
-	if err := run(nil); err != nil {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if err := run(ctx.Done()); err != nil {
 		fmt.Println("ОШИБКА:", err)
 		holdWindow()
 		os.Exit(1)
@@ -528,20 +552,33 @@ func main() {
 }
 
 // run — рабочий цикл агента. Возвращается, когда закрывается stop (у службы) —
-// из консоли stop нулевой, и цикл не прерывается.
+// при запуске в терминале это происходит по SIGTERM или Ctrl+C.
 //
 // Отказ возвращается наверх, а не гасит процесс: под службой os.Exit не
 // оставляет диспетчеру ни отчёта, ни причины — в журнале только
 // «terminated unexpectedly», а действия восстановления дают цикл перезапусков.
 func run(stop <-chan struct{}) error {
-	log.Printf("NetAdmin agent %s → %s (настройки: %s)", agentVersion, serverURL, settingsSource)
+	if runtime.GOOS != "windows" {
+		if !filepath.IsAbs(exeDir()) {
+			return errors.New("RASADIX_AGENT_DIR должен быть абсолютным путём")
+		}
+		if err := os.MkdirAll(exeDir(), 0700); err != nil {
+			return err
+		}
+		if settingsDenied {
+			return errors.New("не удалось прочитать agent_config.json")
+		}
+		if _, _, err := readInstallIdentity(exeDir()); err != nil {
+			return err
+		}
+	}
+	log.Printf("Rasadix agent %s → %s (настройки: %s)", agentVersion, serverURL, settingsSource)
 	cleanupOldBinary() // остаток прошлого самообновления
 	st := loadState()
 	setAgentIdentity(unprotectString(st.DeviceToken), st.DeviceID)
 	if deviceToken == "" && token == "" {
 		// Ключ сам не появится: перезапуск службы ничего не изменит.
-		return winsvc.Permanent(errors.New("не задан ключ регистрации: запустите agent.exe " +
-			"двойным щелчком и введите адрес сервера и код, либо задайте NETADMIN_AGENT_TOKEN"))
+		return winsvc.Permanent(errors.New("не задан ключ регистрации: настройте агент или задайте NETADMIN_SERVER_URL и NETADMIN_AGENT_TOKEN"))
 	}
 	var lastSent map[string]any
 	var lastHB time.Time
@@ -647,66 +684,8 @@ func run(stop <-chan struct{}) error {
 		}
 		flushUpdateResult()
 
-		if runtime.GOOS == "windows" {
-			// инвентарь ПО — раз в сутки
-			if dueSoftware(st.LastSoftware) {
-				ok := true
-				if sw := collectSoftware(); len(sw) > 0 {
-					host, _ := os.Hostname()
-					ok = sendInventory("/api/agent-software", "отправлено ПО",
-						map[string]any{"hostname": host, "software": sw}, len(sw))
-				}
-				st.LastSoftware = attemptStamp(ok, 24*time.Hour)
-				saveState(st)
-			}
-
-			// инвентарь конфигурации хоста: службы / автозагрузка / задачи.
-			// Изменения уходят в историю устройства.
-			if dueServices(st.LastServices) {
-				ok := true
-				if sv := collectServices(); len(sv) > 0 {
-					host, _ := os.Hostname()
-					ok = sendInventory("/api/agent-services", "отправлено служб",
-						map[string]any{"hostname": host, "services": sv}, len(sv))
-				}
-				st.LastServices = attemptStamp(ok, 6*time.Hour)
-				saveState(st)
-			}
-			if dueAutoruns(st.LastAutoruns) {
-				ok := true
-				if ar := collectAutoruns(); len(ar) > 0 {
-					host, _ := os.Hostname()
-					ok = sendInventory("/api/agent-autoruns", "отправлено точек автозагрузки",
-						map[string]any{"hostname": host, "autoruns": ar}, len(ar))
-				}
-				st.LastAutoruns = attemptStamp(ok, time.Hour)
-				saveState(st)
-			}
-			if dueSchTasks(st.LastSchTasks) {
-				ok := true
-				if ts := collectScheduledTasks(); len(ts) > 0 {
-					host, _ := os.Hostname()
-					ok = sendInventory("/api/agent-schtasks", "отправлено задач планировщика",
-						map[string]any{"hostname": host, "tasks": ts}, len(ts))
-				}
-				st.LastSchTasks = attemptStamp(ok, 6*time.Hour)
-				saveState(st)
-			}
-			// здоровье дисков (SMART) — раз в 6 часов
-			if dueDisks(st.LastDisks) {
-				ok := true
-				if dk := collectDisks(); len(dk) > 0 {
-					host, _ := os.Hostname()
-					ok = sendInventory("/api/agent-disks", "отправлено дисков",
-						map[string]any{"hostname": host, "disks": dk}, len(dk))
-				}
-				st.LastDisks = attemptStamp(ok, 6*time.Hour)
-				saveState(st)
-			}
-		}
-
-		// удалённые задачи (RMM): забираем и выполняем (только после регистрации)
-		if deviceToken != "" && deviceID > 0 {
+		if deviceToken != "" && deviceID > 0 && !lastHB.IsZero() {
+			reportInventory(&st, stop)
 			pumpTasks(taskContext, jobs)
 		}
 

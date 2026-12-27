@@ -4,4 +4,4 @@ package edition
 
 const Events = false
 const ID = "standard"
-const Name = "NetAdmin"
+const Name = "Rasadix"

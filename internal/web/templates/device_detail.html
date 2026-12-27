@@ -65,7 +65,7 @@
   <div class="hdr-actions">
     {{if .Device.IP}}<a class="btn btn-ghost" href="/devices/{{.Device.ID}}/rdp" title="Скачать .rdp для подключения"><svg class="ico ico-sm"><use href="#i-devices"/></svg> RDP</a>{{end}}
     {{if .Device.HasToken}}<button class="btn btn-ghost" data-act="selfcheck"
-      title="Спросить агента, что у него не так: тот же agent.exe -check, но не выходя с этой страницы">
+      title="Спросить агента, что у него не так: та же проверка -check, но не выходя с этой страницы">
       <svg class="ico ico-sm"><use href="#i-warning"/></svg> Самодиагностика</button>{{end}}
     <button class="btn btn-primary" data-modal-open="modal-edit">Изменить</button>
     <details class="dd-actions-menu" id="dd-actions-menu">
@@ -77,9 +77,11 @@
         <hr aria-hidden="true">
         {{end}}
         <button type="button" class="btn btn-ghost" data-act="power" data-power="wol" title="Wake-on-LAN"><svg class="ico ico-sm"><use href="#i-power"/></svg> Включить</button>
+        {{if not .Device.UnixAgent}}
         <button type="button" class="btn btn-ghost" data-act="power" data-power="reboot"><svg class="ico ico-sm"><use href="#i-restart"/></svg> Перезагрузить</button>
         <button type="button" class="btn btn-ghost" data-act="power" data-power="shutdown"><svg class="ico ico-sm"><use href="#i-power"/></svg> Выключить</button>
         <button type="button" class="btn btn-ghost" data-act="power" data-power="logoff"><svg class="ico ico-sm"><use href="#i-exit"/></svg> Завершить сеанс на ПК</button>
+        {{end}}
         {{if eq .User.Role "admin"}}
         <hr aria-hidden="true">
         {{if .Device.HasToken}}
@@ -169,12 +171,12 @@
   <!-- ДИСКИ -->
   <div class="tab-pane" id="pane-disks" hidden>
     <div class="card">
-      <div class="pane-head"><span class="card-title">Здоровье дисков (SMART)</span><span class="count-badge" id="disk-count"></span>
+      <div class="pane-head"><span class="card-title">Диски и состояние SMART</span><span class="count-badge" id="disk-count"></span>
         <input class="dd-search" id="disk-search" type="search" placeholder="Поиск по дискам…" data-act-input="filter" data-filter="disk-search|disk-body|disk-count"></div>
       <div class="table-wrap" style="max-height:64vh;overflow:auto">
         <table><thead><tr><th>Модель</th><th style="width:70px">Тип</th><th style="width:90px">Объём</th><th style="width:80px">Износ</th><th style="width:80px">Темп.</th><th style="width:110px">Наработка</th><th style="width:230px">Состояние</th></tr></thead><tbody id="disk-body"></tbody></table>
       </div>
-      <div id="disk-empty" class="empty" style="display:none">Нет данных. Появятся после сбора агентом (раз в 6 часов). SMART собирается на Windows-хостах с агентом.</div>
+      <div id="disk-empty" class="empty" style="display:none">Нет данных о дисках. Показатели SMART зависят от ОС, накопителя и прав агента.</div>
     </div>
   </div>
 
@@ -193,7 +195,7 @@
   <!-- СЛУЖБЫ -->
   <div class="tab-pane" id="pane-services" hidden>
     <div class="card">
-      <div class="pane-head"><span class="card-title">Службы Windows</span><span class="count-badge" id="svc-count"></span>
+      <div class="pane-head"><span class="card-title">Системные службы</span><span class="count-badge" id="svc-count"></span>
         <input class="dd-search" id="svc-search" type="search" placeholder="Поиск по службам…" data-act-input="filter" data-filter="svc-search|svc-body|svc-count"></div>
       <div class="table-wrap" style="max-height:64vh;overflow:auto">
         <table><thead><tr><th>Служба</th><th style="width:120px">Запуск</th><th>Путь</th></tr></thead><tbody id="svc-body"></tbody></table>

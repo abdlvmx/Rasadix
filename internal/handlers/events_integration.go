@@ -5,11 +5,13 @@ package handlers
 import (
 	"context"
 	"log"
-	"netadmin/internal/config"
-	"netadmin/internal/securityevents"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"rasadix/internal/config"
+	"rasadix/internal/notify"
+	"rasadix/internal/securityevents"
 )
 
 type eventsStore = *securityevents.Store
@@ -32,22 +34,30 @@ func (a *App) StartEvents(dir string) (func(), error) {
 	a.Events = store
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	demo := a.Demo
 	go func() {
 		defer close(done)
-		if a.Demo {
+		if demo {
 			return
 		}
 		ticker := time.NewTicker(10 * time.Minute)
 		defer ticker.Stop()
+		actions := time.NewTicker(5 * time.Second)
+		defer actions.Stop()
+		a.eventsBackupTick(ctx, dir)
 		for {
 			if ctx.Err() != nil {
 				return
 			}
-			a.eventsBackupTick(ctx, dir)
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
+				a.eventsBackupTick(ctx, dir)
+			case <-actions.C:
+				if err := a.processIncidentActions(ctx, notify.Message); err != nil && ctx.Err() == nil {
+					log.Printf("заявки Events: %v", err)
+				}
 			}
 		}
 	}()

@@ -54,6 +54,7 @@
             <td>
               {{if eq .Severity "critical"}}<span class="badge badge-red">⚠ {{.Issue}}</span>
               {{else if eq .Severity "warning"}}<span class="badge badge-amber">{{.Issue}}</span>
+              {{else if eq .Health "Unknown"}}<span class="badge badge-gray">нет данных SMART</span>
               {{else}}<span class="badge badge-green">исправен</span>{{end}}
             </td>
           </tr>

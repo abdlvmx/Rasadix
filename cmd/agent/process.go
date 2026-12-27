@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"netadmin/internal/taskrun"
+	"rasadix/internal/taskrun"
 )
 
 type limitedOutput struct {

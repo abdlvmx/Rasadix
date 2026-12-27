@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/agentcfg"
-	"netadmin/internal/config"
+	"rasadix/internal/agentcfg"
+	"rasadix/internal/config"
 )
 
 // Готовый установщик — это сборка агента с дописанным хвостом. Проверяем оба

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 // Смоук-тест: дашборд рендерится без ошибок шаблона.

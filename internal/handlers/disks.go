@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/notify"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/notify"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // diskInfo — состояние одного физического диска (снимок от агента / строка БД).

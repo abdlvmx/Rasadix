@@ -1,10 +1,12 @@
 package monitor
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCheckHTTP(t *testing.T) {
@@ -36,7 +38,11 @@ func TestCheckDNS(t *testing.T) {
 	if res := Check("dns", "localhost"); !res.Up {
 		t.Fatalf("dns localhost должен резолвиться: %+v", res)
 	}
-	if res := Check("dns", "no-such-host.invalid"); res.Up {
+	// Локальный DNS или VPN может вернуть адрес даже для .invalid.
+	missing := func(name string) ([]string, error) {
+		return nil, &net.DNSError{Name: name, Err: "no such host", IsNotFound: true}
+	}
+	if res := checkDNS("no-such-host.invalid", time.Now(), missing); res.Up || !strings.Contains(res.Detail, "no such host") {
 		t.Fatal("несуществующий домен должен быть down")
 	}
 }

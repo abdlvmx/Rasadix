@@ -88,7 +88,7 @@ func TestEventsBackupRoundTripPreservesInvestigationAndDisablesConsent(t *testin
 		t.Fatal("exceptions lost")
 	}
 	rules, err := recovered.Rules(ctx)
-	if err != nil || len(rules) != 3 {
+	if err != nil || len(rules) != len(builtinRules) {
 		t.Fatal("rules lost", err)
 	}
 	q, err := recovered.Policy(ctx, 1, "personal-token")

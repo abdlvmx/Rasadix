@@ -4,8 +4,8 @@ import (
 	"log"
 	"net/http"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/web"
 )
 
 type slaRow struct {

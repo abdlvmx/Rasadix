@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"os/user"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -19,7 +20,7 @@ import (
 //
 // Возвращает код выхода: 0 — всё в порядке, 1 — есть неисправности.
 func runCheck() int {
-	fmt.Printf("NetAdmin agent %s — проверка\n\n", agentVersion)
+	fmt.Printf("Rasadix agent %s — проверка\n\n", agentVersion)
 	problems := 0
 	fail := func(format string, a ...any) {
 		problems++
@@ -40,8 +41,8 @@ func runCheck() int {
 	if settingsDenied {
 		fmt.Printf("  файл настроек     %s — не читается\n", configPath())
 		fail("нет доступа к настройкам агента из этой консоли.\n" +
-			"             Каталог установки открыт только SYSTEM и администраторам.\n" +
-			"             Запустите проверку от имени администратора — этого достаточно.")
+			"             Проверьте права на каталог и содержимое agent_config.json.\n" +
+			"             Запустите проверку от имени пользователя службы.")
 		fmt.Println()
 		fmt.Printf("Итог: найдено проблем — %d. См. пометки [ПРОБЛЕМА] выше.\n", problems)
 		return 1
@@ -51,7 +52,7 @@ func runCheck() int {
 	case rawServerURL == "":
 		fmt.Printf("  адрес сервера     %s (не задан, значение по умолчанию)\n", serverURL)
 		fail("адрес сервера не задан — агент будет искать сервер на этой же машине.\n" +
-			"             Поставьте агента заново: agent.exe -install -server=… -token=…")
+			"             Проверьте адрес сервера в настройках агента.")
 	case rawServerURL != serverURL:
 		fmt.Printf("  адрес сервера     %s\n", serverURL)
 		fmt.Printf("                    (задан как %q — достроен до полного вида)\n", rawServerURL)
@@ -106,6 +107,9 @@ func runCheck() int {
 	host := serverURL
 	if u, err := url.Parse(serverURL); err == nil && u.Host != "" {
 		host = u.Host
+		if u.Port() == "" && u.Scheme == "https" {
+			host = net.JoinHostPort(u.Hostname(), "443")
+		}
 	}
 	t0 := time.Now()
 	conn, err := net.DialTimeout("tcp", host, 5*time.Second)
@@ -113,7 +117,7 @@ func runCheck() int {
 		fmt.Printf("  TCP %-20s недоступен\n", host)
 		fail("сервер не отвечает на %s: %v\n"+
 			"             Проверьте, что сервер запущен, и что порт открыт в брандмауэре\n"+
-			"             (deploy/firewall_server.bat), включая подсеть этой машины.", host, err)
+			"             для подсети этой машины.", host, err)
 	} else {
 		conn.Close()
 		fmt.Printf("  TCP %-20s ok (%d мс)\n", host, time.Since(t0).Milliseconds())
@@ -125,6 +129,8 @@ func runCheck() int {
 		// нечем: проверка получила бы 403 и обвинила бы в несовпадении токенов
 		// исправно работающего агента.
 		switch {
+		case deviceID == 0 && token != "":
+			fmt.Println("  регистрация       ожидается при запуске агента, код не расходуется")
 		case lockedToService:
 			fmt.Println("  подпись запроса   не проверялась: подписать может только служба")
 			fmt.Println("                    Работу агента видно на сервере — по времени")
@@ -157,7 +163,7 @@ func runCheck() int {
 	fmt.Println("\nПрава")
 	if u, err := user.Current(); err == nil {
 		fmt.Printf("  учётная запись    %s\n", u.Username)
-		if !isSystemAccount(u.Username) {
+		if runtime.GOOS == "windows" && !isSystemAccount(u.Username) {
 			fmt.Println("                    (для полного инвентаря агент ставится задачей от SYSTEM)")
 		}
 	}

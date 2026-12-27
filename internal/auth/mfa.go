@@ -119,6 +119,9 @@ func (m *MFA) key(create bool) ([]byte, error) {
 	return key, nil
 }
 
+// Метка входит в формат v1. Её изменение сделает старые секреты нечитаемыми.
+const mfaV1Prefix = "NetAdmin MFA:"
+
 func (m *MFA) seal(id int64, secret string) (string, error) {
 	key, err := m.key(true)
 	if err != nil {
@@ -136,7 +139,7 @@ func (m *MFA) seal(id int64, secret string) (string, error) {
 	if _, err = rand.Read(nonce); err != nil {
 		return "", err
 	}
-	b := gcm.Seal(nonce, nonce, []byte(secret), []byte("NetAdmin MFA:"+strconv.FormatInt(id, 10)))
+	b := gcm.Seal(nonce, nonce, []byte(secret), []byte(mfaV1Prefix+strconv.FormatInt(id, 10)))
 	return "v1:" + base64.RawStdEncoding.EncodeToString(b), nil
 }
 
@@ -160,7 +163,7 @@ func (m *MFA) unseal(id int64, sealed string) (string, error) {
 	if err != nil || len(b) < gcm.NonceSize()+gcm.Overhead() {
 		return "", errors.New("invalid encrypted MFA secret")
 	}
-	plain, err := gcm.Open(nil, b[:gcm.NonceSize()], b[gcm.NonceSize():], []byte("NetAdmin MFA:"+strconv.FormatInt(id, 10)))
+	plain, err := gcm.Open(nil, b[:gcm.NonceSize()], b[gcm.NonceSize():], []byte(mfaV1Prefix+strconv.FormatInt(id, 10)))
 	if err != nil {
 		return "", errors.New("cannot decrypt MFA secret")
 	}
@@ -223,8 +226,8 @@ func (m *MFA) CancelSetup(id int64, session string) error {
 }
 
 func ProvisioningURI(username, secret string) string {
-	values := url.Values{"secret": {secret}, "issuer": {"NetAdmin"}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}
-	return "otpauth://totp/" + url.PathEscape("NetAdmin:"+username) + "?" + values.Encode()
+	values := url.Values{"secret": {secret}, "issuer": {"Rasadix"}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}
+	return "otpauth://totp/" + url.PathEscape("Rasadix:"+username) + "?" + values.Encode()
 }
 
 func hotp(secret []byte, step int64, digits int) string {

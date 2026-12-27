@@ -1,0 +1,119 @@
+name: Rasadix GHCR
+
+on:
+  push:
+    branches: [rasadix/start]
+    paths:
+      - .github/workflows/images.yml
+      - Dockerfile
+      - .dockerignore
+      - go.mod
+      - go.sum
+      - 'cmd/**'
+      - 'internal/**'
+  workflow_call:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: rasadix-ghcr-${{ github.ref_type }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/abdlvmx/rasadix
+
+jobs:
+  build:
+    if: github.repository_id == '1330684614'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify both editions on native Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="1.3.0-dev.${GITHUB_SHA:0:12}"
+          fi
+          for edition in standard events; do
+            ref="$IMAGE:$edition-$GITHUB_SHA-$ARCH"
+            docker buildx build --load --provenance=false --platform "linux/$ARCH" \
+              --build-arg "RASADIX_EDITION=$edition" --build-arg "RASADIX_VERSION=$version" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.version=$version" \
+              --label "org.opencontainers.image.licenses=MIT" --tag "$ref" .
+            test "$(docker run --rm "$ref" -edition)" = "$edition"
+            test "$(docker run --rm "$ref" -embedded-agent-edition)" = "$edition"
+            docker run -d --name smoke --read-only --tmpfs /tmp --mount type=volume,dst=/data \
+              --cap-drop ALL --security-opt no-new-privileges "$ref"
+            if ! timeout 90 bash -c 'until docker exec smoke rasadix -healthcheck; do sleep 2; done'; then
+              docker logs smoke
+              exit 1
+            fi
+            docker rm -fv smoke
+          done
+      - name: Push checked architecture images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for edition in standard events; do
+            docker push "$IMAGE:$edition-$GITHUB_SHA-$ARCH"
+          done
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Publish multi-platform tags after both platforms pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            tag="${version//+/_}"
+            channel=""
+            if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then channel=latest; fi
+          elif [[ "$GITHUB_REF" == refs/heads/rasadix/start ]]; then
+            tag="sha-${GITHUB_SHA:0:12}"
+            channel=dev
+          else
+            exit 1
+          fi
+          for edition in standard events; do
+            dest="$IMAGE:$edition-$tag"
+            docker buildx imagetools create -t "$dest" \
+              "$IMAGE:$edition-$GITHUB_SHA-amd64" "$IMAGE:$edition-$GITHUB_SHA-arm64"
+            docker buildx imagetools inspect --raw "$dest" | jq -e \
+              '[.manifests[].platform | select(.os=="linux") | .architecture] | unique == ["amd64","arm64"]'
+            echo "- \`$dest\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [[ -n "$channel" ]]; then
+            for edition in standard events; do
+              docker buildx imagetools create -t "$IMAGE:$edition-$channel" "$IMAGE:$edition-$tag"
+              echo "- \`$IMAGE:$edition-$channel\`" >> "$GITHUB_STEP_SUMMARY"
+            done
+            docker buildx imagetools create -t "$IMAGE:$channel" "$IMAGE:standard-$tag"
+          fi

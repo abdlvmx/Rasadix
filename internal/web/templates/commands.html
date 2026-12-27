@@ -37,16 +37,17 @@
               {{range .Library}}<option value="{{.Key}}" data-danger="{{if .Danger}}1{{end}}" data-desc="{{.Desc}}">{{.Name}}{{if .Danger}} ⚠{{end}}</option>{{end}}
             </select>
             <div class="cmd-hint" id="cmd-desc"></div>
+            <div class="cmd-hint">Для Linux и macOS доступны сведения о системе. Остальные команды требуют Windows.</div>
           </div>
         </div>
         <div>
           <div class="form-group">
             <label>Где выполнить</label>
             <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:8px;cursor:pointer">
-              <input type="checkbox" name="all" value="1" id="all-cb" style="width:auto" data-act-change="toggleList" data-target="dev-list"> Все ПК с агентом ({{len .Devices}})
+              <input type="checkbox" name="all" value="1" id="all-cb" style="width:auto" data-act-change="toggleList" data-target="dev-list"> Все совместимые устройства
             </label>
             <div class="dev-list" id="dev-list">
-              {{range .Devices}}<label><input type="checkbox" name="device" value="{{.ID}}"> {{.Name}}</label>{{else}}<span class="text-muted">Нет ПК с установленным агентом.</span>{{end}}
+              {{range .Devices}}<label><input type="checkbox" name="device" value="{{.ID}}" data-unix="{{if index $.Unix .ID}}1{{else}}0{{end}}"> {{.Name}}{{if index $.Unix .ID}} · Linux/macOS{{end}}</label>{{else}}<span class="text-muted">Нет ПК с установленным агентом.</span>{{end}}
             </div>
           </div>
         </div>

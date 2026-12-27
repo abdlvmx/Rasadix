@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/config"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/web"
 )
 
 // Свежая установка: не сделано ничего, и первым раскрыт первый же шаг.
@@ -175,7 +175,7 @@ func TestDashboardRendersOnboarding(t *testing.T) {
 		t.Fatal("карточки чек-листа нет на странице")
 	}
 	// первый шаг делается в консоли — команда должна быть готова к копированию
-	if !strings.Contains(body, "netadmin.exe -install") {
+	if !strings.Contains(body, "rasadix.exe -install") {
 		t.Error("команда установки службой не показана")
 	}
 	// подробности следующих шагов не раскрыты

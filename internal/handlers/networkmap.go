@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"netadmin/internal/auth"
-	"netadmin/internal/tz"
-	"netadmin/internal/web"
+	"rasadix/internal/auth"
+	"rasadix/internal/tz"
+	"rasadix/internal/web"
 )
 
 // NetworkMapPage — GET /network-map.

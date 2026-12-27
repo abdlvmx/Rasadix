@@ -1,0 +1,22 @@
+# Only source files needed for the server and its embedded Windows agent.
+**
+!go.mod
+!go.sum
+!cmd/agent/*.go
+!cmd/agent/*.syso
+!cmd/rasadix/*.go
+!cmd/rasadix/*.html
+!internal/**/*.go
+!internal/agentbin/bin/PLACEHOLDER
+!internal/netscan/oui.csv
+!internal/web/assets/**
+!internal/web/static/**
+!internal/web/templates/**
+**/*_test.go
+**/.DS_Store
+**/.env*
+**/*.db*
+**/*.key
+**/*.pem
+**/config.json
+**/*.exe

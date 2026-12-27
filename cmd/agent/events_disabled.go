@@ -1,4 +1,4 @@
-//go:build !securityevents || !windows
+//go:build !securityevents || (!windows && !linux)
 
 package main
 

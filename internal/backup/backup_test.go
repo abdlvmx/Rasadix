@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"netadmin/internal/db"
+	"rasadix/internal/db"
 )
 
 func testDB(t *testing.T) (*os.File, string) {
