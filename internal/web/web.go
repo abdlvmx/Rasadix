@@ -214,10 +214,11 @@ func init() {
 		pages = append(pages, "securityevents", "securityfinding")
 	}
 	for _, name := range pages {
-		layoutPages[name] = template.Must(
-			template.New(name).Funcs(funcMap).
-				ParseFS(fsys, "templates/layout.html", "templates/"+name+".html"),
-		)
+		files := []string{"templates/layout.html", "templates/" + name + ".html"}
+		if name == "securityevents" {
+			files = append(files, "templates/incident_center.html")
+		}
+		layoutPages[name] = template.Must(template.New(name).Funcs(funcMap).ParseFS(fsys, files...))
 	}
 }
 

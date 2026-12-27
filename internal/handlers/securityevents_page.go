@@ -86,6 +86,7 @@ func eventsGapLabel(reason string) string {
 }
 
 type eventsPageData struct {
+	Center                    incidentCenter
 	User                      *auth.User
 	Active, Msg               string
 	HTTPS, Demo               bool
@@ -104,7 +105,7 @@ type eventsPageData struct {
 	Navigation                eventsNavigation
 }
 
-type eventsNavigation struct{ Findings, Logs, Collection, Rules, Backups string }
+type eventsNavigation struct{ Center, Findings, Logs, Collection, Rules, Backups string }
 
 func eventsTab(q url.Values) (string, error) {
 	tab := q.Get("tab")
@@ -116,7 +117,7 @@ func eventsTab(q url.Values) (string, error) {
 		}
 	}
 	switch tab {
-	case "findings", "logs", "collection", "rules", "backups":
+	case "center", "findings", "logs", "collection", "rules", "backups":
 		return tab, nil
 	}
 	return "", securityevents.ErrInvalid
@@ -132,7 +133,7 @@ func eventsNavigationFor(q url.Values) eventsNavigation {
 		}
 		return "/events?" + values.Encode()
 	}
-	return eventsNavigation{Findings: link("findings"), Logs: link("logs"), Collection: link("collection"), Rules: link("rules"), Backups: link("backups")}
+	return eventsNavigation{Center: link("center"), Findings: link("findings"), Logs: link("logs"), Collection: link("collection"), Rules: link("rules"), Backups: link("backups")}
 }
 
 func eventsFilterTime(value string) (time.Time, error) {
@@ -161,7 +162,7 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Неизвестный раздел Events", http.StatusBadRequest)
 		return
 	}
-	if !user.IsAdmin() && data.Tab != "findings" && data.Tab != "logs" {
+	if !user.IsAdmin() && data.Tab != "center" && data.Tab != "findings" && data.Tab != "logs" {
 		http.Error(w, "Управление Events доступно только администратору", http.StatusForbidden)
 		return
 	}
@@ -279,6 +280,9 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if data.Tab == "backups" {
 		data.Backup = a.eventsBackupPanel()
+	}
+	if data.Tab == "center" {
+		err = a.loadIncidentCenter(r, &data, names)
 	}
 	if data.Tab == "findings" {
 		err = a.loadFindingsPanel(r, &data, names)
