@@ -1,5 +1,6 @@
-{{define "title"}}Events{{end}}
+{{define "title"}}{{if eq .Tab "center"}}Центр инцидентов{{else}}Events{{end}}{{end}}
 {{define "extra_head"}}
+{{if eq .Tab "center"}}<link rel="stylesheet" href="/static/incident-center.css">{{end}}
 <style>
 .events-policy{display:grid;gap:8px;max-width:440px;padding:12px 0}.events-policy label{display:flex;gap:8px;align-items:flex-start;font-size:12px}.events-policy input[type=checkbox]{flex:none;margin-top:3px}.events-fields{white-space:pre-wrap;overflow-wrap:anywhere;max-width:480px;font-size:11px}.events-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.events-filter label{display:grid;gap:4px;font-size:12px}.events-health{margin-top:5px;font-size:12px;overflow-wrap:anywhere}.events-status{min-width:190px}
 .events-summary{max-width:420px;white-space:normal;overflow-wrap:anywhere}.events-rule-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}.events-rule-form{display:grid;gap:10px}.events-rule-form label{display:grid;gap:4px}.events-rule-form .check-label{display:flex;align-items:center;gap:8px}.events-data{display:grid;gap:5px;white-space:normal;overflow-wrap:anywhere;max-width:480px}
@@ -7,9 +8,10 @@
 </style>
 {{end}}
 {{define "content"}}
-<div class="topbar"><div><h1>Events</h1><div class="sub">Журналы Linux и Windows · хранение 7 дней · сбор включается отдельно для каждого устройства</div></div><div class="datechip">{{today}}</div></div>
+<div class="topbar"><div>{{if eq .Tab "center"}}<h1>Центр инцидентов</h1><div class="sub">Linux и Windows · {{dateTime .Center.Now}} · <a href="{{if eq .Center.Period "24h"}}{{.Center.DayLink}}{{else}}{{.Center.WeekLink}}{{end}}">Обновить</a></div>{{else}}<h1>Events</h1><div class="sub">Журналы Linux и Windows · хранение 7 дней · сбор включается отдельно для каждого устройства</div>{{end}}</div><div class="datechip">{{today}}</div></div>
 <div class="content" data-events-tab="{{.Tab}}">
 <nav class="events-tabs" aria-label="Разделы Events">
+<a href="{{.Navigation.Center}}" {{if eq .Tab "center"}}aria-current="page"{{end}}>Центр инцидентов</a>
 <a href="{{.Navigation.Findings}}" {{if eq .Tab "findings"}}aria-current="page"{{end}}>Обнаружения</a>
 <a href="{{.Navigation.Logs}}" {{if eq .Tab "logs"}}aria-current="page"{{end}}>Журнал</a>
 {{if .User.IsAdmin}}
@@ -23,6 +25,7 @@
 </nav>{{end}}
 {{if .Msg}}<div class="banner">{{.Msg}}</div>{{end}}
 {{if .Demo}}<div class="banner">В демонстрационном режиме сбор и изменение настроек Events отключены.</div>{{else if and .User.IsAdmin (not .HTTPS)}}<div class="banner">Для включения сбора настройте собственный HTTPS сервера и откройте панель по HTTPS. <a href="/settings">Настройки сервера</a></div>{{end}}
+{{if eq .Tab "center"}}{{template "incident-center" .}}{{end}}
 {{if eq .Tab "collection"}}<section id="events-delivery" class="card" style="margin-bottom:18px" aria-labelledby="delivery-title">
 <div class="card-header"><h2 id="delivery-title" class="card-title">Контроль доставки</h2><a href="{{.Navigation.Backups}}">Резервные копии</a></div>
 <p class="text-muted">Связь проверяется по запросам Events, а не по наличию новых событий. Ожидание агента — 3 минуты, задержка очереди — 10 минут. Состояние обновляется при открытии страницы.</p>

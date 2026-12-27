@@ -149,6 +149,23 @@ func TestJournalToPanel(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 || strings.Count(html, `href="/events/findings/`) != 4 || !strings.Contains(html, "nginx.service") || !strings.Contains(html, "olga") || !strings.Contains(html, "bob") || strings.Contains(html, "PRIVATE_TEST") {
 		t.Fatalf("expected four Linux findings, got %d links, HTTP %d", strings.Count(html, `href="/events/findings/`), resp.StatusCode)
 	}
+	for _, check := range []struct {
+		filter string
+		count  int
+	}{{"", 4}, {"&focus=high", 2}, {"&focus=ip-192.0.2.5", 2}} {
+		req, _ = http.NewRequest("GET", server.URL+"/events?tab=center&period=24h"+check.filter, nil)
+		req.AddCookie(&http.Cookie{Name: "session", Value: cookie})
+		resp, err = server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err = io.ReadAll(resp.Body)
+		resp.Body.Close()
+		html = string(body)
+		if err != nil || resp.StatusCode != 200 || strings.Count(html, `href="/events/findings/`) != check.count || !strings.Contains(html, "192.0.2.5") || !strings.Contains(html, "Высокий") || strings.Contains(html, "PRIVATE_TEST") {
+			t.Fatalf("unexpected incident center %q, HTTP %d, links %d", check.filter, resp.StatusCode, strings.Count(html, `href="/events/findings/`))
+		}
+	}
 	if _, err = app.Events.SetPolicy(ctx, 17, "fixture-token", false, "linux_all"); err != nil {
 		t.Fatal(err)
 	}

@@ -53,13 +53,13 @@ func TestEventsScopeFiltersEvidenceAndRejectsUnreachableAssignee(t *testing.T) {
 	if err = deviceaccess.SetUserScope(context.Background(), a.DB, unreachable, deviceaccess.Scope{Mode: "groups"}, 0); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/events", "/events?tab=logs", fmt.Sprintf("/events/findings/%d", own.ID)} {
+	for _, path := range []string{"/events", "/events?tab=center", "/events?tab=logs", fmt.Sprintf("/events/findings/%d", own.ID)} {
 		w := mfaRequest(a, "GET", path, nil, analyst)
 		if w.Code != 200 || strings.Contains(w.Body.String(), "FOREIGN-") {
 			t.Fatalf("Events leak on %s: %d %s", path, w.Code, w.Body.String())
 		}
 	}
-	for _, path := range []string{fmt.Sprintf("/events?tab=logs&device=%d", otherID), fmt.Sprintf("/events/findings/%d", foreign[0].ID)} {
+	for _, path := range []string{fmt.Sprintf("/events?tab=center&device=%d", otherID), fmt.Sprintf("/events?tab=logs&device=%d", otherID), fmt.Sprintf("/events/findings/%d", foreign[0].ID)} {
 		if w := mfaRequest(a, "GET", path, nil, analyst); w.Code != 404 {
 			t.Fatalf("foreign Events route accepted: %s %d", path, w.Code)
 		}
@@ -82,6 +82,9 @@ func TestEventsScopeFiltersEvidenceAndRejectsUnreachableAssignee(t *testing.T) {
 	}
 	if w := mfaRequest(a, "GET", path, nil, analyst); w.Code != 404 {
 		t.Fatal("old session retained finding evidence after revocation")
+	}
+	if w := mfaRequest(a, "GET", "/events?tab=center", nil, analyst); w.Code != 200 || strings.Contains(w.Body.String(), "FOREIGN-") || strings.Contains(w.Body.String(), "Events-PC") || !strings.Contains(w.Body.String(), "Нет данных") {
+		t.Fatal("empty scope exposed incidents")
 	}
 	w := mfaRequest(a, "GET", "/events?tab=logs", nil, analyst)
 	if w.Code != 200 || strings.Contains(w.Body.String(), "FOREIGN-") {
