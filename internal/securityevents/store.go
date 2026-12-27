@@ -268,7 +268,7 @@ func (s *Store) RegistrationChanged(ctx context.Context, deviceID int64, token s
 }
 
 func (s *Store) SetPolicy(ctx context.Context, deviceID int64, token string, enabled bool, profile string) (Policy, error) {
-	if deviceID <= 0 || len(token) > 256 || enabled && token == "" || profile != "system" && profile != "security" {
+	if deviceID <= 0 || len(token) > 256 || enabled && token == "" || !ValidProfile(profile) {
 		return Policy{}, ErrInvalid
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -565,7 +565,7 @@ func (s *Store) Events(ctx context.Context, deviceID int64, limit int) ([]Stored
 }
 
 func (s *Store) EventsFiltered(ctx context.Context, filter EventFilter) ([]StoredEvent, error) {
-	if filter.DeviceID < 0 || filter.Channel != "" && !profileChannel("security", filter.Channel) || !filter.From.IsZero() && !filter.To.IsZero() && filter.From.After(filter.To) {
+	if filter.DeviceID < 0 || filter.Channel != "" && !ValidChannel(filter.Channel) || !filter.From.IsZero() && !filter.To.IsZero() && filter.From.After(filter.To) {
 		return nil, ErrInvalid
 	}
 	limit := filter.Limit

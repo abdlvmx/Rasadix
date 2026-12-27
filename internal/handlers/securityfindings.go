@@ -352,7 +352,7 @@ func (a *App) AddSecurityException(w http.ResponseWriter, r *http.Request) {
 			findingError(w, readErr)
 			return
 		}
-		if !d.isPC() || d.Token == "" {
+		if !d.eligible() || d.linux() || d.Token == "" {
 			findingError(w, securityevents.ErrInvalid)
 			return
 		}

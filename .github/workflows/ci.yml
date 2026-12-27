@@ -109,6 +109,13 @@ jobs:
         run: |
           go test -count=1 -tags integration ./integration
           go test -count=1 -tags integration,securityevents ./integration
+      - name: Доставка из тестового журнала systemd в панель Events
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends systemd-journal-remote
+          test -x /usr/lib/systemd/systemd-journal-remote
+          go test -count=1 -tags integration,securityevents -run '^TestJournalToPanel$' -v ./cmd/agent
       - name: Проверка служб Linux на временной машине
         if: runner.os == 'Linux'
         shell: bash

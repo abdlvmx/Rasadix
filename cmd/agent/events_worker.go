@@ -1,4 +1,4 @@
-//go:build securityevents && windows
+//go:build securityevents && (windows || linux)
 
 package main
 
@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -93,7 +94,7 @@ func validEventPolicy(p securityevents.Policy) bool {
 	if !p.Enabled {
 		return true
 	}
-	return (p.Profile == "system" || p.Profile == "security") && len(p.Generation) == 32 && strings.Trim(p.Generation, "0123456789abcdef") == ""
+	return eventlog.SupportsProfile(runtime.GOOS, p.Profile) && len(p.Generation) == 32 && strings.Trim(p.Generation, "0123456789abcdef") == ""
 }
 
 func (w *eventsWorker) problem(state string, err error) {

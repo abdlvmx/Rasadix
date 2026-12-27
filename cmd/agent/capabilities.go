@@ -1,8 +1,9 @@
 package main
 
 import (
-	"rasadix/internal/edition"
 	"runtime"
+
+	"rasadix/internal/edition"
 )
 
 func agentCapabilities() []string {
@@ -12,6 +13,9 @@ func agentCapabilities() []string {
 	}
 	if edition.Events && runtime.GOOS == "windows" {
 		caps = append(caps, "security_events_v1")
+	}
+	if edition.Events && runtime.GOOS == "linux" {
+		caps = append(caps, "linux_events_v1")
 	}
 	return caps
 }

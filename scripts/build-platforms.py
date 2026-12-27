@@ -68,7 +68,18 @@ def bundle(stage, target, version, edition):
     if windows:
         shutil.copy2(ROOT / "docs/windows-first-start.txt", dest / "START-HERE.txt")
     else:
-        shutil.copy2(ROOT / "docs/platforms.md", dest / "START-HERE.md")
+        docs_url = "https://github.com/abdlvmx/Rasadix/blob/rasadix/start/docs/"
+        guide = (ROOT / "docs/platforms.md").read_text(encoding="utf-8")
+        guide = guide.replace("](docker.md)", f"]({docs_url}docker.md)")
+        if tag and target.startswith("linux-"):
+            events = (ROOT / "docs/linux-events.md").read_text(encoding="utf-8")
+            events = events.replace("](platforms.md#", "](START-HERE.md#")
+            for page in ("https.md", "events.md", "ghcr.md"):
+                events = events.replace(f"]({page}", f"]({docs_url}{page}")
+            (dest / "linux-events.md").write_text(events, encoding="utf-8")
+        else:
+            guide = guide.replace("](linux-events.md)", f"]({docs_url}linux-events.md)")
+        (dest / "START-HERE.md").write_text(guide, encoding="utf-8")
     (dest / "SHA256SUMS.txt").write_text("".join(
         f"{checksum(p)}  {p.name}\n" for p in (server, agent)), encoding="ascii")
     name = product + "-" + target.replace("darwin", "macOS") + (".zip" if windows else ".tar.gz")

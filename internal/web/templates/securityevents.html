@@ -7,7 +7,7 @@
 </style>
 {{end}}
 {{define "content"}}
-<div class="topbar"><div><h1>Events</h1><div class="sub">Наблюдение за журналами Windows · хранение 7 дней · сбор включается отдельно для каждого ПК</div></div><div class="datechip">{{today}}</div></div>
+<div class="topbar"><div><h1>Events</h1><div class="sub">Журналы Linux и Windows · хранение 7 дней · сбор включается отдельно для каждого устройства</div></div><div class="datechip">{{today}}</div></div>
 <div class="content" data-events-tab="{{.Tab}}">
 <nav class="events-tabs" aria-label="Разделы Events">
 <a href="{{.Navigation.Findings}}" {{if eq .Tab "findings"}}aria-current="page"{{end}}>Обнаружения</a>
@@ -31,10 +31,10 @@
 </section>{{end}}
 {{if eq .Tab "findings"}}<section class="card" style="margin-bottom:18px" aria-labelledby="findings-title">
 <div class="card-header"><h2 id="findings-title" class="card-title">Обнаружения для разбора</h2>{{if .User.IsAdmin}}<a href="{{.Navigation.Rules}}">Правила и исключения</a>{{end}}</div>
-<p class="text-muted">Карточки создаются по новым событиям. Повторы объединяются; сигнал требует проверки специалистом. Автоматических действий на ПК нет.</p>
+<p class="text-muted">Правила обнаружения работают с событиями Windows. <a href="{{.Navigation.Logs}}">Открыть журнал Linux и Windows</a>. Повторы объединяются; сигнал требует проверки специалистом. Автоматических действий на ПК нет.</p>
 <form method="get" action="/events" class="toolbar events-filter">
 <input type="hidden" name="tab" value="findings">
-<label>ПК<select name="device"><option value="0">Все ПК</option>{{range .Devices}}<option value="{{.ID}}" {{if eq $.DeviceID .ID}}selected{{end}}>{{.Hostname}}</option>{{end}}</select></label>
+<label>Устройство<select name="device"><option value="0">Все устройства</option>{{range .Devices}}<option value="{{.ID}}" {{if eq $.DeviceID .ID}}selected{{end}}>{{.Hostname}}</option>{{end}}</select></label>
 <input type="hidden" name="channel" value="{{.Channel}}"><input type="hidden" name="from" value="{{.From}}"><input type="hidden" name="to" value="{{.To}}">
 <label>Состояние<select name="finding_status"><option value="active" {{if eq .FindingStatus "active"}}selected{{end}}>Новые и разбираемые</option><option value="all" {{if eq .FindingStatus "all"}}selected{{end}}>Все</option><option value="new" {{if eq .FindingStatus "new"}}selected{{end}}>Новое</option><option value="in_progress" {{if eq .FindingStatus "in_progress"}}selected{{end}}>Разбирается</option><option value="closed" {{if eq .FindingStatus "closed"}}selected{{end}}>Закрыто</option><option value="false_positive" {{if eq .FindingStatus "false_positive"}}selected{{end}}>Ложное срабатывание</option></select></label>
 <label>Правило<select name="rule"><option value="">Все правила</option>{{range .Rules}}<option value="{{.ID}}" {{if eq $.RuleFilter .ID}}selected{{end}}>{{.Title}}</option>{{end}}</select></label><button class="btn btn-ghost btn-sm">Показать</button>
@@ -44,19 +44,25 @@
 {{else}}<tr><td colspan="5" class="empty">Карточек по выбранным фильтрам нет. {{if .User.IsAdmin}}<a href="{{.Navigation.Collection}}">Проверить и настроить сбор</a>{{else}}Настройку сбора выполняет администратор.{{end}}</td></tr>{{end}}
 </tbody></table></div></section>{{end}}
 {{if eq .Tab "collection"}}<div class="card" style="margin-bottom:18px">
-<div class="card-header"><span class="card-title">Компьютеры и состояние сбора</span></div>
-<div class="table-wrap"><table id="events-devices"><thead><tr><th>ПК</th><th>Профиль и согласие</th><th>Состояние агента</th><th>Доставка</th></tr></thead><tbody>
+<div class="card-header"><span class="card-title">Устройства и состояние сбора</span></div>
+<div class="table-wrap"><table id="events-devices"><thead><tr><th>Устройство</th><th>Профиль и согласие</th><th>Состояние агента</th><th>Доставка</th></tr></thead><tbody>
 {{range .Devices}}<tr id="events-device-{{.ID}}">
 <td><a href="/devices/{{.ID}}"><b>{{.Hostname}}</b></a><div class="text-muted">{{.IP}}</div>
 {{if not .Enrolled}}<div class="events-health">Агент не зарегистрирован</div>{{else if not .Supported}}<div class="events-health">Сбор событий не поддерживается — установите агент Rasadix Events</div>{{end}}
 {{if .RegistrationChanged}}<div class="events-health text-red">Регистрация агента изменилась. Для сбора требуется новое согласие администратора.</div>{{end}}</td>
-<td><span class="badge {{if .Policy.Enabled}}badge-green{{else}}badge-gray{{end}}">{{if .Policy.Enabled}}Включён{{else}}Выключен{{end}}</span> {{if eq .Policy.Profile "security"}}System + Security{{else}}System{{end}}
+<td><span class="badge {{if .Policy.Enabled}}badge-green{{else}}badge-gray{{end}}">{{if .Policy.Enabled}}Включён{{else}}Выключен{{end}}</span> {{if .Linux}}Linux · {{if eq .Policy.Profile "linux_auth"}}PAM, SSH, sudo{{else if eq .Policy.Profile "linux_all"}}systemd, PAM, SSH, sudo{{else}}systemd{{end}}{{else if eq .Policy.Profile "security"}}System + Security{{else}}System{{end}}
 <details><summary>Настроить сбор</summary>
 <form id="events-policy-{{.ID}}" class="events-policy" method="post" action="/events/devices/{{.ID}}/policy">
-<select name="profile" aria-label="Профиль Events"><option value="system" {{if ne .Policy.Profile "security"}}selected{{end}}>System</option><option value="security" {{if eq .Policy.Profile "security"}}selected{{end}}>System + Security</option></select>
-<label><input type="checkbox" name="enabled" value="1" {{if .Policy.Enabled}}checked{{end}} {{if not .CanEnable}}disabled{{end}}>Включить сбор для этого ПК</label>
-<label><input type="checkbox" name="consent" value="1">Я разрешаю сбор выбранных событий Windows и их отправку на этот сервер</label>
-<label><input type="checkbox" name="security_privacy" value="1">Для профиля Security: я разрешаю обработку имени и домена целевой учётной записи, IP-адреса, типа входа и кодов отказа из выбранных событий журнала</label>
+<select name="profile" aria-label="Профиль Events">
+{{if .Linux}}
+<option value="linux_system" {{if eq .Policy.Profile "linux_system"}}selected{{end}}>systemd · службы и ошибки</option>
+<option value="linux_auth" {{if eq .Policy.Profile "linux_auth"}}selected{{end}}>Авторизация · PAM, SSH, sudo</option>
+<option value="linux_all" {{if eq .Policy.Profile "linux_all"}}selected{{end}}>systemd + PAM, SSH, sudo</option>
+{{else}}<option value="system" {{if ne .Policy.Profile "security"}}selected{{end}}>System</option><option value="security" {{if eq .Policy.Profile "security"}}selected{{end}}>System + Security</option>{{end}}</select>
+{{if .Linux}}<div class="text-muted">Новые записи из journald. Агенту нужен доступ на чтение системного журнала. Полный текст сообщений и команды sudo остаются на устройстве.</div>{{end}}
+<label><input type="checkbox" name="enabled" value="1" {{if .Policy.Enabled}}checked{{end}} {{if not .CanEnable}}disabled{{end}}>Включить сбор на устройстве</label>
+<label><input type="checkbox" name="consent" value="1">Я разрешаю сбор выбранных событий {{if .Linux}}Linux{{else}}Windows{{end}} и их отправку на этот сервер</label>
+<label><input type="checkbox" name="security_privacy" value="1">{{if .Linux}}Для PAM, SSH и sudo разрешаю обработку имён пользователей, исходных IP-адресов и способов входа.{{else}}Для профиля Security: я разрешаю обработку имени и домена целевой учётной записи, IP-адреса, типа входа и кодов отказа из выбранных событий журнала{{end}}</label>
 <div class="text-muted">После выключения агент очищает локальную очередь и закладки; сохранённые на сервере события удаляются по сроку хранения.</div>
 <button class="btn btn-primary btn-sm" {{if $.Demo}}disabled{{end}}>Сохранить</button></form></details></td>
 <td class="events-status">Последний отчёт: {{.StateLabel}}{{if .Status.Error}}<div class="events-health text-red">{{.Status.Error}}</div>{{end}}
@@ -69,14 +75,19 @@
 {{if eq .Tab "logs"}}<div class="card" style="margin-bottom:18px"><div class="card-header"><span class="card-title">Последние события · до 100 записей</span></div>
 <form method="get" action="/events" class="toolbar events-filter">
 <input type="hidden" name="tab" value="logs"><input type="hidden" name="finding_status" value="{{.FindingStatus}}"><input type="hidden" name="rule" value="{{.RuleFilter}}">
-<label>ПК<select name="device"><option value="0">Все ПК</option>{{range .Devices}}<option value="{{.ID}}" {{if eq $.DeviceID .ID}}selected{{end}}>{{.Hostname}}</option>{{end}}</select></label>
-<label>Канал<select name="channel"><option value="">Все каналы</option><option value="System" {{if eq .Channel "System"}}selected{{end}}>System</option><option value="Security" {{if eq .Channel "Security"}}selected{{end}}>Security</option></select></label>
+<label>Устройство<select name="device"><option value="0">Все устройства</option>{{range .Devices}}<option value="{{.ID}}" {{if eq $.DeviceID .ID}}selected{{end}}>{{.Hostname}}</option>{{end}}</select></label>
+<label>Канал<select name="channel"><option value="">Все каналы</option><optgroup label="Linux">
+<option value="Auth" {{if eq .Channel "Auth"}}selected{{end}}>Авторизация (PAM)</option>
+<option value="SSH" {{if eq .Channel "SSH"}}selected{{end}}>SSH</option>
+<option value="sudo" {{if eq .Channel "sudo"}}selected{{end}}>sudo</option>
+<option value="systemd" {{if eq .Channel "systemd"}}selected{{end}}>systemd</option>
+</optgroup><optgroup label="Windows"><option value="System" {{if eq .Channel "System"}}selected{{end}}>System</option><option value="Security" {{if eq .Channel "Security"}}selected{{end}}>Security</option></optgroup></select></label>
 <label>От (UTC)<input type="datetime-local" name="from" value="{{.From}}"></label><label>До (UTC)<input type="datetime-local" name="to" value="{{.To}}"></label><button class="btn btn-ghost btn-sm">Применить</button><a href="/events?tab=logs">Сбросить</a>
 </form>
-<div class="table-wrap"><table id="events-recent"><thead><tr><th>Время / ПК</th><th>Что произошло</th><th>Канал / запись</th><th>Подробности</th></tr></thead><tbody>
-{{range .Events}}<tr><td>{{dateTime .TimeUTC}}<div>{{.Hostname}}</div></td><td class="events-summary"><b>{{.Title}}</b><div class="text-muted">{{.Summary}}</div></td><td>{{.Channel}}<div>{{.EventID}} / {{.RecordID}}</div></td><td><div class="events-data">{{range .EventDescription.Fields}}<div><span class="text-muted">{{.Label}}:</span> {{.Value}}</div>{{end}}</div><details><summary>Технические данные</summary><pre class="events-fields">{{.JSON}}</pre></details></td></tr>{{else}}<tr><td colspan="4" class="empty">Событий по выбранным фильтрам нет.</td></tr>{{end}}
+<div class="table-wrap"><table id="events-recent"><thead><tr><th>Время / устройство</th><th>Что произошло</th><th>Канал / запись</th><th>Подробности</th></tr></thead><tbody>
+{{range .Events}}<tr><td>{{dateTime .TimeUTC}}<div>{{.Hostname}}</div></td><td class="events-summary"><b>{{.Title}}</b><div class="text-muted">{{.Summary}}</div></td><td>{{.Channel}}<div class="text-muted">{{if or (eq .Channel "System") (eq .Channel "Security")}}{{.EventID}} / {{.RecordID}}{{else}}{{.Provider}}{{end}}</div></td><td><div class="events-data">{{range .EventDescription.Fields}}<div><span class="text-muted">{{.Label}}:</span> {{.Value}}</div>{{end}}</div><details><summary>Технические данные</summary><pre class="events-fields">{{.JSON}}</pre></details></td></tr>{{else}}<tr><td colspan="4" class="empty">Событий по выбранным фильтрам нет.</td></tr>{{end}}
 </tbody></table></div></div>
-<div class="card"><div class="card-header"><span class="card-title">Разрывы чтения журналов</span></div><div class="table-wrap"><table><thead><tr><th>Получено</th><th>ПК</th><th>Канал</th><th>Причина</th></tr></thead><tbody>
+<div class="card"><div class="card-header"><span class="card-title">Разрывы чтения журналов</span></div><div class="table-wrap"><table><thead><tr><th>Получено</th><th>Устройство</th><th>Канал</th><th>Причина</th></tr></thead><tbody>
 {{range .Gaps}}<tr><td>{{dateTime .TimeUTC}}</td><td>{{.Hostname}}</td><td>{{.Channel}}</td><td title="{{.Reason}}">{{.ReasonLabel}}</td></tr>{{else}}<tr><td colspan="4" class="empty">Разрывов чтения по выбранным фильтрам нет.</td></tr>{{end}}
 </tbody></table></div></div>{{end}}
 {{if eq .Tab "rules"}}<section id="events-rules" class="card" aria-labelledby="events-rules-title">
@@ -89,7 +100,7 @@
 {{if eq .ID "failed_logons"}}<label>Порог событий<input type="number" name="threshold" min="1" max="100" value="{{.Threshold}}" required></label>{{else}}<input type="hidden" name="threshold" value="1">{{end}}
 <label>{{if eq .ID "failed_logons"}}Интервал подсчёта{{else}}Интервал объединения{{end}}, минут<input type="number" name="window" min="1" max="120" value="{{.WindowMinutes}}" required></label><button class="btn btn-primary btn-sm" {{if $.Demo}}disabled{{end}}>Сохранить правило</button></form>
 <details style="margin-top:14px"><summary>Добавить временное исключение</summary><form method="post" action="/events/rules/{{.ID}}/exceptions" class="events-rule-form" style="margin-top:10px">
-<label>ПК<select name="device"><option value="0">Все ПК</option>{{range $.Devices}}{{if .Enrolled}}<option value="{{.ID}}">{{.Hostname}}</option>{{end}}{{end}}</select></label>
+<label>Устройство<select name="device"><option value="0">Все устройства</option>{{range $.Devices}}{{if and .Enrolled (not .Linux)}}<option value="{{.ID}}">{{.Hostname}}</option>{{end}}{{end}}</select></label>
 <label>Сопоставлять<select name="scope">{{if eq .ID "failed_logons"}}<option value="account">Учётную запись (ДОМЕН\имя либо имя)</option><option value="ip">IP источника</option>{{else if eq .ID "service_installed"}}<option value="service">Имя службы</option>{{else}}<option value="channel">Очищенный канал</option>{{end}}</select></label>
 <label>Точное значение<input name="value" maxlength="512" required></label><label>Срок, часов (1–168)<input type="number" name="hours" min="1" max="168" value="24" required></label><label>Причина<input name="reason" maxlength="500" required></label><button class="btn btn-ghost btn-sm" {{if $.Demo}}disabled{{end}}>Добавить исключение</button></form></details>
 </div>{{end}}</div></details>

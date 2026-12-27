@@ -6,11 +6,12 @@ package securityevents
 import "time"
 
 const (
-	Capability     = "security_events_v1"
-	MaxBatchEvents = 200
-	MaxBatchBytes  = 256 << 10
-	MaxQueueBytes  = 32 << 20
-	RetentionDays  = 7
+	LinuxCapability = "linux_events_v1"
+	Capability      = "security_events_v1"
+	MaxBatchEvents  = 200
+	MaxBatchBytes   = 256 << 10
+	MaxQueueBytes   = 32 << 20
+	RetentionDays   = 7
 )
 
 type Policy struct {

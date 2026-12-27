@@ -4,10 +4,13 @@ package securityevents
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"rasadix/internal/eventlog"
 )
 
 func validHexID(value string) bool {
@@ -21,7 +24,15 @@ func boundedText(value string, limit int, whitespace bool) bool {
 }
 
 func profileChannel(profile, channel string) bool {
-	return channel == "System" && (profile == "system" || profile == "security") || channel == "Security" && profile == "security"
+	return slices.Contains(eventlog.Channels(profile), channel)
+}
+
+func ValidChannel(channel string) bool {
+	return profileChannel("security", channel) || profileChannel("linux_all", channel)
+}
+
+func ValidProfile(profile string) bool {
+	return len(eventlog.Channels(profile)) > 0
 }
 
 func validEventTime(stamp, now time.Time) bool {
@@ -35,6 +46,12 @@ func validEventTime(stamp, now time.Time) bool {
 func eventFields(event Event) (map[string]bool, bool) {
 	names := []string{}
 	provider := ""
+	if spec, ok := eventlog.LinuxSpec(event.EventID); ok {
+		if spec.Channel != event.Channel || spec.Provider != event.Provider || event.Version != 1 || !eventlog.ValidLinuxFields(event.Channel, event.Fields) {
+			return nil, false
+		}
+		return spec.Fields, true
+	}
 	switch event.Channel {
 	case "System":
 		switch event.EventID {
@@ -87,12 +104,12 @@ func validateEvent(event Event, now time.Time) error {
 }
 
 func validateChannels(channels []ChannelStatus) error {
-	if len(channels) > 2 {
+	if len(channels) > 4 {
 		return ErrInvalid
 	}
 	seen := map[string]bool{}
 	for _, channel := range channels {
-		if !profileChannel("security", channel.Channel) || seen[channel.Channel] || !boundedText(channel.Error, 256, true) {
+		if !ValidChannel(channel.Channel) || seen[channel.Channel] || !boundedText(channel.Error, 256, true) {
 			return ErrInvalid
 		}
 		switch channel.State {
@@ -125,7 +142,7 @@ func validateStatus(status Status, now time.Time) error {
 }
 
 func validateBatch(batch Batch, now time.Time) ([]byte, error) {
-	if !validHexID(batch.ID) || !validHexID(batch.Generation) || len(batch.Events) > MaxBatchEvents || len(batch.Gaps) > 2 || validateChannels(batch.Health) != nil {
+	if !validHexID(batch.ID) || !validHexID(batch.Generation) || len(batch.Events) > MaxBatchEvents || len(batch.Gaps) > 4 || validateChannels(batch.Health) != nil {
 		return nil, ErrInvalid
 	}
 	for _, event := range batch.Events {
@@ -135,7 +152,7 @@ func validateBatch(batch Batch, now time.Time) ([]byte, error) {
 	}
 	seen := map[string]bool{}
 	for _, gap := range batch.Gaps {
-		if !profileChannel("security", gap.Channel) || seen[gap.Channel] {
+		if !ValidChannel(gap.Channel) || seen[gap.Channel] {
 			return nil, ErrInvalid
 		}
 		switch gap.Reason {

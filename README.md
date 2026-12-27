@@ -67,7 +67,7 @@ python3 scripts/build-platforms.py --version 1.3.0-rasadix.dev --targets linux-a
 находится по ссылке выше и в разделе [Releases](https://github.com/abdlvmx/NetAdmin/releases/latest).
 
 В исходниках также доступна отдельная редакция **Rasadix Events** с ограниченным
-сбором и просмотром журналов Windows. Сбор выключен по умолчанию; администратор
+сбором и просмотром журналов Windows и [Linux](docs/linux-events.md). Сбор выключен по умолчанию; администратор
 выбирает ПК после настройки HTTPS. [Описание Events](docs/events.md) и
 [сборка двух комплектов](docs/events-builds.md). Доступны контроль доставки,
 отдельные проверяемые копии Events с восстановлением, три правила, карточки
@@ -299,7 +299,7 @@ Copy-Item internal/agentbin/bin/agent.exe agent.exe
 - [HTTPS](docs/https.md) — сертификат, доверие на ПК и переход с HTTP
 - [Удалённые задачи](docs/agent-tasks.md) — доставка, таймауты, отмена и перезапуски
 - [Центр заданий](docs/task-center.md) — массовые действия, прогресс и повтор ошибок
-- [Rasadix Events](docs/events.md) — отдельная редакция, выбор ПК и сбор Windows
+- [Rasadix Events](docs/events.md) — отдельная редакция, сбор событий Windows и Linux
 - [Группы устройств](docs/device-groups.md) — назначение ПК и доступ специалистов
 
 ## Структура проекта

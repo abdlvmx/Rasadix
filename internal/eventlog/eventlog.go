@@ -1,6 +1,6 @@
 //go:build securityevents
 
-// Package eventlog reads a deliberately small subset of Windows event fields.
+// Package eventlog reads selected Windows and Linux event fields.
 // It never changes audit policy or renders localized event messages.
 package eventlog
 
@@ -58,6 +58,12 @@ type ReadResult struct {
 // Channels returns a fresh allowlist. Unknown profiles collect nothing.
 func Channels(profile string) []string {
 	switch profile {
+	case "linux_system":
+		return []string{"systemd"}
+	case "linux_auth":
+		return []string{"Auth", "SSH", "sudo"}
+	case "linux_all":
+		return []string{"Auth", "SSH", "sudo", "systemd"}
 	case "system":
 		return []string{"System"}
 	case "security":
@@ -65,6 +71,14 @@ func Channels(profile string) []string {
 	default:
 		return nil
 	}
+}
+
+func SupportsProfile(platform, profile string) bool {
+	if len(Channels(profile)) == 0 {
+		return false
+	}
+	linux := strings.HasPrefix(profile, "linux_")
+	return platform == "linux" && linux || platform == "windows" && !linux
 }
 
 func validChannel(channel string) bool { return channel == "System" || channel == "Security" }

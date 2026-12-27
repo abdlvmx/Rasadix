@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"rasadix/internal/config"
+	"rasadix/internal/eventlog"
 	"rasadix/internal/securityevents"
 )
 
@@ -330,5 +331,72 @@ func TestEventsCapabilityLossRequiresFreshConsent(t *testing.T) {
 	stored, err := a.Events.Policy(context.Background(), id, "event-token")
 	if err != nil || stored.Enabled {
 		t.Fatalf("incompatible policy remains enabled: %+v %v", stored, err)
+	}
+}
+
+func TestLinuxServerEventsConsentAndIsolation(t *testing.T) {
+	a := newTestApp(t)
+	eventsConfigureTLS(t)
+	closeEvents, err := a.StartEvents(config.DataDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeEvents)
+	admin := sessionFor(t, a, "events-admin", "admin")
+	id := eventsTestPC(t, a, "linux-token")
+	form := url.Values{"enabled": {"1"}, "profile": {"linux_all"}, "consent": {"1"}}
+	if w := eventsPolicyCall(t, a, id, admin, form, true); w.Code != 409 {
+		t.Fatalf("unexpected response for Windows: %d %s", w.Code, w.Body.String())
+	}
+	if _, err := a.DB.Exec(`UPDATE devices SET device_type='Сервер', os_type='Linux',agent_capabilities='["linux_events_v1"]' WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/events?tab=collection", nil)
+	r.AddCookie(admin)
+	w := httptest.NewRecorder()
+	a.SecurityEventsPage(w, r)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `value="linux_all"`) || strings.Contains(w.Body.String(), `value="security"`) {
+		t.Fatal("Linux server collection options")
+	}
+	if w := eventsPolicyCall(t, a, id, admin, form, true); w.Code != 400 {
+		t.Fatalf("personal data without consent: %d", w.Code)
+	}
+	form.Set("security_privacy", "1")
+	if w := eventsPolicyCall(t, a, id, admin, form, false); w.Code != 403 {
+		t.Fatalf("HTTP accepted: %d", w.Code)
+	}
+	for _, profile := range []string{"linux_system", "linux_auth", "linux_all"} {
+		form.Set("profile", profile)
+		if w := eventsPolicyCall(t, a, id, admin, form, true); w.Code != 303 {
+			t.Fatalf("Linux policy: %d %s", w.Code, w.Body.String())
+		}
+		p, err := a.Events.Policy(context.Background(), id, "linux-token")
+		if err != nil {
+			t.Fatal(err)
+		}
+		batch := eventsTestBatch(p)
+		send := func(want int) {
+			t.Helper()
+			w := eventsSignedCall(t, a, id, "linux-token", "/api/agent-events/batch", map[string]any{"batch": batch}, true)
+			if w.Code != want {
+				t.Fatalf("%s wanted %d got %d: %s", profile, want, w.Code, w.Body.String())
+			}
+		}
+		send(400)
+		e := &batch.Events[0]
+		e.Channel = "SSH"
+		e.Provider = "sshd"
+		e.EventID = eventlog.SSHFailed
+		e.Version = 1
+		e.Fields = map[string]string{"User": "alice", "IpAddress": "192.0.2.1", "MESSAGE": "forbidden"}
+		send(400)
+		delete(e.Fields, "MESSAGE")
+		batch.ID = p.Generation
+		e.StreamID = p.Generation
+		if profile == "linux_system" {
+			send(400)
+		} else {
+			send(200)
+		}
 	}
 }
