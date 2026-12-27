@@ -1,0 +1,25 @@
+# Keep the project and its volume name stable when the source directory changes.
+name: rasadix
+services:
+  server:
+    image: ghcr.io/abdlvmx/rasadix:${RASADIX_EDITION:-standard}-${RASADIX_TAG:-dev}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777
+    ports:
+      - "${RASADIX_BIND:-127.0.0.1}:${RASADIX_PORT:-8765}:8765"
+    environment:
+      NETADMIN_ALLOW: "${NETADMIN_ALLOW:-}"
+      NETADMIN_TLS_CERT: "${NETADMIN_TLS_CERT:-}"
+      NETADMIN_TLS_KEY: "${NETADMIN_TLS_KEY:-}"
+      NETADMIN_PUBLIC_URL: "${NETADMIN_PUBLIC_URL:-}"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

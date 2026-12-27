@@ -33,6 +33,8 @@ jobs:
       - name: Проверка комплекта Docker Compose
         run: |
           python3 scripts/package-compose.py --version 0.0.0-ci
+          tar -xzf dist/Rasadix-GHCR.tar.gz -C "$RUNNER_TEMP"
+          docker compose -f "$RUNNER_TEMP/Rasadix-GHCR/compose.ghcr.yaml" config --images | grep -Fx ghcr.io/abdlvmx/rasadix:standard-0.0.0-ci
           tar -xzf dist/Rasadix-Compose.tar.gz -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/Rasadix-Compose"
           docker compose config --quiet

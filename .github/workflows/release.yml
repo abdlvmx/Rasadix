@@ -42,7 +42,7 @@ jobs:
           python3 scripts/build-platforms.py --version "${RELEASE_TAG#v}" --targets "$TARGET-amd64" "$TARGET-arm64"
           if [ "$TARGET" = linux ]; then
             python3 scripts/package-compose.py --version "${RELEASE_TAG#v}"
-            mv dist/Rasadix-Compose.tar.gz dist/platforms/
+            mv dist/Rasadix-Compose.tar.gz dist/Rasadix-GHCR.tar.gz dist/platforms/
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -106,7 +106,7 @@ jobs:
           ./scripts/package-windows.ps1 -Version $ver -Edition events -DistDir dist/events
           $archivePaths = @('dist/standard/Rasadix-Windows-x64.zip', 'dist/events/Rasadix-Events-Windows-x64.zip')
           $unixArchives = @(Get-ChildItem dist/platforms/*.tar.gz)
-          if ($unixArchives.Count -ne 9 -or !(Test-Path dist/platforms/Rasadix-Compose.tar.gz)) {
+          if ($unixArchives.Count -ne 10 -or !(Test-Path dist/platforms/Rasadix-Compose.tar.gz) -or !(Test-Path dist/platforms/Rasadix-GHCR.tar.gz)) {
             throw "Неполный комплект Linux/macOS/Compose"
           }
           $archivePaths += $unixArchives.FullName
@@ -122,7 +122,11 @@ jobs:
           @'
           ## Docker Compose на Linux
 
-          Скачайте и распакуйте **Rasadix-Compose.tar.gz**. Из папки Rasadix-Compose
+          Для запуска готового образа распакуйте **Rasadix-GHCR.tar.gz**.
+          Выполните `sh scripts/compose-update.sh --ghcr` из папки Rasadix-GHCR.
+          Образы появятся после завершения этапа images в GitHub Actions.
+
+          Для сборки из исходников распакуйте **Rasadix-Compose.tar.gz**. Из папки Rasadix-Compose
           выполните `docker compose up -d --build --wait`. Панель доступна на
           http://127.0.0.1:8765. Инструкция по обновлению с полной копией данных
           находится в README.md внутри архива.

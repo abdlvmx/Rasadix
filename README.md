@@ -15,16 +15,18 @@ Rasadix помогает вести учёт и мониторинг ИТ-инф
 Intel и Apple Silicon с запуском при входе пользователя. На Windows доступны
 мастер настройки и системные службы.
 
-**Сервер в Docker Compose на Linux** запускается из корня проекта одной командой.
+**Готовый сервер для Linux x64 и ARM64** скачивается из [GitHub Container Registry](https://github.com/abdlvmx/Rasadix/pkgs/container/rasadix).
+Из корня проекта или распакованного комплекта Rasadix-GHCR выполните
 
 ```sh
-docker compose up -d --build --wait
+sh scripts/compose-update.sh --ghcr
 ```
 
 Создайте администратора на [локальной панели](http://127.0.0.1:8765).
-Данные сохраняются в томе `rasadix_data`. После получения новой версии запустите
-`sh scripts/compose-update.sh` для обновления с полной копией данных.
-[Удалённый доступ, HTTPS, Events и восстановление](docs/docker.md).
+Та же команда обновит сервер с полной копией тома `rasadix_data`.
+В ветке `rasadix/start` используется тестовый канал `dev`.
+[Установка готового образа и выбор версии](docs/ghcr.md) ·
+[Локальная сборка, HTTPS и восстановление](docs/docker.md).
 
 **Rasadix — новое имя NetAdmin.** В выпусках до v1.3.0 включительно ищите
 архивы `NetAdmin-*.zip` и запускайте `netadmin.exe`. Ниже указаны имена

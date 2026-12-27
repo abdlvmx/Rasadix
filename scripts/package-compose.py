@@ -7,7 +7,6 @@ import subprocess
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Rasadix-Compose"
 
 
 def main():
@@ -29,7 +28,19 @@ def main():
         if name.startswith(("internal/web/assets/", "internal/web/static/", "internal/web/templates/")):
             files.add(name)
 
-    target = ROOT / "dist" / (NAME + ".tar.gz")
+    channel = version.replace("+", "_")
+    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        channel = "latest"
+    elif version.endswith("-rasadix.dev"):
+        channel = "dev"
+    files.update({"compose.ghcr.yaml", "docs/ghcr.md"})
+    pack("Rasadix-Compose", files, version, channel)
+    pack("Rasadix-GHCR", {"compose.ghcr.yaml", "scripts/compose-update.sh",
+                          "docs/ghcr.md", ".env.example", "LICENSE"}, version, channel)
+
+
+def pack(bundle, files, version, channel):
+    target = ROOT / "dist" / (bundle + ".tar.gz")
     target.parent.mkdir(exist_ok=True)
     with tarfile.open(target, "w:gz") as archive:
         for name in sorted(files):
@@ -41,8 +52,11 @@ def main():
                 data, count = re.subn(rb"RASADIX_VERSION:-[^}]+", b"RASADIX_VERSION:-" + version.encode(), data)
                 if count != 1:
                     raise ValueError("Missing version default in compose.yaml")
-            output = "README.md" if name == "docs/docker.md" else name
-            info = tarfile.TarInfo(f"{NAME}/{output}")
+            if name == "compose.ghcr.yaml":
+                data = data.replace(b"RASADIX_TAG:-dev", b"RASADIX_TAG:-" + channel.encode())
+            readme = "docs/docker.md" if bundle == "Rasadix-Compose" else "docs/ghcr.md"
+            output = "README.md" if name == readme else name
+            info = tarfile.TarInfo(f"{bundle}/{output}")
             info.mode = 0o755 if name.endswith(".sh") else 0o644
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
