@@ -27,7 +27,11 @@ func backupTestApp(t *testing.T) *App {
 	if err := config.Save(c); err != nil {
 		t.Fatal(err)
 	}
+	// Tests trigger backups directly. Disable startup workers so they cannot
+	// race the test when it switches the schedule on.
+	a.Demo = true
 	closeEvents, err := a.StartEvents(config.DataDir())
+	a.Demo = false
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,8 @@ def verify(edition, tmp):
         form = urllib.parse.urlencode(dict(username="test-admin", password=password,
                                            organization_name=project, csrf_token=token)).encode()
         with client.open(base + path, data=form, timeout=15) as res:
-            assert res.url == base + "/dashboard", res.url
+            landing = "/events?tab=center" if edition == "events" else "/dashboard"
+            assert res.url == base + landing, res.url
 
     try:
         dc("up", "-d", "--build", "--wait", "--wait-timeout", "120")
