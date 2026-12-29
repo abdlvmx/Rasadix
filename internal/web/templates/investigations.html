@@ -1,0 +1,85 @@
+{{define "title"}}Инциденты{{end}}
+{{define "extra_head"}}<link rel="stylesheet" href="/static/investigations.css">{{end}}
+{{define "content"}}
+<div class="topbar"><div><h1>{{if .Report}}Отчёт о расследовании{{else}}Инциденты{{end}}</h1>
+<div class="sub">Срабатывания правил и связанные обнаружения · 7 дней</div></div>
+{{if .Report}}<button class="btn btn-primary" id="print-case">Печать / PDF</button>{{else}}<a href="/events?tab=center" class="btn btn-ghost">Обзор SIEM</a>{{end}}</div>
+<div class="content investigations {{if .Report}}report{{end}}">
+{{if not .Report}}
+<section class="card inbox">
+<nav class="case-tabs" aria-label="Очередь">
+<a href="/events/cases?filter=all" {{if eq .Filter "all"}}aria-current="page"{{end}}>Все</a>
+<a href="/events/cases?filter=open" {{if eq .Filter "open"}}aria-current="page"{{end}}>Открытые</a>
+<a href="/events/cases?filter=high" {{if eq .Filter "high"}}aria-current="page"{{end}}>Высокий приоритет</a>
+<a href="/events/cases?filter=free" {{if eq .Filter "free"}}aria-current="page"{{end}}>Без ответственного</a>
+<a href="/events/cases?filter=late" {{if eq .Filter "late"}}aria-current="page"{{end}}>Просрочено</a>
+<a href="/events/cases?filter=mine" {{if eq .Filter "mine"}}aria-current="page"{{end}}>Мои</a>
+</nav>
+{{range .Rows}}
+<a class="case-link" href="/events/cases?id={{.ID}}&amp;filter={{$.Filter}}&amp;page={{$.Page}}#detail" {{if and $.Selected (eq $.Selected.ID .ID)}}aria-current="true"{{end}}>
+<small>INC-{{.ID}} · {{dateTime .At}}</small><strong>{{.Title}}</strong>
+<span>{{.Importance}} · {{.Label}} · {{or (index $.Owners .Owner) "Не назначен"}}</span>
+</a>{{else}}<p>В этой очереди нет инцидентов.</p><a href="/events?tab=explorer">Проверить события</a>{{end}}
+<nav class="case-tabs">{{if .Prev}}<a href="?filter={{.Filter}}&amp;page={{.Prev}}">← Назад</a>{{end}}{{if .Next}}<a href="?filter={{.Filter}}&amp;page={{.Next}}">Далее →</a>{{end}}</nav>
+</section>{{end}}
+{{with .Selected}}
+<article class="card case-detail" id="detail">
+<div class="case-head"><span class="badge badge-gray">INC-{{.ID}} · {{.Importance}}</span>
+{{if $.Report}}<a href="?id={{.ID}}">К расследованию</a>{{else}}<a href="?id={{.ID}}&amp;report=1">Открыть отчёт ↗</a>{{end}}</div>
+<h2>{{.Title}}</h2>
+<p>{{.Label}} · {{or (index $.Owners .Owner) "Не назначен"}}{{if .Deadline}} · срок {{.Deadline}} UTC{{end}}</p>
+{{if .Result}}<p>Результат · {{.Result}}</p>{{end}}
+{{with .Chain}}<p>Правило №{{.RuleID}} · версия {{.Version}} · {{.Host}} {{.IP}} {{.User}}</p>{{end}}
+{{if not $.Report}}
+{{if $.ModelEnabled}}<details class="case-source"><summary>Локальный ИИ-помощник</summary>
+<form method="post" id="incident-chat" action="/events/assistant">
+<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}">
+<p>Модель получает сводные данные инцидента и последние реплики. Проверяйте выводы по хронологии. Не вводите секреты.</p>
+<div role="log" aria-live="polite"></div>
+<button type="button" class="btn" data-prompt="Объясни причины срабатывания и что ещё нужно проверить.">Объяснить</button>
+<button type="button" class="btn" data-prompt="Составь пошаговый план проверки ложного срабатывания.">План проверки</button>
+<button type="button" class="btn" data-prompt="Подготовь краткий отчёт для руководителя смены.">Отчёт</button>
+<textarea name="question" aria-label="Вопрос об инциденте" rows="3" maxlength="1000" required placeholder="Спросите об этом инциденте"></textarea>
+<button class="btn btn-primary">Спросить</button> <button type="button" class="btn" data-stop>Остановить</button> <button type="button" class="btn" data-clear>Очистить</button>
+<div role="status"></div></form></details>{{end}}
+<details class="case-source"><summary>Сводка и рекомендации · {{$.EvidenceCount}} записей</summary>
+<p>INC-{{.ID}} · {{.Title}} · {{.Importance}}. {{if .Chain}}Шагов цепочки — {{$.EvidenceCount}}{{else}}Обнаружений — {{len $.Members}}, записей в доказательствах — {{$.EvidenceCount}}{{end}}.</p>
+<ol>{{range $.Checks}}<li>{{.}}</li>{{end}}</ol>
+{{if .Chain}}{{if .Chain.IP}}<a href="/events?tab=explorer&amp;hours=168&amp;ip={{.Chain.IP}}">Проверить адрес {{.Chain.IP}}</a>{{end}}{{else}}
+{{range $.Members}}<p><a href="/events?tab=explorer&amp;hours=168&amp;host={{.Finding.Hostname}}">События · {{.Finding.Hostname}}</a> · <a href="/events/operations?view=asset&amp;device={{.Finding.DeviceID}}">Оценка риска</a></p>{{end}}{{end}}
+<small>Сводка составлена локально по карточке и правилам обнаружения.</small></details>{{end}}
+{{range $.Members}}
+<section class="case-source">
+<a href="/events/findings/{{.Finding.ID}}">Обнаружение №{{.Finding.ID}} · {{.Finding.Title}}</a>
+<a href="/devices/{{.Finding.DeviceID}}">{{.Finding.Hostname}}</a>
+<p>{{.Finding.Summary}}</p>
+{{range .Tickets}}<a href="/tickets/{{.ID}}">Заявка №{{.ID}} · {{.Title}} · {{.State}}</a>{{end}}
+</section>{{end}}
+{{if not (or $.Demo $.Report)}}
+<form action="/events/cases" method="post" class="case-editor">
+<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}">
+<label>Состояние<select name="state">
+<option value="new" {{if eq .State "new"}}selected{{end}}>Новый</option>
+<option value="in_progress" {{if eq .State "in_progress"}}selected{{end}}>В работе</option>
+<option value="closed" {{if eq .State "closed"}}selected{{end}}>Закрыт</option>
+<option value="false_positive" {{if eq .State "false_positive"}}selected{{end}}>Ложное срабатывание</option></select></label>
+<label>Ответственный<select name="owner"><option value="0">Не назначен</option>
+{{$owner := .Owner}}{{range $.Eligible}}<option value="{{.ID}}" {{if eq $owner .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>Срок (UTC)<input type="datetime-local" name="deadline" value="{{.Deadline}}"></label>
+{{if .Finding}}<label>Добавить новое обнаружение<input type="number" name="attach" min="1" placeholder="Номер обнаружения"></label>{{end}}
+<label class="wide">Результат · обязателен при закрытии<input name="result" maxlength="128" value="{{.Result}}"></label>
+<label class="wide">Комментарий<textarea name="comment" rows="2" maxlength="2000"></textarea></label>
+<button class="btn btn-primary">Сохранить</button>
+</form>{{end}}
+{{if and $.User.IsAdmin (not $.Demo) (not $.Report) (or (eq .State "new") (eq .State "in_progress"))}}
+{{if $.Ticket}}<p>Заявка на проверку зарегистрирована в службе поддержки.</p>{{else}}
+<details><summary>Передать в службу поддержки</summary>
+<form method="post" action="/events/respond">
+<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}">
+<p><label><input required type="checkbox" name="confirm" value="yes"> Разрешаю передать номер INC-{{.ID}} и ссылку на карточку</label></p>
+<button class="btn">Создать заявку</button></form></details>{{end}}{{end}}
+<h3>Хронология</h3>
+<ol class="case-time">{{range $.Timeline}}<li><small>{{dateTime .At}} · {{.Author}}</small><div>{{.Body}}</div></li>{{else}}<li>Нет записей за срок хранения.</li>{{end}}</ol>
+</article>{{end}}
+</div>{{end}}
+{{define "scripts"}}{{if and .ModelEnabled (not .Report)}}<script defer src="/static/assistant.js"></script>{{end}}{{end}}

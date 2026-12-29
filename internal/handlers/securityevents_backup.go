@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -170,8 +170,8 @@ func (a *App) eventsIssueGroups(r *http.Request) []issueGroup {
 	if g.Total > 0 {
 		out = append(out, g)
 	}
-	if findings, e := a.Events.Findings(ctx, securityevents.FindingFilter{Status: "new", LinuxOnly: true, Limit: 1000}); e == nil && len(findings) > 0 {
-		alerts := issueGroup{Cause: "Новые инциденты Linux", Href: "/events?tab=findings&finding_status=new", Total: len(findings)}
+	if findings, e := a.Events.Findings(ctx, securityevents.FindingFilter{Status: "new", Limit: 1000}); e == nil && len(findings) > 0 {
+		alerts := issueGroup{Cause: "Новые инциденты Linux и Windows", Href: "/events?tab=findings&finding_status=new", Total: len(findings)}
 		for _, f := range findings {
 			alerts.Crit = alerts.Crit || f.Severity == "high"
 			if len(alerts.Items) < maxIssueItems {

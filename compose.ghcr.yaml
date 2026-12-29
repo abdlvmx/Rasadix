@@ -2,7 +2,7 @@
 name: rasadix
 services:
   server:
-    image: ghcr.io/abdlvmx/rasadix:${RASADIX_EDITION:-standard}-${RASADIX_TAG:-dev}
+    image: ghcr.io/abdlvmx/rasadix:${RASADIX_EDITION:-events}-${RASADIX_TAG:-dev}
     restart: unless-stopped
     stop_grace_period: 60s
     read_only: true

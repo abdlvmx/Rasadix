@@ -9,6 +9,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"rasadix/internal/edition"
 	"sort"
 	"strings"
 
@@ -41,12 +42,71 @@ type donutData struct {
 }
 
 type deviceLoad struct {
+	Department, Seen, SeenAt string
+	Samples                  []int
+
+	ID                  int
+	IP                  string
 	Hostname            string
 	CPU, RAM, Disk, Max int
 	Class               string
 }
 
+type fleetOverview struct {
+	Tickets, Urgent, Reporting int
+	Availability               string
+	Trend                      string
+}
+
+// Показатели первого экрана нужны только для полного обзора, не для
+// фонового опроса статусов и не для пользователей с ограниченным парком.
+func (a *App) fleetOverview() fleetOverview {
+	var f fleetOverview
+	if err := a.DB.QueryRow(`SELECT count(*), count(*) FILTER (WHERE priority='high')
+ FROM tickets WHERE status IN ('new','in_progress') AND (? OR coalesce(code,'') NOT LIKE 'EV-%')`, edition.Enabled()).Scan(&f.Tickets, &f.Urgent); err != nil {
+		log.Printf("dashboard tickets: %v", err)
+	}
+	if err := a.DB.QueryRow(`SELECT count(*) FROM devices WHERE COALESCE(agent_token,'')<>''
+ AND status='online' AND last_seen>=datetime('now','-15 minutes')`).Scan(&f.Reporting); err != nil {
+		log.Printf("dashboard agents: %v", err)
+	}
+	rows, err := a.DB.Query(`SELECT unixepoch(ts)/7200 AS bucket, SUM(up), COUNT(*)
+ FROM service_check_history WHERE ts>=datetime('now','-24 hours') GROUP BY bucket ORDER BY bucket`)
+	if err != nil {
+		log.Printf("dashboard availability: %v", err)
+		return f
+	}
+	defer rows.Close()
+	var checks, success int
+	var values []float64
+	for rows.Next() {
+		var bucket, up, total int
+		if err := rows.Scan(&bucket, &up, &total); err != nil {
+			log.Printf("dashboard availability: %v", err)
+			return f
+		}
+		checks += total
+		success += up
+		values = append(values, float64(up)/float64(total))
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("dashboard availability: %v", err)
+		return f
+	}
+	if checks > 0 {
+		f.Availability = strings.Replace(fmt.Sprintf("%.1f%%", 100*float64(success)/float64(checks)), ".", ",", 1)
+	}
+	if len(values) > 1 {
+		for i, v := range values {
+			f.Trend += fmt.Sprintf("%d,%.1f ", i*90/(len(values)-1), 28-26*v)
+		}
+	}
+	return f
+}
+
 type dashData struct {
+	Overview fleetOverview
+
 	User   *auth.User
 	Active string
 	// Onboarding — чек-лист первых шагов; nil, когда показывать нечего.
@@ -100,6 +160,7 @@ func (a *App) Dashboard(w http.ResponseWriter, r *http.Request) {
 	issues := a.issueGroups()
 	issues = append(issues, a.eventsIssueGroups(r)...)
 	data := dashData{
+		Overview:       a.fleetOverview(),
 		User:           user,
 		Active:         "dashboard",
 		Onboarding:     a.onboardingFor(user, config.Load()),
@@ -167,32 +228,49 @@ func buildDonut(online, offline, total int) donutData {
 	onPct := float64(online) / float64(total) * 100
 	offPct := onPct + float64(offline)/float64(total)*100
 	d.Gradient = template.CSS(fmt.Sprintf(
-		"conic-gradient(#18a058 0 %.1f%%, #e5484d %.1f%% %.1f%%, #cdd6e4 %.1f%% 100%%)",
+		"conic-gradient(var(--green) 0 %.1f%%, var(--red) %.1f%% %.1f%%, var(--border-2) %.1f%% 100%%)",
 		onPct, onPct, offPct, offPct))
 	return d
 }
 
 func (a *App) topDevices() []deviceLoad {
 	rows, err := a.DB.Query(`
-		SELECT hostname, cpu_usage, ram_usage, disk_usage
-		FROM devices WHERE status='online'
-		ORDER BY cpu_usage DESC LIMIT 5`)
+		WITH ranked AS (
+            SELECT id, ip_address, hostname, cpu_usage, ram_usage, disk_usage, employee_id, last_seen
+            FROM devices WHERE status='online' ORDER BY cpu_usage DESC, id LIMIT 5
+        )
+        SELECT d.id, COALESCE(d.ip_address,''), d.hostname, COALESCE(d.cpu_usage,0),
+            COALESCE(d.ram_usage,0), COALESCE(d.disk_usage,0), COALESCE(dep.name,''), COALESCE(d.last_seen,''),
+            (SELECT json_group_array(sample) FROM (
+                SELECT CAST(round(cpu_usage) AS INTEGER) AS sample FROM metrics_history
+                WHERE device_id=d.id AND cpu_usage IS NOT NULL ORDER BY ts DESC LIMIT 8))
+        FROM ranked d LEFT JOIN employees e ON e.id=d.employee_id
+        LEFT JOIN departments dep ON dep.id=e.department_id
+        ORDER BY d.cpu_usage DESC,d.id`)
 	if err != nil {
 		return nil
 	}
 	defer rows.Close()
 	var out []deviceLoad
 	for rows.Next() {
-		var host string
+		var id int
+		var host, ip, department, seen, samples string
 		var cpu, ram, disk float64
-		if rows.Scan(&host, &cpu, &ram, &disk) != nil {
+		if rows.Scan(&id, &ip, &host, &cpu, &ram, &disk, &department, &seen, &samples) != nil {
 			continue
 		}
 		d := deviceLoad{
+			ID: id, IP: ip, Department: department, Seen: humanAgo(seen), SeenAt: tz.DateTime(seen),
 			Hostname: host,
 			CPU:      int(math.Round(cpu)),
 			RAM:      int(math.Round(ram)),
 			Disk:     int(math.Round(disk)),
+		}
+		var recent []int
+		if json.Unmarshal([]byte(samples), &recent) == nil {
+			for i := len(recent) - 1; i >= 0; i-- {
+				d.Samples = append(d.Samples, min(100, max(0, recent[i])))
+			}
 		}
 		d.Max = d.CPU
 		switch {

@@ -78,7 +78,7 @@ const loaders = {
       const code = (t.status==='done'||t.status==='failed'||t.status==='cancelled') ? `<div>Код завершения: ${Number(t.exit_code)}</div>` : '';
       const job = Number(t.job_id)>0 ? `<div><a href="/jobs/${Number(t.job_id)}" style="font-size:12px">Задание #${Number(t.job_id)}</a></div>` : '';
       return `<tr><td class="text-muted" style="white-space:nowrap">${esc(t.created)}</td><td>${esc(t.label||t.kind)}${job}</td><td>${st}${cancel}</td><td class="text-muted" style="word-break:break-word;white-space:pre-wrap">${esc(t.result)||'—'}${code}</td></tr>`; }, 4),
-  metrics: () => loadMetrics(),
+
 };
 const loaded = {};
 
@@ -88,11 +88,19 @@ document.getElementById('dd-tabs').addEventListener('click', e=>{
   document.querySelectorAll('#dd-tabs button').forEach(x=>x.classList.toggle('on', x===b));
   document.querySelectorAll('.tab-pane').forEach(p=>p.hidden = (p.id !== 'pane-'+tab));
   if(loaders[tab] && !loaded[tab]){ loaded[tab] = true; loaders[tab](); }
-  if(tab==='metrics') loadMetrics(); // перерисовать под актуальный размер
+  if(tab==='overview') document.getElementById('pane-metrics').hidden = false;
+  if(tab==='metrics') loadMetrics();
 });
 
 // ── метрики ──
-let ddHours = 24;
+let ddHours = 24, metricPoints = [], metricRequest = 0;
+const chart = document.getElementById('dd-canvas');
+function redrawMetrics() {
+  if(chart.clientWidth && metricPoints.length) drawLines(chart, metricPoints);
+}
+new ResizeObserver(redrawMetrics).observe(chart);
+new MutationObserver(redrawMetrics).observe(document.documentElement, {attributeFilter:['data-theme']});
+loadMetrics();
 document.getElementById('dd-range').addEventListener('click', e=>{
   const b = e.target.closest('button[data-h]'); if(!b) return;
   ddHours = +b.dataset.h;
@@ -100,13 +108,22 @@ document.getElementById('dd-range').addEventListener('click', e=>{
   loadMetrics();
 });
 async function loadMetrics(){
-  const canvas = document.getElementById('dd-canvas'), empty = document.getElementById('dd-canvas-empty');
-  try{
-    const d = await (await fetch(`/api/devices/${DEV_ID}/metrics?hours=${ddHours}`)).json();
-    if(!d.points || !d.points.length){ canvas.style.display='none'; empty.style.display='block'; return; }
-    empty.style.display='none'; canvas.style.display='block';
-    drawLines(canvas, d.points);
-  }catch(e){ canvas.style.display='none'; empty.style.display='block'; }
+  const request = ++metricRequest;
+  const empty = document.getElementById('dd-canvas-empty');
+  let points = [];
+  try {
+    const response = await fetch(`/api/devices/${DEV_ID}/metrics?hours=${ddHours}`);
+    if(response.ok) points = (await response.json()).points || [];
+  } catch {}
+  if(request !== metricRequest) return;
+  metricPoints = points;
+  chart.style.display = points.length ? 'block' : 'none';
+  empty.style.display = points.length ? 'none' : 'flex';
+  for(const key of ['cpu','ram','disk']) {
+    const value = points.at(-1)?.[key];
+    document.getElementById('last-'+key).textContent = value == null ? '—' : Math.round(value)+'%';
+  }
+  redrawMetrics();
 }
 function drawLines(canvas, points){
   const dpr = window.devicePixelRatio||1, w = canvas.clientWidth, h = canvas.clientHeight;
@@ -120,12 +137,12 @@ function drawLines(canvas, points){
   const yOf=v=>padT+plotH*(1-v/100), xOf=i=>padL+(points.length===1?plotW/2:plotW*i/(points.length-1));
   const css=getComputedStyle(document.documentElement);
   ctx.strokeStyle=css.getPropertyValue('--border').trim(); ctx.fillStyle=css.getPropertyValue('--muted').trim();
-  ctx.font='11px sans-serif'; ctx.lineWidth=1; ctx.textAlign='right'; ctx.textBaseline='middle';
+  ctx.font=css.getPropertyValue('--fs-axis').trim()+' '+css.getPropertyValue('--font-ui').trim(); ctx.lineWidth=1; ctx.textAlign='right'; ctx.textBaseline='middle';
   for(let v=0;v<=100;v+=25){const y=yOf(v);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(w-padR,y);ctx.stroke();ctx.fillText(v+'%',padL-6,y);}
   ctx.textBaseline='top'; ctx.textAlign='left'; ctx.fillText((points[0].ts||'').slice(5,16),padL,h-padB+5);
   if(points.length>1){ctx.textAlign='right';ctx.fillText((points[points.length-1].ts||'').slice(5,16),w-padR,h-padB+5);}
-  for(const [k,c] of [['cpu','#0d9488'],['ram','#7c3aed'],['disk','#d97706']]){
-    ctx.strokeStyle=c; ctx.lineWidth=1.8; ctx.beginPath(); let st=false;
+  for(const [k,c] of [['cpu','--accent'],['ram','--violet'],['disk','--amber']]){
+    ctx.strokeStyle=css.getPropertyValue(c).trim(); ctx.lineWidth=1.8; ctx.beginPath(); let st=false;
     points.forEach((p,i)=>{const v=p[k]; if(v==null){st=false;return;} const x=xOf(i),y=yOf(v); st?ctx.lineTo(x,y):(ctx.moveTo(x,y),st=true);});
     ctx.stroke();
   }

@@ -1,10 +1,13 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -16,7 +19,7 @@ import (
 
 type eventsStore = *securityevents.Store
 
-func (a *App) StartEvents(dir string) (func(), error) {
+func (a *App) openEvents(dir string) (func(), error) {
 	path := filepath.Join(dir, "security-events.db")
 	work, finish := context.WithTimeout(context.Background(), 2*time.Minute)
 	saved, err := securityevents.ApplyRestore(work, path)
@@ -31,38 +34,70 @@ func (a *App) StartEvents(dir string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
+	var stopSyslog = func() {}
+	if !a.Demo {
+		stopSyslog, err = store.StartSyslog(os.Getenv("RASADIX_SYSLOG_CONFIG"))
+		if err != nil {
+			store.Close()
+			return nil, err
+		}
+	}
 	a.Events = store
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	demo := a.Demo
-	go func() {
-		defer close(done)
-		if demo {
-			return
-		}
-		ticker := time.NewTicker(10 * time.Minute)
-		defer ticker.Stop()
-		actions := time.NewTicker(5 * time.Second)
-		defer actions.Stop()
-		a.eventsBackupTick(ctx, dir)
-		for {
-			if ctx.Err() != nil {
-				return
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				a.eventsBackupTick(ctx, dir)
-			case <-actions.C:
-				if err := a.processIncidentActions(ctx, notify.Message); err != nil && ctx.Err() == nil {
-					log.Printf("заявки Events: %v", err)
+	var workers sync.WaitGroup
+	if !a.Demo {
+		workers.Go(func() { a.automationLoop(ctx, true) })
+		workers.Go(func() { a.automationLoop(ctx, false) })
+		workers.Go(func() {
+			ticker := time.NewTicker(10 * time.Second)
+			defer ticker.Stop()
+			for ctx.Err() == nil {
+				started := time.Now()
+				if err := store.Correlate(ctx); err != nil && ctx.Err() == nil {
+					log.Printf("Корреляция SIEM: %v", err)
+				}
+				if time.Since(started) > 10*time.Second {
+					log.Printf("Задержка корреляции SIEM: %v", time.Since(started))
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
 				}
 			}
-		}
-	}()
+		})
+		workers.Go(func() {
+			ticker := time.NewTicker(10 * time.Minute)
+			defer ticker.Stop()
+			started := time.Now()
+			watchdog := time.NewTicker(30 * time.Second)
+			defer watchdog.Stop()
+			actions := time.NewTicker(5 * time.Second)
+			defer actions.Stop()
+			a.eventsBackupTick(ctx, dir)
+			for {
+				if ctx.Err() != nil {
+					return
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					a.eventsBackupTick(ctx, dir)
+				case <-watchdog.C:
+					if err := a.checkEventsAgents(ctx, started); err != nil && ctx.Err() == nil {
+						log.Printf("связь с агентами Events: %v", err)
+					}
+				case <-actions.C:
+					if err := a.processIncidentActions(ctx, notify.Incident); err != nil && ctx.Err() == nil {
+						log.Printf("заявки Events: %v", err)
+					}
+				}
+			}
+		})
+	}
 	var once sync.Once
-	return func() { once.Do(func() { cancel(); <-done; store.Close() }) }, nil
+	return func() { once.Do(func() { cancel(); stopSyslog(); workers.Wait(); store.Close() }) }, nil
 }
 
 func (a *App) eventsBackupTick(ctx context.Context, dataDir string) {
@@ -89,4 +124,28 @@ func (a *App) eventsBackupTick(ctx context.Context, dataDir string) {
 		return
 	}
 	log.Printf("резервная копия Events проверена: %s", info.Name)
+}
+
+func (a *App) checkEventsAgents(ctx context.Context, started time.Time) error {
+	ids, err := a.Events.SilentAgents(ctx, started)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		var token, platform string
+		err = a.DB.QueryRowContext(ctx, `SELECT agent_token,lower(trim(COALESCE(os_type,''))) FROM devices WHERE id=? AND COALESCE(agent_token,'')<>''`, id).Scan(&token, &platform)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if (eventsDevice{OS: platform}).windows() {
+			platform = "windows"
+		}
+		if err = a.Events.ConfirmAgentSilence(ctx, started, id, token, platform); err != nil {
+			return err
+		}
+	}
+	return nil
 }

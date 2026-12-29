@@ -28,21 +28,24 @@ func (a *App) NetworkMapAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type node struct {
-		ID       int64  `json:"id"`
-		Hostname string `json:"hostname"`
-		IP       string `json:"ip"`
-		MAC      string `json:"mac"`
-		Vendor   string `json:"vendor"`
-		Status   string `json:"status"` // online | stale | offline | unknown
-		Type     string `json:"type"`   // pc|server|phone|camera|ap|printer|network|other
-		LastSeen string `json:"last_seen"`
-		Critical bool   `json:"critical"`
-		Subnet   string `json:"subnet"`
+		ID       int64    `json:"id"`
+		Hostname string   `json:"hostname"`
+		IP       string   `json:"ip"`
+		MAC      string   `json:"mac"`
+		Vendor   string   `json:"vendor"`
+		Status   string   `json:"status"` // online | stale | offline | unknown
+		Type     string   `json:"type"`   // pc|server|phone|camera|ap|printer|network|other
+		LastSeen string   `json:"last_seen"`
+		Critical bool     `json:"critical"`
+		SeenRaw  string   `json:"seen_raw"`
+		Agent    bool     `json:"agent"`
+		CPU      *float64 `json:"cpu"`
+		Subnet   string   `json:"subnet"`
 	}
 
 	rows, err := a.DB.Query(`SELECT id, hostname, COALESCE(ip_address,''), COALESCE(mac_address,''),
 		COALESCE(manufacturer,''), COALESCE(device_type,''), COALESCE(os_type,''), COALESCE(os_guess,''),
-		COALESCE(open_ports,''), COALESCE(critical,0), COALESCE(last_seen,''),
+		COALESCE(open_ports,''), COALESCE(critical,0), COALESCE(last_seen,''), COALESCE(agent_token,'')<>'', cpu_usage,
 		CASE
 		  WHEN COALESCE(status,'')='offline' THEN 'offline'
 		  WHEN COALESCE(status,'')='online' AND last_seen IS NOT NULL AND last_seen < datetime('now','-15 minutes') THEN 'stale'
@@ -58,11 +61,12 @@ func (a *App) NetworkMapAPI(w http.ResponseWriter, r *http.Request) {
 			var dtype, osType, osGuess, ports, lastRaw string
 			var crit int
 			if rows.Scan(&n.ID, &n.Hostname, &n.IP, &n.MAC, &n.Vendor, &dtype, &osType, &osGuess,
-				&ports, &crit, &lastRaw, &n.Status) != nil {
+				&ports, &crit, &lastRaw, &n.Agent, &n.CPU, &n.Status) != nil {
 				continue
 			}
 			n.Type = inferDeviceType(dtype, osType+" "+osGuess, n.Vendor, n.Hostname, ports)
 			n.Critical = crit == 1
+			n.SeenRaw = lastRaw
 			n.LastSeen = tz.DateTime(lastRaw)
 			n.Subnet = subnetOf(n.IP)
 			nodes = append(nodes, n)

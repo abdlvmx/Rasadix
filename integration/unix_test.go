@@ -40,6 +40,8 @@ func TestNativePair(t *testing.T) {
 		args := []string{"build", "-o", path}
 		if edition.Events {
 			args = append(args, "-tags", "securityevents")
+		} else {
+			args = append(args, "-tags", "standard")
 		}
 		cmd := exec.Command("go", append(args, "../cmd/"+name)...)
 		if out, err := cmd.CombinedOutput(); err != nil {

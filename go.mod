@@ -3,6 +3,7 @@ module rasadix
 go 1.26.6
 
 require (
+	github.com/go-ldap/ldap/v3 v3.4.10
 	github.com/gosnmp/gosnmp v1.43.2
 	github.com/shirou/gopsutil/v3 v3.24.5
 	golang.org/x/crypto v0.52.0
@@ -13,7 +14,9 @@ require (
 )
 
 require (
+	github.com/Azure/go-ntlmssp v0.0.0-20221128193559-754e69321358 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/go-asn1-ber/asn1-ber v1.5.7 // indirect
 	github.com/go-ole/go-ole v1.2.6 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/lufia/plan9stats v0.0.0-20211012122336-39d0f177ccd0 // indirect

@@ -46,9 +46,24 @@ func DBPath() string     { return filepath.Join(DataDir(), "netadmin.db") }
 func ConfigPath() string { return filepath.Join(DataDir(), "config.json") }
 
 // Config — локальные настройки приложения.
+type Directory struct {
+	Kind     string `json:"kind"`
+	URL      string `json:"url"`
+	Base     string `json:"base"`
+	Bind     string `json:"bind"`
+	Password string `json:"password"`
+	Accounts bool   `json:"accounts"`
+}
+
 type Config struct {
-	OrganizationName string `json:"organization_name"`
-	AgentToken       string `json:"agent_token"`
+	Directory        Directory `json:"directory"`
+	TelegramToken    string    `json:"telegram_token,omitempty"`
+	TelegramChat     string    `json:"telegram_chat,omitempty"`
+	TelegramRule     string    `json:"telegram_rule,omitempty"`
+	WebhookURL       string    `json:"notification_webhook_url,omitempty"`
+	WebhookRule      string    `json:"notification_webhook_rule,omitempty"`
+	OrganizationName string    `json:"organization_name"`
+	AgentToken       string    `json:"agent_token"`
 	// Email-уведомления (SMTP)
 	SMTPHost          string `json:"smtp_host"`
 	SMTPPort          int    `json:"smtp_port"`

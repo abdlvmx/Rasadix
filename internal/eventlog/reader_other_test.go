@@ -1,4 +1,4 @@
-//go:build securityevents && !windows
+//go:build !standard && !windows
 
 package eventlog
 
@@ -9,12 +9,12 @@ import (
 )
 
 func TestUnsupportedReaderIsAnError(t *testing.T) {
-	if _, err := Read(context.Background(), "System", Cursor{}, 10); err == nil {
+	if _, err := Read(context.Background(), "security", "System", Cursor{}, 10); err == nil {
 		t.Fatal("unsupported host was reported as an empty Windows channel")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Read(ctx, "System", Cursor{}, 10); !errors.Is(err, context.Canceled) {
+	if _, err := Read(ctx, "security", "System", Cursor{}, 10); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled reader: %v", err)
 	}
 }

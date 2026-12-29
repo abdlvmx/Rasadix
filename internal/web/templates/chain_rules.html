@@ -1,0 +1,87 @@
+{{define "chain-rules"}}
+{{$p := .ChainPanel}}{{$r := $p.Draft}}
+<div class="events-rule-grid">
+<section class="card">
+<h2 class="card-title">Правила корреляции · {{len $p.Rules}} из 32</h2>
+<a class="btn btn-primary" href="/events?tab=chains&amp;preset=new">Создать сценарий</a>
+<p><a href="/events?tab=chains">Вход после серии событий</a></p>
+<h3>Начать с шаблона</h3>
+<ol>{{range $i,$item := $p.Presets}}<li><a href="/events?tab=chains&amp;preset={{$i}}">{{$item.Name}}</a></li>{{end}}</ol>
+<h3>Сохранённые правила</h3>
+{{range $p.Rules}}
+<hr><a href="/events?tab=chains&amp;edit={{.ID}}" {{if eq .ID $r.ID}}aria-current="page"{{end}}>{{.Name}}</a>
+<p>{{if .Enabled}}Включено{{else}}Выключено{{end}} · {{.Severity}} · от {{.Threshold}} {{if eq .Match "scenario"}}событий{{else if eq .Match "block_ip"}}блокировок{{else}}отказов{{end}} за {{.Minutes}} мин.</p>
+{{end}}
+</section>
+<section class="card">
+<h2 class="card-title">{{if $r.ID}}Правило №{{$r.ID}} · версия {{$r.Revision}}{{else}}Новое правило{{end}}</h2>
+<form method="post" action="/events/chains" class="events-rule-form">
+<input type="hidden" name="id" value="{{$r.ID}}"><input type="hidden" name="revision" value="{{$r.Revision}}">
+<label>Название<input name="name" maxlength="100" required value="{{$r.Name}}" placeholder="Например, подбор пароля VPN"></label>
+{{if eq $r.Match "scenario"}}
+<input type="hidden" name="match" value="scenario">
+<fieldset class="events-rule-form"><legend>Последовательность событий</legend>
+<p>Выберите действие или введите своё значение поля action. Пустые шаги пропускаются. Порог относится к первому шагу. Поле для подсчёта разных значений должно отличаться от поля группировки.</p>
+<datalist id="actions"><option value="login">Успешный вход</option><option value="failure">Отказ во входе</option><option value="threat">Обнаружение угрозы</option><option value="block">Блокировка</option><option value="account_create">Создание учётной записи</option><option value="admin_grant">Выдача прав</option><option value="privilege">Привилегированное действие</option></datalist>
+{{range $i,$v := $p.Slots}}<label>{{if eq $i 0}}Сначала{{else}}Затем{{end}}<input name="step" list="actions" maxlength="64" value="{{$v}}" {{if eq $i 0}}required{{end}}></label>{{end}}
+</fieldset>
+<label>Что должно совпадать<select name="group">
+<option value="user" {{if eq $r.Group "user"}}selected{{end}}>Пользователь</option>
+<option value="host" {{if eq $r.Group "host"}}selected{{end}}>Устройство</option>
+<option value="ip" {{if eq $r.Group "ip"}}selected{{end}}>IP</option>
+<option value="user_ip" {{if eq $r.Group "user_ip"}}selected{{end}}>Пользователь и IP</option>
+<option value="user_host" {{if eq $r.Group "user_host"}}selected{{end}}>Пользователь и устройство</option>
+<option value="source" {{if eq $r.Group "source"}}selected{{end}}>Источник</option></select></label>
+<label>Что считать на первом шаге<select name="distinct">
+<option value="">Все события</option>
+<option value="user" {{if eq $r.Distinct "user"}}selected{{end}}>Разных пользователей</option>
+<option value="host" {{if eq $r.Distinct "host"}}selected{{end}}>Разные устройства</option>
+<option value="ip" {{if eq $r.Distinct "ip"}}selected{{end}}>Разные IP</option>
+<option value="source" {{if eq $r.Distinct "source"}}selected{{end}}>Разные источники</option></select></label>
+<fieldset class="events-rule-form"><legend>Расписание</legend>
+<label class="check-label"><input type="checkbox" name="outside" value="1" {{if $r.Outside}}checked{{end}}>Только события вне рабочего времени</label>
+<label>Начало работы<input type="time" name="start" value="{{$r.Start}}"></label>
+<label>Конец работы<input type="time" name="end" value="{{$r.End}}"></label>
+<label>Часовой пояс<input name="zone" value="{{$r.Zone}}" placeholder="Europe/Moscow"></label>
+<label class="check-label"><input type="checkbox" name="weekdays" value="1" {{if $r.Weekdays}}checked{{end}}>Рабочие дни с понедельника по пятницу</label>
+</fieldset>
+{{else}}
+<label>Условие перед успешным входом<select name="match">
+<optgroup label="Отказы во входе · сопоставлять по">
+<option value="strict" {{if eq $r.Match "strict"}}selected{{end}}>Пользователю, IP и устройству</option>
+<option value="user_ip" {{if eq $r.Match "user_ip"}}selected{{end}}>Пользователю и IP</option>
+<option value="user_host" {{if eq $r.Match "user_host"}}selected{{end}}>Пользователю и устройству</option>
+<option value="ip" {{if eq $r.Match "ip"}}selected{{end}}>Только IP (возможны совпадения за NAT)</option>
+</optgroup>
+<option value="block_ip" {{if eq $r.Match "block_ip"}}selected{{end}}>Блокировки с того же IP</option>
+</select></label>
+{{end}}
+<label>Порог событий<input type="number" name="threshold" required min="1" max="1000" value="{{$r.Threshold}}"></label>
+<label>Временное окно, минут<input type="number" name="minutes" required min="1" max="1440" value="{{$r.Minutes}}"></label>
+<label>Важность<select name="severity">
+<option {{if eq $r.Severity "Низкая"}}selected{{end}}>Низкая</option><option {{if eq $r.Severity "Средняя"}}selected{{end}}>Средняя</option>
+<option {{if eq $r.Severity "Высокая"}}selected{{end}}>Высокая</option><option {{if eq $r.Severity "Критическая"}}selected{{end}}>Критическая</option>
+</select></label>
+{{if ne $r.Match "scenario"}}<label>Минут после входа для повышения важности до критической при привилегированном действии (0 отключает)<input type="number" name="after" min="0" max="1440" required value="{{$r.After}}"></label>
+<label class="check-label"><input type="checkbox" name="require" value="1" {{if $r.RequirePrivilege}}checked{{end}}>Требовать привилегированное действие (интервал от 1 минуты)</label>
+{{end}}<fieldset><legend>Источники</legend>
+<p>Без отметок учитываются все, включая будущие.</p>
+<label class="check-label"><input type="checkbox" name="source" value="0" {{if $r.Selected 0}}checked{{end}}>Агенты Rasadix</label>
+{{range .Sources}}<label class="check-label"><input type="checkbox" name="source" value="{{.ID}}" {{if $r.Selected .ID}}checked{{end}}>{{.Name}}</label>{{end}}
+</fieldset>
+<fieldset><legend>Исключения · достаточно одного совпадения</legend>
+<label>IP<input name="except_ip" value="{{$r.ExceptIP}}"></label>
+<label>Пользователь с учётом регистра<input name="except_user" value="{{$r.ExceptUser}}"></label>
+<label>Имя внешнего узла или номер агента<input name="except_host" value="{{$r.ExceptHost}}" placeholder="server01 или #12"></label>
+</fieldset>
+<label>История для проверки<select name="days"><option value="1">24 часа</option><option value="7" {{if eq $p.Days 7}}selected{{end}}>7 дней</option></select></label>
+<button class="btn" name="action" value="preview">Проверить без сохранения</button>
+{{if $p.Preview}}<div class="banner">Проверка за {{$p.Days}} дн. Показано {{len $p.Results}} из максимум 20 последних совпадений. Изменения не сохранены.</div>
+{{range $p.Results}}<details><summary>{{.Severity}} · {{if .Device}}Агент №{{.Device}}{{else}}{{.Host}}{{end}}{{if .User}} · {{.User}}{{end}}{{if .IP}} · {{.IP}}{{end}}</summary>
+<ol>{{range .Steps}}<li>{{.Time}} UTC · {{.Source}} · {{.Kind}} · {{.Label}}</li>{{end}}</ol></details>{{end}}{{end}}
+<label class="check-label"><input type="checkbox" name="enabled" value="1" {{if $r.Enabled}}checked{{end}}>Включить в центре инцидентов</label>
+<button class="btn btn-primary" name="action" value="save">Сохранить правило</button>
+</form>
+</section>
+</div>
+{{end}}

@@ -1,4 +1,4 @@
-//go:build securityevents && linux
+//go:build !standard && linux
 
 package eventlog
 
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -75,7 +76,16 @@ func validJournalCursor(s string) bool {
 	return len(s) > 0 && len(s) <= 2048 && !strings.ContainsAny(s, "\x00\r\n") && !strings.HasPrefix(s, "since:")
 }
 
-func Read(ctx context.Context, channel string, cursor Cursor, limit int) (ReadResult, error) {
+func Read(ctx context.Context, profile, channel string, cursor Cursor, limit int) (ReadResult, error) {
+	if err := ctx.Err(); err != nil {
+		return ReadResult{}, err
+	}
+	if !SupportsProfile("linux", profile) || !slices.Contains(Channels(profile), channel) {
+		return ReadResult{}, errors.New("event channel is not allowed")
+	}
+	if channel == "Accounts" || channel == "SystemFiles" || channel == "SSHConfig" {
+		return readIntegrity(ctx, "/etc", channel, cursor, limit)
+	}
 	return readJournal(ctx, channel, cursor, limit, journalctl)
 }
 

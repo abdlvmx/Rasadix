@@ -37,7 +37,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
           TARGET: ${{ matrix.target }}
         run: |
-          go test -tags integration ./...
+          go test -tags integration,standard ./...
           go test -tags integration,securityevents ./...
           python3 scripts/build-platforms.py --version "${RELEASE_TAG#v}" --targets "$TARGET-amd64" "$TARGET-arm64"
           if [ "$TARGET" = linux ]; then
@@ -67,13 +67,13 @@ jobs:
       - name: Проверки
         shell: pwsh
         run: |
+          go vet -tags standard ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test -tags standard ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go vet ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go vet -tags securityevents ./...
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test -tags securityevents ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Сборка
@@ -120,6 +120,16 @@ jobs:
         shell: pwsh
         run: |
           @'
+          ## Rasadix после NetAdmin
+
+          В основном комплекте Events доступны SIEM и Standard. В панели можно
+          расследовать связанные обнаружения, назначать ответственных и сроки,
+          сравнивать нагрузку устройств и проверять доступность узлов на карте.
+
+          Перед обновлением сделайте резервную копию. Для перехода с отдельной
+          сборки Standard на Events замените также агенты.
+          [Переход с NetAdmin](https://github.com/abdlvmx/Rasadix/blob/main/docs/rasadix.md)
+
           ## Docker Compose на Linux
 
           Для запуска готового образа распакуйте **Rasadix-GHCR.tar.gz**.
@@ -139,8 +149,8 @@ jobs:
 
           ## Windows
 
-          1. Скачайте **Rasadix-Windows-x64.zip** для обычной редакции либо
-             **Rasadix-Events-Windows-x64.zip** для редакции Events.
+          1. Скачайте **Rasadix-Events-Windows-x64.zip** с режимами SIEM и Standard либо
+             **Rasadix-Windows-x64.zip** только для Standard.
           2. Нажмите на ZIP правой кнопкой и выберите **«Извлечь всё»**.
           3. Откройте **rasadix.exe** двойным щелчком. Мастер поможет посмотреть
              демо, настроить сервер или подключить компьютер к готовому серверу.
@@ -156,7 +166,7 @@ jobs:
           В Events сбор Windows выключен по умолчанию. Перед включением для
           выбранных ПК настройте HTTPS. Сервер и агент должны быть одной редакции.
           Для смены редакции агента нужна переустановка; самообновление сохраняет
-          редакцию. Ограничения описаны в [документации Events](https://github.com/abdlvmx/NetAdmin/blob/main/docs/events.md).
+          редакцию. Ограничения описаны в [документации Events](https://github.com/abdlvmx/Rasadix/blob/main/docs/events.md).
 
           Контрольные суммы ZIP — в отдельном `SHA256SUMS.txt`, EXE — внутри ZIP.
           Данные установленного сервера сохраняются при обновлении.

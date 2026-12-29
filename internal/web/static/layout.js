@@ -36,13 +36,70 @@
     if (u) u.setAttribute('href', dark ? '#i-sun' : '#i-moon');
   }
   function toggleTheme() {
-    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    if (dark) document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', 'dark');
-    try { localStorage.setItem('theme', dark ? 'light' : 'dark'); } catch (e) {}
+    window.toggleRasadixTheme();
     applyThemeIcon();
   }
   applyThemeIcon();
+
+  const menu = document.querySelector('.menu-toggle');
+  if (menu) {
+    menu.setAttribute('aria-expanded', 'false');
+    menu.addEventListener('click', () => {
+      menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
+    });
+    const health = document.querySelector('.server-health');
+    async function checkHealth() {
+      if (document.hidden) return;
+      let online = false;
+      try {
+        const response = await fetch('/healthz', {cache:'no-store', signal:AbortSignal.timeout(6000)});
+        online = response.ok && (await response.text()).trim() === 'ok';
+      } catch {}
+      const state = online ? 'ok' : 'error';
+      if (health.dataset.state !== state) {
+        health.dataset.state = state;
+        health.querySelector('small').textContent = online ? 'На связи' : 'Нет связи';
+      }
+    }
+    checkHealth();
+    setInterval(checkHealth, 60000);
+    const current = document.querySelector('.nav a.active');
+    if (current) current.setAttribute('aria-current', 'page');
+    document.querySelectorAll('.nav details[data-section]').forEach(section => {
+      const key = 'rasadix.nav.' + section.dataset.section;
+      let saved = null;
+      try { saved = localStorage.getItem(key); } catch {}
+      const initial = saved === null ? ['devices', 'service'].includes(section.dataset.section) : saved === 'open';
+      section.open = section.contains(current) || initial;
+      section.addEventListener('toggle', () => {
+        if (document.body.classList.contains('compact')) return;
+        try { localStorage.setItem(key, section.open ? 'open' : 'closed'); } catch {}
+      });
+    });
+
+    const size = document.getElementById('nav-size');
+    const desktop = matchMedia('(min-width:861px)');
+    let compact = location.pathname === '/network-map';
+    try { compact = (localStorage.getItem('rasadix.compact') ?? String(compact)) === 'true'; } catch {}
+    function syncNav() {
+      const narrow = desktop.matches && compact;
+      if (document.body.classList.contains('compact') === narrow) return;
+      document.body.classList.toggle('compact', narrow);
+      size.setAttribute('aria-expanded', String(!narrow));
+      size.title = narrow ? 'Развернуть меню' : 'Свернуть меню';
+      document.querySelectorAll('.nav details').forEach(section => {
+        if (narrow) section.dataset.expanded = String(section.open);
+        section.open = narrow || section.dataset.expanded === 'true';
+      });
+    }
+    size.addEventListener('click', () => {
+      compact = !compact;
+      try { localStorage.setItem('rasadix.compact', String(compact)); } catch {}
+      syncNav();
+    });
+    desktop.addEventListener('change', syncNav);
+    syncNav();
+  }
 
   // CSRF double-submit.
   window.csrfToken = (function () {
@@ -152,6 +209,12 @@
   // молча оторвала уведомления у сканирования, пинга и удалённых команд.
   window.toast = toast;
   window.openModal = openModal;
+  if (location.hash === '#modal-add' && document.querySelector('[data-modal-open="modal-add"]')) {
+    document.addEventListener('DOMContentLoaded', () => {
+      openModal('modal-add');
+      history.replaceState(null, '', location.pathname + location.search);
+    });
+  }
   window.closeModal = closeModal;
 
   // в window.actions — их вызывают с элементом и событием.
@@ -299,4 +362,22 @@
     var box = document.getElementById(el.dataset.target);
     if (box) box.style.display = el.checked ? 'none' : 'block';
   };
+  document.getElementById("print-case")?.addEventListener("click", () => window.print());
+  (() => {
+  const button = document.getElementById('density');
+  if (!button) return;
+  const modes = {normal:'Обычные', compact:'Компактные', spacious:'Просторные'};
+  function apply(mode) {
+    document.documentElement.dataset.density = mode;
+    button.title = 'Таблицы · ' + modes[mode] + '. Изменить плотность';
+    button.setAttribute('aria-label', button.title);
+  }
+  try { apply(localStorage.getItem('rasadix-density') || 'normal'); } catch { apply('normal'); }
+  button.addEventListener('click', () => {
+    const keys = Object.keys(modes);
+    const mode = keys[(keys.indexOf(document.documentElement.dataset.density)+1)%keys.length];
+    apply(mode);
+    try { localStorage.setItem('rasadix-density',mode); } catch {}
+  });
+})();
 })();

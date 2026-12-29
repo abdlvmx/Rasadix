@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -49,7 +49,7 @@ func TestEventsAnalystInvestigatesWithoutAdministration(t *testing.T) {
 		t.Fatalf("investigation not saved: %+v %v", saved, err)
 	}
 	w = mfaRequest(a, "POST", "/login", url.Values{"username": {"events-analyst"}, "password": {"Parol12345"}})
-	if w.Code != 303 || w.Header().Get("Location") != "/events" {
+	if w.Code != 303 || w.Header().Get("Location") != "/events?tab=center" {
 		t.Fatal("analyst login did not open investigations")
 	}
 }

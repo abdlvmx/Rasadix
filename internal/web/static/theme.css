@@ -1,0 +1,129 @@
+:root {
+  /* Размеры панели общие для обеих тем. */
+  --font-ui: "Helvetica Neue", Arial, sans-serif;
+  --fs-axis: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 23px;
+  --fs-num: 24px;
+  --page-pad: 24px;
+  --card-pad: 18px;
+  --grid-gap: 14px;
+  --section-gap: 18px;
+  --control: 37px;
+  --control-sm: 32px;
+  --row: 54px;
+  --summary-height: 94px;
+  color-scheme: light;
+
+  --bg:          #f7f8fa;
+  --surface:     #ffffff;
+  --surface-2:   #f2f5f7;
+  --surface-3:   #e8eaec;
+  --border:      #dfe4ea;
+  --border-2:    #cfd3d8;
+  --text:        #131d2b;
+  --text-2:      #354857;
+  --muted:       #586778;
+  --accent:      #007b64;
+  --accent-hov:  #055545;
+  --accent-soft: #e2f7f0;
+  --green:       #157347;  --green-soft: #e8f1ec;
+  --red:         #a72834;  --red-soft:   #f7eaec;
+  --amber:       #8a5a00;  --amber-soft: #f6f0e4;
+  --violet:      #4b4a7a;  --violet-soft:#eeeef4;
+  --ring:        0 0 0 3px rgba(8,105,86,.18);
+
+  --radius:      8px;
+  --radius-sm:   6px;
+  --radius-xs:   3px;
+
+  --shadow:      none;
+  --shadow-lg:   0 6px 20px rgba(20,24,32,.12);
+  --scrollbar:   #c8ccd2;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:          #0b1019;
+  --surface:     #121b29;
+  --surface-2:   #1a2637;
+  --surface-3:   #202e42;
+  --border:      #263245;
+  --border-2:    #394961;
+  --text:        #f2f6fb;
+  --text-2:      #c4cfdf;
+  --muted:       #9facbf;
+  --accent:      #38cfaa;
+  --accent-hov:  #9aeed4;
+  --accent-soft: #11332f;
+  --green:       #5cbd8a;  --green-soft: rgba(92,189,138,.12);
+  --red:         #d97a80;  --red-soft:   rgba(217,122,128,.13);
+  --amber:       #ecb15c;  --amber-soft: rgba(207,160,85,.13);
+  --violet:      #9a9ac4;  --violet-soft:rgba(154,154,196,.13);
+  --ring:        0 0 0 3px rgba(105,222,187,.28);
+  --shadow:      none;
+  --shadow-lg:   0 6px 22px rgba(0,0,0,.5);
+  --scrollbar:   #343941;
+}
+
+.theme-switch {
+  position: absolute; top: 12px; right: 12px; padding: 7px 12px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius); cursor: pointer;
+}
+.theme-switch:hover { border-color: var(--accent); }
+:root:not([data-theme="dark"]) img.on-dark, :root[data-theme="dark"] img.on-light { display: none; }
+@media (max-width:600px), (max-height:680px) {
+  body:has(> .theme-switch) { padding-top:60px; }
+}
+
+body {
+  font: var(--fs-md)/1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font-family: inherit; }
+button, .btn, input, select, textarea { font-size: var(--fs-sm); }
+.btn, .theme-switch {
+  min-height: var(--control);
+  padding: 7px 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+}
+input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden]), select, textarea {
+  min-height: var(--control);
+  line-height: 1.4;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+}
+input:is([type=checkbox],[type=radio]) {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+@media (max-width: 860px) {
+  :root {
+    --page-pad: 16px;
+    --card-pad: 14px;
+    --grid-gap: 12px;
+    --section-gap: 14px;
+    --fs-xl: 21px;
+    --control: 40px;
+    --control-sm: 36px;
+  }
+}
+
+.nav-caption { padding: 14px 12px 5px; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.mode-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-top:14px }
+#server-mode { margin-bottom:var(--section-gap); scroll-margin-top:16px }
+html[data-density="compact"] { --row:38px; --card-pad:14px; --grid-gap:10px }
+html[data-density="compact"] .main :is(th,td) { padding-block:6px }
+html[data-density="spacious"] { --row:64px; --card-pad:24px; --grid-gap:20px }
+html[data-density="spacious"] .main :is(th,td) { padding-block:18px }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+@media(min-width:961px){.compact .nav-caption {display:none}}

@@ -590,7 +590,14 @@ func run(stop <-chan struct{}) error {
 	defer jobs.Close()
 	taskContext, stopTasks := context.WithCancel(context.Background())
 	defer stopTasks()
-	startEventWorker(taskContext)
+	// A signed heartbeat controls the worker lifecycle. Reading logs still
+	// requires an independent fresh signed policy over native HTTPS.
+	var stopEvents func()
+	defer func() {
+		if stopEvents != nil {
+			stopEvents()
+		}
+	}()
 	defer func() {
 		stopTasks()
 		jobs.Cancel()
@@ -634,6 +641,7 @@ func run(stop <-chan struct{}) error {
 				rejects.report("heartbeat", status, "устройство уже зарегистрировано")
 			case status == 200:
 				var resp struct {
+					SIEM     *bool  `json:"siem"`
 					Token    string `json:"token"`
 					DeviceID int64  `json:"device_id"`
 				}
@@ -664,6 +672,16 @@ func run(stop <-chan struct{}) error {
 				}
 				clearEnrollToken() // durable personal state exists before erasing enrollment
 				rejects.clear()    // связь есть — прошлые жалобы неактуальны
+				// Servers predating the mode switch omit this field.
+				enabled := edition.Events && (resp.SIEM == nil || *resp.SIEM)
+				if enabled && stopEvents == nil {
+					workerCtx, cancel := context.WithCancel(taskContext)
+					wait := startEventWorker(workerCtx)
+					stopEvents = func() { cancel(); wait() }
+				} else if !enabled && stopEvents != nil {
+					stopEvents()
+					stopEvents = nil
+				}
 				lastSent = metrics
 				lastHB = time.Now()
 				lastStatus.DeviceID = deviceID

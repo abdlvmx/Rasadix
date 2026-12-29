@@ -3,15 +3,18 @@
 .ic-tools,.ic-tools form,.ic-heading,.ic-pages {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .ic-tools form {min-width:0;max-width:100%}
 .ic-tools select {max-width:min(300px,100%);min-width:0;flex:1}
+.ic-tools select[name="platform"] {flex:0 0 auto;width:auto}
+.ic-tools form button {min-height:var(--control);padding-inline:16px}
 .ic-tools nav {display:flex;gap:2px;background:var(--surface-3);padding:3px;border-radius:var(--radius)}
 .ic-tools nav a {color:var(--muted);padding:6px 16px;font-weight:600;text-decoration:none}
 .ic-tools nav a[aria-current] {background:var(--surface);color:var(--accent);border-radius:var(--radius-xs)}
 .ic a:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
-.ic .ic-summary {padding:0;display:grid;grid-template-columns:1.35fr 1fr 1fr 1.15fr 1.45fr}
-.ic-summary>a,.ic-risk {display:grid;gap:8px;align-content:space-between;padding:18px;color:var(--muted);font-size:13px;text-decoration:none}
-.ic-summary>a {border-left:1px solid var(--border)}
+.ic .ic-summary {padding:0;gap:var(--grid-gap);background:transparent;border:0;display:grid;grid-template-columns:1.35fr 1fr 1fr 1.15fr 1.45fr}
+.ic-summary>a,.ic-risk {display:grid;gap:8px;align-content:space-between;padding:16px var(--card-pad);min-height:var(--summary-height);color:var(--muted);font-size:var(--fs-md);text-decoration:none}
+.ic .ic-summary>a,.ic .ic-risk {border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.ic .ic-summary>a:hover {border-color:var(--accent)}
 .ic-summary>a:hover,.ic-entry:hover,.ic-ranking a:hover {background:var(--surface-2);text-decoration:none}
-.ic-summary strong {font-size:26px;line-height:30px;font-weight:600;color:var(--text)}
+.ic-summary strong {font-size:var(--fs-num);line-height:30px;font-weight:600;color:var(--text)}
 .ic-risk strong {font-size:20px;display:flex;align-items:center;gap:8px}
 .ic-risk .ico {width:23px;height:23px}
 .ic-high strong,.ic-summary .ic-danger {color:var(--red)}
@@ -26,7 +29,7 @@
 .ic-plot {display:flex;gap:4px;padding-top:23px}
 .ic-bin {display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0;color:var(--muted);gap:7px;justify-items:center;text-align:center}
 .ic-column {display:flex;align-items:end;justify-content:center;height:120px;width:100%;border-bottom:1px solid var(--border-2);background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--border) calc(25% - 1px),var(--border) 25%)}
-.ic-bar {position:relative;width:min(55%,64px);background:var(--border-2);border-radius:3px 3px 0 0}
+.ic-bar {position:relative;width:min(55%,64px);background:color-mix(in srgb,var(--accent) 45%,var(--surface-2));border-radius:3px 3px 0 0}
 .ic-bar b {position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:13px;color:var(--text-2)}
 .ic-tick {font-size:12px}
 .ic-peak .ic-bar,.ic-bin:hover .ic-bar,.ic-bin:focus-visible .ic-bar {background:var(--accent)}
@@ -63,7 +66,9 @@
   .ic .ic-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
   .ic-summary>a:nth-of-type(3) {border-left:0}
   .ic-summary>a:nth-of-type(n+3) {border-top:1px solid var(--border)}
-  .ic-tools form {width:100%}
+  .ic-tools form {width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ic-tools select[name="device"] {grid-row:1;grid-column:1/-1;width:100%;max-width:none}
+  .ic-tools select[name="platform"] {width:100%}
   .ic .card:not(.ic-summary) {padding:14px}
   .ic-tick {font-size:10px}
   .ic-24h .ic-bin {position:relative;padding-bottom:20px}
@@ -77,3 +82,21 @@
   .ic-plot {gap:2px}
   .ic-heading {gap:5px}
 }
+
+.ic-head {padding-block:7px;background:var(--surface-2);border-radius:5px 5px 0 0}
+.ic-row {padding-inline:12px}
+@media(min-width:1280px){
+  .ic {grid-template-columns:minmax(0,2fr) minmax(295px,1fr)}
+  .ic>* {grid-column:1/-1}
+  .ic .ic-chart {grid-column:1}
+  .ic .ic-ranks {grid-column:2;grid-template-columns:minmax(0,1fr)}
+  .ic-column {height:208px}
+  .ic-ranking a {padding:5px 0}
+}
+.ic .siem-overview {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:16px;align-items:center}
+.siem-overview>div {grid-column:span 2;display:grid;gap:8px}
+.siem-overview a {font-size:var(--fs-sm)}
+.siem-overview>a {display:grid;gap:5px;color:var(--muted)}
+.siem-overview strong {color:var(--text);font-size:var(--fs-xl)}
+.siem-overview .ic-danger {color:var(--red)}
+@media(max-width:500px){.ic .siem-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}

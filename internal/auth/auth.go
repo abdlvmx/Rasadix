@@ -13,6 +13,8 @@ import (
 	"unicode"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"rasadix/internal/edition"
 )
 
 // WeakPassword — пароль не проходит политику (минимум 8 символов, есть буква и цифра).
@@ -168,7 +170,7 @@ func CurrentUser(db *sql.DB, r *http.Request) *User {
 	var fullName, email sql.NullString
 	var la string
 	var accessMode string
-	if err := row.Scan(&u.ID, &u.Username, &fullName, &email, &u.Role, &u.IsActive, &la, &accessMode); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &fullName, &email, &u.Role, &u.IsActive, &la, &accessMode); err != nil || (u.Role == "analyst" && !edition.Enabled()) {
 		return nil
 	}
 	u.FullName = fullName.String

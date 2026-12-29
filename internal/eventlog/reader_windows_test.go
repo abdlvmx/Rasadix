@@ -1,4 +1,4 @@
-//go:build securityevents && windows
+//go:build !standard && windows
 
 package eventlog
 
@@ -18,7 +18,7 @@ import (
 func TestLiveSystemTailAndReusedCursorReset(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	first, err := Read(ctx, "System", Cursor{}, 10)
+	first, err := Read(ctx, "security", "System", Cursor{}, 10)
 	if errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_EVT_CHANNEL_NOT_FOUND) {
 		t.Skipf("System is unavailable to this test identity: %v", err)
 	}
@@ -28,7 +28,7 @@ func TestLiveSystemTailAndReusedCursorReset(t *testing.T) {
 	if len(first.Events) != 0 || first.Gap != nil || !validStreamID(first.Cursor.StreamID) || first.Cursor.Bookmark == "" {
 		t.Fatalf("first read imported history or has no cursor: %+v", first)
 	}
-	next, err := Read(ctx, "System", first.Cursor, 10)
+	next, err := Read(ctx, "security", "System", first.Cursor, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestLiveSystemTailAndReusedCursorReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reset, err := Read(ctx, "System", corrupt, 10)
+	reset, err := Read(ctx, "security", "System", corrupt, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,12 +72,12 @@ func TestLiveSystemTailAndReusedCursorReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reset, err = Read(ctx, "System", missing, 10)
+	reset, err = Read(ctx, "security", "System", missing, 10)
 	if err != nil || reset.Gap == nil || reset.Gap.Reason != "bookmark_unavailable" || reset.Cursor.StreamID == missing.StreamID || len(reset.Events) != 0 {
 		t.Fatalf("missing bookmark reset: %+v %v", reset, err)
 	}
 	invalid := Cursor{StreamID: reset.Cursor.StreamID, Bookmark: "broken bookmark"}
-	reset, err = Read(ctx, "System", invalid, 10)
+	reset, err = Read(ctx, "security", "System", invalid, 10)
 	if err != nil || reset.Gap == nil || reset.Gap.Reason != "invalid_cursor" || len(reset.Events) != 0 {
 		t.Fatalf("invalid cursor reset: %+v %v", reset, err)
 	}
@@ -86,16 +86,16 @@ func TestLiveSystemTailAndReusedCursorReset(t *testing.T) {
 func TestReaderRejectsInputsAndCancelledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Read(ctx, "System", Cursor{}, 10); !errors.Is(err, context.Canceled) {
+	if _, err := Read(ctx, "security", "System", Cursor{}, 10); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled read: %v", err)
 	}
 	for _, channel := range []string{"Application", `System"><Query>`, "", strings.Repeat("x", 1000)} {
-		if _, err := Read(context.Background(), channel, Cursor{}, 10); err == nil {
+		if _, err := Read(context.Background(), "security", channel, Cursor{}, 10); err == nil {
 			t.Fatalf("unallowed channel %q accepted", channel)
 		}
 	}
 	for _, limit := range []int{0, -1, 101} {
-		if _, err := Read(context.Background(), "System", Cursor{}, limit); err == nil {
+		if _, err := Read(context.Background(), "security", "System", Cursor{}, limit); err == nil {
 			t.Fatalf("unbounded limit %d accepted", limit)
 		}
 	}

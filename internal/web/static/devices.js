@@ -148,6 +148,7 @@
       controls.forEach(c => { c.value = c.dataset.filterKey === 'q' ? '' : 'all'; });
       window.tableFilters.apply('#dev-body');
     };
+    initPreview(body);
     initBulk();
     updateList();
     const state = view();
@@ -169,6 +170,73 @@
     window.addEventListener('pagehide', saveList);
     document.addEventListener('click', e => { if (e.target.closest('a[href]')) saveList(); }, true);
   });
+
+  function initPreview(body) {
+    const dialog = document.getElementById('device-preview');
+    if (!dialog || !dialog.showModal) return;
+    const field = name => document.getElementById('preview-' + name);
+    const prev = field('prev'), next = field('next');
+    let current, opener;
+
+    function sync() {
+      if (!current) return;
+      const rows = [...body.querySelectorAll('tr[data-status]')].filter(row => row.style.display !== 'none');
+      const index = rows.indexOf(current);
+      field('position').textContent = index < 0 ? 'Вне фильтра' : (index + 1) + ' из ' + rows.length;
+      prev.disabled = index <= 0;
+      next.disabled = !rows[index + 1];
+      prev.onclick = () => show(rows[index - 1]);
+      next.onclick = () => show(rows[index + 1]);
+      field('status').replaceChildren(current.querySelector('[id^="status-"] span').cloneNode(true));
+      field('agent').textContent = current.dataset.agent === 'yes' ? 'Зарегистрирован' : 'Не зарегистрирован';
+      field('seen').textContent = current.querySelector('[id^="seen-"]').textContent;
+      field('alert').hidden = current.dataset.alert !== '1';
+    }
+
+    function show(row) {
+      if (!row) return;
+      if (current) current.classList.remove('previewing');
+      current = row;
+      current.classList.add('previewing');
+      const data = row.querySelector('.device-data').dataset;
+      const link = row.querySelector('.dev-link');
+      field('host').textContent = link.textContent;
+      field('link').href = link.href;
+      dialog.querySelectorAll('[data-field]').forEach(el => {
+        el.textContent = data[el.dataset.field].trim() || '—';
+      });
+      field('notes').hidden = !data.notes.trim();
+      field('critical').hidden = data.critical !== 'true';
+      const ports = row.querySelectorAll('.device-ports .badge');
+      field('ports').textContent = ports.length ? '' : '—';
+      ports.forEach(port => field('ports').append(port.cloneNode(true), ' '));
+      sync();
+      if (!dialog.open) dialog.showModal();
+      dialog.querySelector('.preview-body').scrollTop = 0;
+    }
+
+    body.addEventListener('click', event => {
+      const row = event.target.closest('tr[data-status]');
+      if (!row || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.target.closest('button,input,label,select,textarea') || !window.getSelection().isCollapsed) return;
+      event.preventDefault();
+      opener = event.target.closest('a') || row.querySelector('.dev-link');
+      show(row);
+    });
+    body.addEventListener('table:filtered', sync);
+    dialog.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') dialog.close();
+    });
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      current.classList.remove('previewing');
+      current = null;
+      const target = opener.getClientRects().length ? opener : document.querySelector('#device-filters input');
+      if (!document.querySelector('#gsearch.on')) target.focus({preventScroll: true});
+    });
+  }
 
   // Регистрация действий разметки (диспетчер — в layout.js).
   window.actions = window.actions || {};

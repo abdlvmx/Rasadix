@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 // Package eventlog reads selected Windows and Linux event fields.
 // It never changes audit policy or renders localized event messages.
@@ -50,9 +50,10 @@ type Cursor struct {
 }
 
 type ReadResult struct {
-	Events []Event `json:"events"`
-	Cursor Cursor  `json:"cursor"`
-	Gap    *Gap    `json:"gap,omitempty"`
+	Warning string
+	Events  []Event `json:"events"`
+	Cursor  Cursor  `json:"cursor"`
+	Gap     *Gap    `json:"gap,omitempty"`
 }
 
 // Channels returns a fresh allowlist. Unknown profiles collect nothing.
@@ -62,11 +63,13 @@ func Channels(profile string) []string {
 		return []string{"systemd"}
 	case "linux_auth":
 		return []string{"Auth", "SSH", "sudo"}
+	case "linux_extended":
+		return []string{"Auth", "SSH", "sudo", "systemd", "Accounts", "SSHConfig", "SystemFiles"}
 	case "linux_all":
 		return []string{"Auth", "SSH", "sudo", "systemd"}
 	case "system":
 		return []string{"System"}
-	case "security":
+	case "security", WindowsExtended:
 		return []string{"System", "Security"}
 	default:
 		return nil

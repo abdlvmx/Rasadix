@@ -21,6 +21,9 @@ import (
 )
 
 type settingsData struct {
+	Channels          []channelView
+	Deliveries        []notify.Delivery
+	Integrations      bool
 	User              *auth.User
 	Active            string
 	OrgName           string
@@ -127,9 +130,15 @@ func (a *App) SettingsPage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		log.Printf("каталог резервных копий: %v", err)
 	}
+	var deliveries []notify.Delivery
+	if r.URL.Query().Get("tab") == "integrations" {
+		deliveries = notify.Recent(a.DB)
+	}
 	web.RenderPage(w, "settings", settingsData{
+		Channels: channelViews(cfg), Deliveries: deliveries,
 		User:              user,
 		Active:            "settings",
+		Integrations:      r.URL.Query().Get("tab") == "integrations",
 		OrgName:           cfg.OrganizationName,
 		AgentToken:        cfg.AgentToken,
 		SMTPHost:          cfg.SMTPHost,

@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -18,6 +18,16 @@ import (
 )
 
 func (a *App) registerEventsRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/agent-events/ingest", a.deviceScoped((*App).ingestExternal))
+	mux.HandleFunc("POST /events/searches", a.deviceScoped((*App).saveExplorer))
+	mux.HandleFunc("POST /events/chains", a.deviceScoped((*App).changeChainRule))
+	mux.HandleFunc("POST /events/sources", a.deviceScoped((*App).changeSource))
+	mux.HandleFunc("GET /events/operations", a.deviceScoped((*App).operations))
+	mux.HandleFunc("POST /events/operations", a.deviceScoped((*App).operations))
+	mux.HandleFunc("POST /events/assistant", a.deviceScoped((*App).assistant))
+	mux.HandleFunc("POST /events/respond", a.deviceScoped((*App).respondCase))
+	mux.HandleFunc("GET /events/cases", a.deviceScoped((*App).casesPage))
+	mux.HandleFunc("POST /events/cases", a.deviceScoped((*App).saveCase))
 	mux.HandleFunc("GET /events", a.deviceScoped((*App).SecurityEventsPage))
 	mux.HandleFunc("POST /events/devices/{id}/policy", a.deviceScoped((*App).SetSecurityEventsPolicy))
 	mux.HandleFunc("POST /api/agent-events/poll", a.deviceScoped((*App).AgentEventsPoll))
@@ -61,10 +71,14 @@ type eventsDevice struct {
 
 func (d eventsDevice) eligible() bool {
 	kind := inferDeviceType(d.DeviceType, d.OS, d.Vendor, d.Hostname, d.Ports)
-	return kind == "pc" || d.linux() && (kind == "server" || strings.TrimSpace(d.DeviceType) == "")
+	return kind == "pc" || (d.linux() || d.windows()) && (kind == "server" || strings.TrimSpace(d.DeviceType) == "")
 }
 func (d eventsDevice) linux() bool {
 	return strings.EqualFold(strings.TrimSpace(d.OS), "linux")
+}
+func (d eventsDevice) windows() bool {
+	os := strings.ToLower(strings.TrimSpace(d.OS))
+	return os == "windows" || strings.HasPrefix(os, "windows ")
 }
 func (d eventsDevice) supported() bool {
 	if d.linux() {
@@ -73,7 +87,16 @@ func (d eventsDevice) supported() bool {
 	return eventsHasCapability(d.Caps, securityevents.Capability)
 }
 func (d eventsDevice) allows(profile string) bool {
-	return d.supported() && d.linux() == strings.HasPrefix(profile, "linux_")
+	if !d.supported() || d.linux() != strings.HasPrefix(profile, "linux_") {
+		return false
+	}
+	switch profile {
+	case "linux_extended":
+		return eventsHasCapability(d.Caps, securityevents.LinuxIntegrityCapability)
+	case "windows_extended":
+		return d.windows() && eventsHasCapability(d.Caps, securityevents.WindowsExtendedCapability)
+	}
+	return securityevents.ValidProfile(profile)
 }
 
 func (a *App) eventsDevice(r *http.Request, id int64) (eventsDevice, error) {
@@ -136,7 +159,7 @@ func (a *App) SetSecurityEventsPolicy(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Профиль недоступен для этой ОС или агента", http.StatusConflict)
 			return
 		}
-		if r.FormValue("consent") != "1" || ((profile == "security" || profile == "linux_auth" || profile == "linux_all") && r.FormValue("security_privacy") != "1") {
+		if r.FormValue("consent") != "1" || ((profile == "security" || profile == "windows_extended" || profile == "linux_auth" || profile == "linux_all" || profile == "linux_extended") && r.FormValue("security_privacy") != "1") {
 			http.Error(w, "Подтвердите сбор событий и обработку персональных данных", http.StatusBadRequest)
 			return
 		}

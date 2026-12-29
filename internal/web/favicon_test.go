@@ -14,40 +14,31 @@ import (
 // не перерисовывается: он лежит в репозитории готовым. Значит, разойтись с
 // интерфейсом или пропасть он может молча — эти проверки за тем и стоят.
 
-var (
-	// щит в спрайте интерфейса
-	reSpriteShield = regexp.MustCompile(`<symbol id="i-shield"[^>]*><path d="([^"]+)"`)
-	// щит в значке вкладки: атрибут d может стоять и на второй строке тега
-	reFaviconShield = regexp.MustCompile(`<path[^>]*\sd="([^"]+)"`)
-)
-
-// Щит на значке и щит в боковом меню — одна фигура, заданная одной строкой.
-// Правка одного из двух мест без второго даёт продукт с двумя разными гербами,
-// и заметить это можно только случайно.
-func TestFaviconRepeatsSpriteShield(t *testing.T) {
-	layout, err := os.ReadFile(filepath.Join("templates", "layout.html"))
-	if err != nil {
-		t.Fatalf("чтение layout.html: %v", err)
+// Первый контур — сокол K2, второй — надпись P. В favicon остаётся только знак.
+func TestRasadixBrandPaths(t *testing.T) {
+	path := regexp.MustCompile(`<path[^>]*\sd="([^"]+)"`)
+	paths := func(name string) [][][]byte {
+		raw, err := StaticFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path.FindAllSubmatch(raw, -1)
 	}
-	sprite := reSpriteShield.FindSubmatch(layout)
-	if sprite == nil {
-		t.Fatal("в layout.html не найден символ i-shield — изменилась разметка спрайта")
+	light, dark, icon := paths("rasadix-light.svg"), paths("rasadix-dark.svg"), paths("favicon.svg")
+	if len(light) != 2 || len(dark) != 2 || len(icon) != 1 {
+		t.Fatal("неожиданное число контуров логотипа")
 	}
-
-	icon, err := StaticFile("favicon.svg")
-	if err != nil {
-		t.Fatalf("чтение favicon.svg: %v", err)
+	if !bytes.Equal(light[0][1], dark[0][1]) || !bytes.Equal(light[0][1], icon[0][1]) || !bytes.Equal(light[1][1], dark[1][1]) {
+		t.Error("контуры светлого и тёмного логотипов и favicon разошлись")
 	}
-	shield := reFaviconShield.FindSubmatch(icon)
-	if shield == nil {
-		t.Fatal("в favicon.svg не найден контур щита")
-	}
-
-	if !bytes.Equal(sprite[1], shield[1]) {
-		t.Errorf("щит значка разошёлся со щитом интерфейса:\n"+
-			"  layout.html:  %s\n  favicon.svg:  %s\n"+
-			"Перерисуйте значок: см. комментарий в cmd/icongen/main.go.",
-			sprite[1], shield[1])
+	for _, page := range []string{"layout", "login", "setup", "help", "help_track"} {
+		body, err := fsys.ReadFile("templates/" + page + ".html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(body, []byte("/static/rasadix-dark.svg")) || !bytes.Contains(body, []byte("/static/rasadix-light.svg")) {
+			t.Errorf("%s: логотип Rasadix не подключён", page)
+		}
 	}
 }
 

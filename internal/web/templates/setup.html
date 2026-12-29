@@ -7,56 +7,45 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/theme.css">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      color-scheme: light;
-      --bg: #f7f7f8; --surface: #ffffff; --border: #e3e5e8; --border-2: #cfd3d8;
-      --accent: #2f4a7a; --accent-hov: #24395e; --text: #1a1d21; --muted: #6b7280; --red: #a72834;
-      --ring: 0 0 0 3px rgba(47,74,122,.18);
-    }
-    :root[data-theme="dark"] {
-      color-scheme: dark;
-      --bg: #101215; --surface: #17191d; --border: #282c32; --border-2: #3a3f47;
-      --accent: #8fa9d4; --accent-hov: #a8bde0; --text: #e6e8ea; --muted: #8b919a; --red: #d97a80;
-      --ring: 0 0 0 3px rgba(143,169,212,.28);
-    }
-    /* Фон без цветного свечения, плоская плашка логотипа, малые радиусы —
-       те же принципы, что и в основном шаблоне. Палитра здесь своя копия:
-       страницы входа и первой настройки не наследуют layout.html. */
     body { background: var(--bg);
-      color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
       min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-    .wrap { width: 380px; }
+    .wrap { width: min(390px, 100%); }
     .logo { text-align: center; margin-bottom: 26px; }
-    .logo .mark { width: 44px; height: 44px; border-radius: 6px; margin: 0 auto 12px;
-      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
-      display: flex; align-items: center; justify-content: center; }
-    .logo .ico { width: 22px; height: 22px; }
-    .logo h1 { font-size: 21px; font-weight: 600; letter-spacing: 0; }
-    .logo p { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 26px; }
+    .logo h1 { font-size: 16px; color: var(--accent); }
+    .logo img { display: block; width: min(225px, 92%); height: auto; margin: 0 auto 10px; }
+    .logo .on-dark, [data-theme="dark"] .logo .on-light { display: none; }
+    [data-theme="dark"] .logo .on-dark { display: block; }
+    .logo p { font-size:var(--fs-sm); color: var(--muted); margin-top: 4px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--page-pad); }
     .form-group { margin-bottom: 14px; }
-    label { display: block; font-size: 12.5px; color: var(--muted); font-weight: 500; margin-bottom: 5px; }
+    label { display: block; font-size:var(--fs-sm); color: var(--muted); font-weight: 500; margin-bottom: 5px; }
     input { width: 100%; background: var(--surface); border: 1px solid var(--border-2);
-      border-radius: 5px; padding: 10px 12px; color: var(--text); font-size: 13.5px; outline: none;
+      color: var(--text); outline: none;
       font-family: inherit; transition: border-color .14s, box-shadow .14s; }
     input::placeholder { color: var(--muted); opacity: .7; }
     input:focus { border-color: var(--accent); box-shadow: var(--ring); }
-    .btn { width: 100%; padding: 11px; background: var(--accent); color: #fff; border: none;
-      border-radius: 5px; font-size: 13.5px; font-weight: 600; cursor: pointer; margin-top: 8px;
+    .btn { width: 100%; background: var(--accent); color: var(--surface); border: none;
+      cursor: pointer; margin-top: 8px;
       transition: background .14s; }
     .btn:hover { background: var(--accent-hov); }
     .error { background: var(--surface); border: 1px solid var(--red);
-      color: var(--red); border-radius: 5px; padding: 10px 13px; font-size: 13px; margin-bottom: 15px; }
-    .hint { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 20px; }
+      color: var(--red); border-radius: 8px; padding: 10px 13px; font-size: 13px; margin-bottom: 15px; }
+    .hint { text-align: center; font-size:var(--fs-sm); color: var(--muted); margin-top: 20px; }
   </style>
 </head>
 <body>
+<button type="button" class="theme-switch">Сменить тему</button>
 <div class="wrap">
   <div class="logo">
-    <div class="mark"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9.5-4.5-1-8-4.5-8-9.5V6z"/></svg></div>
-    <h1>{{editionName}}</h1>
+    <h1>
+      <img class="on-light" src="/static/rasadix-light.svg" width="225" height="50" alt="Rasadix">
+      <img class="on-dark" src="/static/rasadix-dark.svg" width="225" height="50" alt="Rasadix">
+      {{if eventsEnabled}}SIEM{{end}}
+    </h1>
     <p>Первичная настройка локальной панели для организации без домена</p>
   </div>
   <div class="card">
@@ -79,6 +68,12 @@
         <label>Пароль</label>
         <input type="password" name="password" placeholder="минимум 8 символов" required minlength="8">
       </div>
+      {{if modeAvailable}}<label for="server-mode">Режим работы</label>
+      <select id="server-mode" name="mode" style="width:100%;padding:10px;margin-bottom:12px;border:1px solid var(--border);background:var(--surface);color:inherit;border-radius:6px">
+        <option value="siem" {{if eventsEnabled}}selected{{end}}>SIEM · безопасность и инфраструктура</option>
+        <option value="standard" {{if not eventsEnabled}}selected{{end}}>Standard · только инфраструктура</option>
+      </select>
+      <p>Сбор журналов включается отдельно после настройки HTTPS. Режим можно изменить в настройках.</p>{{end}}
       <button class="btn" type="submit">Создать администратора</button>
     </form>
   </div>

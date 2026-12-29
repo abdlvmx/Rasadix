@@ -45,3 +45,6 @@ server_install_guard.json
 # Остаток `go build ./...`, запущенного при работающем сервере: подменить
 # занятый rasadix.exe нельзя, и рядом остаётся rasadix.exe~.
 *.exe~
+
+# Локальный индекс Graphify
+/graphify-out/

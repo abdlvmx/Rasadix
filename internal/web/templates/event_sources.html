@@ -1,0 +1,54 @@
+{{define "event-sources"}}
+{{if .SourceKey}}
+<section class="card"><h2 class="card-title">Ключ источника №{{.DeviceID}}</h2>
+<p>Сохраните ключ в защищённом хранилище. Он показывается один раз. Предыдущий ключ отозван.</p>
+<code id="source-key">{{.SourceKey}}</code>
+<p><a href="/events?tab=sources">Вернуться к источникам</a></p></section>
+{{else}}
+<section class="card"><h2 class="card-title">Внешние источники · HTTPS, Syslog и CEF</h2>
+<p class="text-muted">Подключайте приложения и средства защиты по отдельности. Для каждого источника нужен собственный ключ. Устройства с агентом Rasadix настраиваются в разделе «Сбор».</p>
+{{if and .HTTPS (not .Demo)}}<form method="post" action="/events/sources" class="events-rule-form">
+<label>Название источника<input name="name" required maxlength="160" placeholder="Например, шлюз филиала"></label>
+<button name="action" value="create" class="btn btn-primary">Добавить выключенный источник</button></form>
+{{else}}<p>Для управления источниками откройте сервер по HTTPS вне деморежима.</p>{{end}}
+<details style="margin:16px 0"><summary>Как отправить JSON по HTTPS</summary>
+<p>Отправьте POST на <code>/api/agent-events/ingest</code> с заголовками <code>Content-Type: application/json</code> и <code>Authorization: Bearer &lt;ключ&gt;</code>.</p>
+<pre class="events-fields">{"id":"test-1","type":"connection","severity":"medium","message":"Запрос отклонён","src_ip":"192.0.2.7","dst_port":443,"action":"deny"}</pre>
+<p>Для каждого нового события задайте уникальный id. Уровни важности — info, low, medium, high, critical. Не передавайте пароли и токены в сообщениях.</p></details>
+<details style="margin:16px 0"><summary>Как подключить Syslog и CEF</summary>
+<p>Создайте источник и выдайте ключ. В файле сервера <code>RASADIX_SYSLOG_CONFIG</code> укажите транспорт (udp, tcp или tls), адрес прослушивания и привязку IP отправителя к ключу. Перезапустите сервер. При смене ключа обновите файл.</p>
+<p>Ключ нужен только серверу. Устройство отправляет обычный Syslog или CEF без ключа. Для TLS настройте сертификат и закрытый ключ сервера. Для UDP и TCP используйте только доверенную сеть.</p>
+<p>Статус «Разрешён» означает, что ключ активен. Проверяйте поступление тестового сообщения по времени последней доставки.</p></details>
+<div class="table-wrap"><table><thead><tr><th>Источник</th><th>Приём</th><th>Последняя доставка</th><th>За час · событий/с</th><th>В журнале</th><th>Управление</th></tr></thead><tbody>
+{{range .Sources}}<tr><td>№{{.ID}} · {{.Name}}</td><td>{{if .Enabled}}Разрешён{{else}}Выключен{{end}}</td>
+<td>{{if .Last.IsZero}}Нет доставок{{else}}{{dateTime .Last}}{{end}}</td><td>{{.Recent}} · {{.EPS}}</td><td>{{.Count}}</td><td>
+{{if and $.HTTPS (not $.Demo)}}<form method="post" action="/events/sources">
+<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}">
+{{if .Enabled}}<details><summary>Управлять ключом</summary><p>Оба действия отзывают текущий ключ.</p>
+<button class="btn btn-ghost btn-sm" name="action" value="issue">Заменить ключ</button>
+<button class="btn btn-ghost btn-sm" name="action" value="disable">Отключить</button></details>
+{{else}}<button class="btn btn-primary btn-sm" name="action" value="issue">Включить и получить ключ</button>{{end}}</form>{{end}}</td></tr>
+{{else}}<tr><td colspan="6" class="empty">Внешние источники пока не подключены.</td></tr>{{end}}</tbody></table></div></section>
+<section class="card" style="margin-top:16px"><h2 class="card-title">Последние поступления</h2>
+<p class="text-muted">Последние 50 событий. Хранение до 7 дней, максимум 10 000 записей на все источники. Автоматические обнаружения для внешних событий пока не подключены.</p>
+<div class="table-wrap"><table><thead><tr><th>Получено</th><th>Источник</th><th>Тип и ID</th><th>Важность</th><th>Сообщение</th></tr></thead>
+<tbody>{{range .External}}<tr><td>{{dateTime .Received}}</td><td>{{.Source}}</td><td>{{.Type}} · {{.ID}}</td><td>{{.Severity}}</td><td class="events-summary">{{.Message}}
+{{if .Format}}<details><summary>Поля события · {{.Format}}</summary>
+<div class="events-data">
+{{with .Timestamp}}<div>Время события (UTC) · {{.}}</div>{{end}}
+{{with .Host}}<div>Узел · {{.}}</div>{{end}}
+{{with .Vendor}}<div>Производитель · {{.}}</div>{{end}}
+{{with .Product}}<div>Продукт · {{.}}</div>{{end}}
+{{with .Category}}<div>Категория · {{.}}</div>{{end}}
+{{with .Action}}<div>Действие · {{.}}</div>{{end}}
+{{with .Outcome}}<div>Результат · {{.}}</div>{{end}}
+{{with .User}}<div>Пользователь · {{.}}</div>{{end}}
+{{with .TargetUser}}<div>Целевая учётная запись · {{.}}</div>{{end}}
+{{with .SrcIP}}<div>IP источника · {{.}}</div>{{end}}
+{{with .SrcPort}}<div>Порт источника · {{.}}</div>{{end}}
+{{with .DstIP}}<div>IP назначения · {{.}}</div>{{end}}
+{{with .DstPort}}<div>Порт назначения · {{.}}</div>{{end}}
+{{with .Protocol}}<div>Протокол · {{.}}</div>{{end}}
+</div></details>{{end}}</td></tr>
+{{else}}<tr><td colspan="5" class="empty">Нет событий за срок хранения.</td></tr>{{end}}</tbody></table></div></section>
+{{end}}{{end}}

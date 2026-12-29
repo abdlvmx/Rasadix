@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -16,16 +16,16 @@ import (
 )
 
 type eventsPCRow struct {
-	ID                         int64
-	Hostname, IP               string
-	Enrolled, Supported, Linux bool
-	CanEnable                  bool
-	RegistrationChanged        bool
-	Policy                     securityevents.Policy
-	Status                     securityevents.DeviceStatus
-	StateLabel                 string
-	Channels                   []eventsChannelRow
-	Health                     securityevents.DeliveryHealth
+	ID                                                     int64
+	Hostname, IP                                           string
+	Enrolled, Supported, Linux, Integrity, WindowsExtended bool
+	CanEnable                                              bool
+	RegistrationChanged                                    bool
+	Policy                                                 securityevents.Policy
+	Status                                                 securityevents.DeviceStatus
+	StateLabel                                             string
+	Channels                                               []eventsChannelRow
+	Health                                                 securityevents.DeliveryHealth
 }
 
 type eventsChannelRow struct{ Channel, State, Error string }
@@ -49,6 +49,8 @@ func eventsStateLabel(state string) string {
 		return "Сбор приостановлен"
 	case "error":
 		return "Ошибка сбора"
+	case "stopping":
+		return "Агент завершает работу"
 	case "disabled":
 		return "Сбор выключен"
 	case "pending":
@@ -69,7 +71,7 @@ func eventsGapLabel(reason string) string {
 	case "log_cleared", "cleared":
 		return "Журнал Windows очищен; чтение продолжено с новой закладкой"
 	case "bookmark_invalid", "invalid_bookmark", "invalid_cursor":
-		return "Закладка устарела или недоступна; сбор начат с текущего конца журнала"
+		return "Позиция чтения недоступна. Агент начал новый отсчёт"
 	case "bookmark_unavailable":
 		return "Сохранённая закладка отсутствует; сбор начат с текущего конца журнала"
 	case "bookmark_reused":
@@ -86,6 +88,11 @@ func eventsGapLabel(reason string) string {
 }
 
 type eventsPageData struct {
+	Explorer                  explorerPanel
+	ChainPanel                chainPanel
+	Sources                   []securityevents.Source
+	External                  []securityevents.ExternalRecord
+	SourceKey                 string
 	Center                    incidentCenter
 	User                      *auth.User
 	Active, Msg               string
@@ -117,7 +124,7 @@ func eventsTab(q url.Values) (string, error) {
 		}
 	}
 	switch tab {
-	case "center", "findings", "logs", "collection", "rules", "backups":
+	case "explorer", "chains", "sources", "center", "findings", "logs", "collection", "rules", "backups":
 		return tab, nil
 	}
 	return "", securityevents.ErrInvalid
@@ -126,6 +133,9 @@ func eventsTab(q url.Values) (string, error) {
 func eventsNavigationFor(q url.Values) eventsNavigation {
 	link := func(tab string) string {
 		values := url.Values{"tab": {tab}}
+		if tab == "center" && (q.Get("platform") == "windows" || q.Get("platform") == "linux") {
+			values.Set("platform", q.Get("platform"))
+		}
 		for _, key := range []string{"device", "channel", "from", "to", "finding_status", "rule"} {
 			if value := q.Get(key); value != "" {
 				values.Set(key, value)
@@ -158,11 +168,12 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 		Channel: q.Get("channel"), From: q.Get("from"), To: q.Get("to"), FindingStatus: q.Get("finding_status"), RuleFilter: q.Get("rule")}
 	var err error
 	data.Tab, err = eventsTab(q)
+	data.Active = "siem-" + data.Tab
 	if err != nil {
 		http.Error(w, "Неизвестный раздел Events", http.StatusBadRequest)
 		return
 	}
-	if !user.IsAdmin() && data.Tab != "center" && data.Tab != "findings" && data.Tab != "logs" {
+	if !user.IsAdmin() && data.Tab != "explorer" && data.Tab != "center" && data.Tab != "findings" && data.Tab != "logs" {
 		http.Error(w, "Управление Events доступно только администратору", http.StatusForbidden)
 		return
 	}
@@ -171,6 +182,20 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Navigation = eventsNavigationFor(q)
+	if data.Tab == "chains" {
+		a.chainPanelPage(w, r, data)
+		return
+	}
+	if data.Tab == "sources" {
+		data.Sources, data.External, err = a.Events.Sources(r.Context())
+		if err != nil {
+			findingError(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		web.RenderPage(w, "securityevents", data)
+		return
+	}
 	if raw := q.Get("device"); raw != "" {
 		id, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || id < 0 {
@@ -220,15 +245,19 @@ func (a *App) SecurityEventsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "devices unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	if data.Tab == "explorer" {
+		a.explorerPage(w, r, data, names)
+		return
+	}
 	for _, d := range devices {
-		pc := eventsPCRow{ID: d.ID, Hostname: d.Hostname, IP: d.IP, Enrolled: d.Token != "", Supported: d.supported(), Linux: d.linux()}
+		pc := eventsPCRow{ID: d.ID, Hostname: d.Hostname, IP: d.IP, Enrolled: d.Token != "", Supported: d.supported(), Linux: d.linux(), Integrity: d.allows("linux_extended"), WindowsExtended: d.allows("windows_extended")}
 		if data.Tab == "collection" {
 			pc.RegistrationChanged, err = a.Events.RegistrationChanged(r.Context(), d.ID, d.Token)
 		}
 		if err == nil {
 			pc.Policy, err = a.Events.Policy(r.Context(), d.ID, d.Token)
 		}
-		if err == nil && data.Tab == "collection" {
+		if err == nil && (data.Tab == "collection" || (data.Tab == "center" && pc.Policy.Enabled && user.IsAdmin())) {
 			pc.Status, err = a.Events.GetStatus(r.Context(), d.ID)
 		}
 		if err != nil {

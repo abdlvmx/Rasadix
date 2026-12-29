@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"rasadix/internal/config"
+	"rasadix/internal/edition"
 	"rasadix/internal/ingest"
 )
 
@@ -353,7 +354,7 @@ func (a *App) AgentHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// историю метрик пишем пачкой в фоне (батч + ретеншн в воркере)
 	a.Ingest.Metric(ingest.MetricRow{DeviceID: deviceID, CPU: d.CPU, RAM: d.RAM, Disk: d.Disk})
 
-	resp := map[string]any{"ok": true}
+	resp := map[string]any{"ok": true, "siem": edition.Enabled() && !a.Demo && (a.mode == nil || a.mode.stop != nil)}
 	if issuedToken != "" {
 		resp["token"] = issuedToken
 		resp["device_id"] = deviceID

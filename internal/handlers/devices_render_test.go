@@ -34,3 +34,24 @@ func TestDevicesPageFilterAttributes(t *testing.T) {
 		}
 	}
 }
+
+func TestDevicePreviewReadOnly(t *testing.T) {
+	rec := httptest.NewRecorder()
+	web.RenderPage(rec, "devices", devicesData{
+		User:   &auth.User{ID: 2, Username: "viewer", Role: "viewer", DeviceRestricted: true},
+		Active: "devices",
+		Devices: []deviceRow{{ID: 7, Hostname: "PC-7", SerialNumber: "SN-7",
+			EmployeeName: "Иван", OwnerName: "old", Notes: `"><img src=x>`}},
+	})
+	body := rec.Body.String()
+	for _, want := range []string{`id="device-preview"`, `href="/devices/7"`, `data-owner="Иван"`, `data-serial="SN-7"`, `&lt;img src=x&gt;`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("отсутствует %s", want)
+		}
+	}
+	for _, unexpected := range []string{`<img src=x>`, `data-act="ping"`, `data-act="ports"`, `id="bulk-form"`} {
+		if strings.Contains(body, unexpected) {
+			t.Errorf("лишняя разметка %s", unexpected)
+		}
+	}
+}

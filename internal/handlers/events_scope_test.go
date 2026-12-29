@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -53,16 +53,28 @@ func TestEventsScopeFiltersEvidenceAndRejectsUnreachableAssignee(t *testing.T) {
 	if err = deviceaccess.SetUserScope(context.Background(), a.DB, unreachable, deviceaccess.Scope{Mode: "groups"}, 0); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/events", "/events?tab=center", "/events?tab=logs", fmt.Sprintf("/events/findings/%d", own.ID)} {
+	for _, path := range []string{"/events", "/events/operations?view=inbox", "/events/operations?view=report", "/events?tab=explorer&export=json", "/events/cases", "/events?tab=center", "/events?tab=logs", fmt.Sprintf("/events/findings/%d", own.ID)} {
 		w := mfaRequest(a, "GET", path, nil, analyst)
 		if w.Code != 200 || strings.Contains(w.Body.String(), "FOREIGN-") {
 			t.Fatalf("Events leak on %s: %d %s", path, w.Code, w.Body.String())
 		}
 	}
-	for _, path := range []string{fmt.Sprintf("/events?tab=center&device=%d", otherID), fmt.Sprintf("/events?tab=logs&device=%d", otherID), fmt.Sprintf("/events/findings/%d", foreign[0].ID)} {
+	for _, path := range []string{fmt.Sprintf("/events/operations?view=asset&device=%d", otherID), fmt.Sprintf("/events/cases?finding=%d", foreign[0].ID), fmt.Sprintf("/events?tab=center&device=%d", otherID), fmt.Sprintf("/events?tab=logs&device=%d", otherID), fmt.Sprintf("/events/findings/%d", foreign[0].ID)} {
 		if w := mfaRequest(a, "GET", path, nil, analyst); w.Code != 404 {
 			t.Fatalf("foreign Events route accepted: %s %d", path, w.Code)
 		}
+	}
+	t.Setenv(modelEnv, "local")
+	hiddenCases, err := a.Events.Investigations(t.Context(), true, nil, securityevents.CaseFilter{Finding: foreign[0].ID})
+	if err != nil || len(hiddenCases) != 1 {
+		t.Fatal(err)
+	}
+	if w := mfaRequest(a, "POST", "/events/assistant", url.Values{"id": {fmt.Sprint(hiddenCases[0].ID)}, "revision": {fmt.Sprint(hiddenCases[0].Revision)}, "question": {"check"}}, analyst); w.Code != 404 {
+		t.Fatal("assistant scope", w.Code)
+	}
+	wSearch := mfaRequest(a, "GET", "/api/search?q="+url.QueryEscape("СЛУЖБА"), nil, analyst)
+	if strings.Count(wSearch.Body.String(), "/events/cases?id=") != 1 {
+		t.Fatal(wSearch.Body.String())
 	}
 	path := fmt.Sprintf("/events/findings/%d", own.ID)
 	form := url.Values{"revision": {strconv.FormatInt(own.Revision, 10)}, "status": {"in_progress"}, "assignee": {strconv.FormatInt(unreachable, 10)}, "comment": {"Visible comment"}}

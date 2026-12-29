@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 

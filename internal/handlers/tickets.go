@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"rasadix/internal/edition"
 	"strconv"
 	"strings"
 
@@ -96,8 +97,9 @@ func (a *App) TicketsPage(w http.ResponseWriter, r *http.Request) {
 		COALESCE(t.reporter_name,''), COALESCE(u.full_name, u.username, ''),
 		COALESCE(t.location,''), COALESCE(t.created_at,'')
 		FROM tickets t LEFT JOIN users u ON u.id=t.assignee_id
-		ORDER BY CASE t.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1
-			WHEN 'resolved' THEN 2 ELSE 3 END, t.created_at DESC`)
+		WHERE ? OR coalesce(t.code,'') NOT LIKE 'EV-%'
+  ORDER BY CASE t.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1
+			WHEN 'resolved' THEN 2 ELSE 3 END, t.created_at DESC`, edition.Enabled())
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -170,6 +172,10 @@ func (a *App) TicketDetailPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if !a.ticketVisible(r, id) {
+		http.NotFound(w, r)
+		return
+	}
 	var t ticketDetail
 	var empID, devID, asgID sql.NullInt64
 	err := a.DB.QueryRow(`SELECT t.id, COALESCE(t.code,''), COALESCE(t.title,''),
@@ -251,6 +257,10 @@ func (a *App) TicketUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if !a.ticketVisible(r, id) {
+		http.NotFound(w, r)
+		return
+	}
 	_ = r.ParseForm()
 	asg := nullableID(r.FormValue("assignee_id"))
 	dev := nullableID(r.FormValue("device_id"))
@@ -274,6 +284,10 @@ func (a *App) TicketStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if !a.ticketVisible(r, id) {
+		http.NotFound(w, r)
+		return
+	}
 	status := r.FormValue("status")
 	if status != "new" && status != "in_progress" && status != "resolved" && status != "closed" {
 		http.Error(w, "bad status", http.StatusBadRequest)
@@ -307,6 +321,10 @@ func (a *App) TicketComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if !a.ticketVisible(r, id) {
+		http.NotFound(w, r)
+		return
+	}
 	body := strings.TrimSpace(r.FormValue("body"))
 	if body == "" {
 		http.Redirect(w, r, "/tickets/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
@@ -341,4 +359,12 @@ func nullableID(s string) any {
 		return v
 	}
 	return nil
+}
+
+func (a *App) ticketVisible(r *http.Request, id int64) bool {
+	if edition.Enabled() {
+		return true
+	}
+	var visible bool
+	return a.DB.QueryRowContext(r.Context(), "SELECT coalesce(code,'') NOT LIKE 'EV-%' FROM tickets WHERE id=?", id).Scan(&visible) == nil && visible
 }

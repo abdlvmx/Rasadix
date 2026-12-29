@@ -2,13 +2,41 @@
 {{define "extra_head"}}<style>
 .finding-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}.finding-form{display:grid;gap:12px;max-width:640px}.finding-form label{display:grid;gap:5px}.finding-fields{display:grid;gap:6px;overflow-wrap:anywhere;white-space:normal;max-width:600px}.finding-json{white-space:pre-wrap;overflow-wrap:anywhere;max-width:750px;font-size:11px}.finding-note{white-space:pre-wrap;overflow-wrap:anywhere}.finding-summary{overflow-wrap:anywhere}
 .finding-topbar{flex-wrap:wrap}.finding-topbar>div{min-width:0;overflow-wrap:anywhere}.finding-grid>div,.finding-form>label{min-width:0}
+.case-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin-top:18px;overflow-wrap:anywhere}
+.case-info .card{min-width:0;margin:0}.case-info h2{margin-bottom:14px}.case-info dl{display:grid;grid-template-columns:34% 1fr;gap:8px;margin:0}.case-info dt,.case-info small{color:var(--muted)}.case-info dd{margin:0}.case-info ol{padding-left:20px}.case-info li{margin-bottom:9px}.case-entry{display:block;border-top:1px solid var(--border);padding:10px 0}.case-entry small{display:block}
 </style>{{end}}
 {{define "content"}}
 <div class="topbar finding-topbar"><div><h1>{{.Finding.Title}}</h1><div class="sub">Карточка № {{.Finding.ID}} · {{.Finding.Hostname}}</div></div><a class="btn btn-ghost" href="/events">К списку обнаружений</a></div>
 <div class="content">
+<a class="btn btn-ghost" href="/events/cases?finding={{.Finding.ID}}">Открыть расследование →</a>
 <section class="card"><div class="card-header"><h2 class="card-title">{{.Finding.StateLabel}}</h2><span class="badge {{if eq .Finding.Severity "high"}}badge-red{{else if eq .Finding.Severity "medium"}}badge-yellow{{else}}badge-gray{{end}}">{{.Finding.SeverityLabel}}</span></div>
-{{if .TicketID}}<p><a href="/tickets/{{.TicketID}}">Внутренняя заявка №{{.TicketID}}</a></p>{{end}}<p class="finding-summary">{{.Finding.Summary}}</p><div class="finding-grid"><div><b>Событий: {{.Finding.EventCount}}</b><p>Первое: {{dateTime .Finding.FirstEvent}}<br>Последнее: {{dateTime .Finding.LastEvent}}</p></div><div>Ответственный: {{.Finding.AssigneeName}}<p>Параметры при создании: порог {{.Finding.Threshold}}, интервал {{.Finding.WindowMinutes}} мин.</p></div></div>
+<p class="finding-summary">{{.Finding.Summary}}</p><div class="finding-grid"><div><b>Событий: {{.Finding.EventCount}}</b><p>Первое: {{dateTime .Finding.FirstEvent}}<br>Последнее: {{dateTime .Finding.LastEvent}}</p></div><div>Ответственный: {{.Finding.AssigneeName}}<p>{{if or (eq .Finding.RuleID "linux_agent") (eq .Finding.RuleID "windows_agent")}}Порог отсутствия связи · {{.Finding.WindowMinutes}} мин. Сообщение агента об остановке вызывает сигнал сразу. При потере связи проверьте сеть, HTTPS и службу агента.{{if eq .Finding.RuleID "windows_agent"}} Проверьте также, не перешёл ли компьютер в спящий режим.{{end}}{{else}}Параметры при создании: порог {{.Finding.Threshold}}, интервал {{.Finding.WindowMinutes}} мин.{{end}}</p></div></div>
 <p class="text-muted">Это повод для проверки. Сверьте время и обстоятельства с действиями пользователя и плановыми работами. В карточке сохраняется до 50 подтверждающих событий; общее количество показано выше.</p></section>
+<div class="case-info">
+<section class="card"><h2 class="card-title">Устройство и сотрудник</h2>
+{{if .Device.Present}}
+<dl><dt>Устройство</dt><dd><a href="/devices/{{.Finding.DeviceID}}">{{.Finding.Hostname}}</a></dd>
+{{with .Device}}
+<dt>IP устройства</dt><dd>{{or .IP "Нет данных"}}</dd>
+<dt>MAC-адрес</dt><dd>{{or .MAC "Нет данных"}}</dd>
+<dt>ОС</dt><dd>{{if and .OS .Version}}{{.OS}} · {{.Version}}{{else}}{{or .Version .OS "Нет данных"}}{{end}}</dd>
+<dt>Сотрудник</dt><dd>{{or .Employee "Не назначен"}}</dd>
+<dt>Отдел</dt><dd>{{or .Department "Не указан"}}</dd>
+<dt>Кабинет</dt><dd>{{or .Location "Не указан"}}</dd></dl>{{end}}
+<p class="text-muted">Текущие данные учёта. Закреплённый сотрудник мог не участвовать в событии.</p>
+{{else}}<p>Устройство удалено. Сохранены данные инцидента.</p>{{end}}</section>
+<section class="card"><h2 class="card-title">Антивирусная защита</h2>
+{{if .Device.Protection}}{{range .Device.Protection}}<div>{{.}}</div>{{end}}<p class="text-muted">По данным инвентаризации. Активность защиты не подтверждена.</p>{{else}}<p class="text-muted">Нет данных о защите. Проверьте состояние антивируса на устройстве.</p>{{end}}
+<h2 class="card-title">Что проверить</h2><ol>{{range .Checks}}<li>{{.}}</li>{{end}}</ol></section>
+</div>
+<div class="case-info">
+<section class="card"><h2 class="card-title">Другие инциденты устройства</h2>
+{{range .History}}<a class="case-entry" href="/events/findings/{{.ID}}">№{{.ID}} · {{.Title}}<small>{{dateTime .ObservedAt}} · {{.StateLabel}} · {{.SeverityLabel}}</small></a>{{else}}<p class="text-muted">Других карточек за срок хранения нет.</p>{{end}}
+{{if .Device.Present}}<a href="/events?tab=findings&amp;device={{.Finding.DeviceID}}&amp;finding_status=all">История устройства</a>{{end}}</section>
+{{if .User.IsAdmin}}<section class="card"><h2 class="card-title">Связанные заявки</h2>
+{{range .Tickets}}<a class="case-entry" href="/tickets/{{.ID}}">{{if .Direct}}Внутренняя заявка №{{.ID}} · текущий инцидент{{else}}№{{.ID}} · {{.Title}}{{end}}<small>{{.State}}</small></a>{{else}}<p class="text-muted">Связанных заявок пока нет.</p>{{end}}
+<small>Показаны заявки по карточке, устройству и его недавним инцидентам.</small></section>{{end}}
+</div>
 <section class="card" style="margin-top:18px"><h2 class="card-title">Разбор обнаружения</h2>
 {{if .Demo}}<p>Изменения недоступны в демо.</p>{{end}}
 <form id="finding-update" method="post" action="/events/findings/{{.Finding.ID}}" class="finding-form">

@@ -72,7 +72,15 @@ type checkRow struct {
 	Enabled            bool
 }
 
+type checkHour struct {
+	Label            string
+	Total, UpPercent int
+}
+
 type serviceMonData struct {
+	Hours      [24]checkHour
+	AvgLatency int
+
 	User            *auth.User
 	Active          string
 	Rows            []checkRow
@@ -105,6 +113,7 @@ func (a *App) ServiceMonitorPage(w http.ResponseWriter, r *http.Request) {
 			switch c.Status {
 			case "up":
 				data.Up++
+				data.AvgLatency += c.Latency
 			case "down":
 				data.Down++
 			}
@@ -114,6 +123,30 @@ func (a *App) ServiceMonitorPage(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Err(); err != nil {
 			log.Printf("ServiceMonitorPage: %v", err)
 		}
+	}
+	if data.Up > 0 {
+		data.AvgLatency /= data.Up
+	}
+	// Час без измерений оставляем пустым, чтобы отличить его от сбоя.
+	history, err := a.DB.Query(`SELECT strftime('%Y-%m-%d %H:00:00', ts) AS hour,
+        unixepoch('now') / 3600 - unixepoch(ts) / 3600 AS age,
+        COUNT(*), SUM(up)
+        FROM service_check_history
+        WHERE ts >= datetime('now','-24 hours') GROUP BY hour`)
+	if err == nil {
+		defer history.Close()
+		for history.Next() {
+			var hour string
+			var age, total, up int
+			if history.Scan(&hour, &age, &total, &up) == nil && age >= 0 && age < 24 {
+				data.Hours[23-age] = checkHour{Label: tz.DateTime(hour), Total: total, UpPercent: pct(up, total)}
+			}
+		}
+		if err := history.Err(); err != nil {
+			log.Printf("ServiceMonitorPage history: %v", err)
+		}
+	} else {
+		log.Printf("ServiceMonitorPage history: %v", err)
 	}
 	web.RenderPage(w, "servicemon", data)
 }

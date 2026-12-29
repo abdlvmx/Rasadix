@@ -1,4 +1,4 @@
-//go:build securityevents && (windows || linux)
+//go:build !standard && (windows || linux)
 
 package main
 
@@ -33,8 +33,10 @@ type eventsWorker struct {
 	status securityevents.Status
 }
 
-func startEventWorker(ctx context.Context) {
+func startEventWorker(ctx context.Context) func() {
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		worker := &eventsWorker{path: filepath.Join(exeDir(), "agent_events.db"), status: securityevents.Status{State: "disabled"}}
 		defer func() {
 			if worker.queue != nil {
@@ -45,11 +47,37 @@ func startEventWorker(ctx context.Context) {
 			worker.step(ctx)
 			select {
 			case <-ctx.Done():
+				worker.reportStop()
 				return
 			case <-time.After(15 * time.Second):
 			}
 		}
 	}()
+	return func() {
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+// A graceful stop is best-effort. The server independently checks for lost
+// contact in case shutdown is abrupt or this final signed poll cannot arrive.
+func (w *eventsWorker) reportStop() {
+	p := w.state.Policy
+	if !p.Enabled || !eventlog.SupportsProfile(runtime.GOOS, p.Profile) || (runtime.GOOS != "linux" && p.Profile != eventlog.WindowsExtended) {
+		return
+	}
+	key, id := agentIdentity()
+	if key == "" || id <= 0 || id != w.state.DeviceID || serverURL != w.state.ServerURL {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	status := w.state.Status
+	status.Generation = p.Generation
+	status.State = "stopping"
+	_, _, _ = eventsPost(ctx, serverURL, key, id, "/api/agent-events/poll", map[string]any{"capabilities": agentCapabilities(), "status": status})
 }
 
 func eventsPost(ctx context.Context, base, key string, id int64, path string, payload map[string]any) (int, []byte, error) {
@@ -253,7 +281,7 @@ func (w *eventsWorker) step(ctx context.Context) {
 	for _, channel := range channels {
 		cursor := w.state.Cursors[channel]
 		readCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		result, readErr := readEventLog(readCtx, channel, eventlog.Cursor{Bookmark: cursor.Bookmark, StreamID: cursor.StreamID}, readLimit)
+		result, readErr := readEventLog(readCtx, policy.Profile, channel, eventlog.Cursor{Bookmark: cursor.Bookmark, StreamID: cursor.StreamID}, readLimit)
 		cancel()
 		if readErr != nil {
 			message := eventErrorText(readErr.Error(), 256)
@@ -269,7 +297,12 @@ func (w *eventsWorker) step(ctx context.Context) {
 		if result.Gap != nil {
 			gaps = append(gaps, securityevents.Gap{Channel: result.Gap.Channel, Reason: result.Gap.Reason})
 		}
-		health = append(health, securityevents.ChannelStatus{Channel: channel, State: "ready"})
+		if result.Warning != "" {
+			health = append(health, securityevents.ChannelStatus{Channel: channel, State: "error", Error: eventErrorText(result.Warning, 256)})
+			w.status.State = "error"
+		} else {
+			health = append(health, securityevents.ChannelStatus{Channel: channel, State: "ready"})
+		}
 	}
 	w.status.Channels = health
 	if readSucceeded {

@@ -21,6 +21,9 @@ func EmbeddedEdition() string {
 	if err != nil {
 		return "unknown"
 	}
+	if id == "standard" && !edition.ExplicitStandard(bi) && edition.UntaggedEdition(b) == "events" {
+		return "events"
+	}
 	return id
 }
 

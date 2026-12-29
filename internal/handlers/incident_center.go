@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -29,13 +29,15 @@ type incidentRow struct {
 	Host, State, Importance string
 }
 type incidentCenter struct {
-	Day, Week, Total, Open, High, Enabled                        int
-	Risk, Tone, Period, Interval, Peak, Filter                   string
-	DayLink, WeekLink, OpenLink, HighLink, ResetLink, Prev, Next string
-	Now                                                          time.Time
-	Bars, Hosts, Sources                                         []incidentBar
-	Rows                                                         []incidentRow
-	Start, End, Matches                                          int
+	Queue                                                             securityevents.QueueSummary
+	Chains                                                            []securityevents.ChainIncident
+	Day, Week, Total, Open, High, Enabled                             int
+	Risk, Tone, Period, Interval, Peak, Filter, Platform, RefreshLink string
+	DayLink, WeekLink, OpenLink, HighLink, ResetLink, Prev, Next      string
+	Now                                                               time.Time
+	Bars, Hosts, Sources                                              []incidentBar
+	Rows                                                              []incidentRow
+	Start, End, Matches                                               int
 }
 
 func (a *App) loadIncidentCenter(r *http.Request, data *eventsPageData, names map[int64]string) error {
@@ -52,9 +54,31 @@ func (a *App) loadIncidentCenter(r *http.Request, data *eventsPageData, names ma
 		return err
 	}
 	for _, d := range data.Devices {
+		if c.Platform != "" && d.Linux != (c.Platform == "linux") {
+			continue
+		}
 		if (data.DeviceID == 0 || d.ID == data.DeviceID) && d.Policy.Enabled {
 			c.Enabled++
 		}
+	}
+	if data.User.IsAdmin() && ids == nil && data.DeviceID == 0 && c.Platform == "" && c.Filter == "" && c.Prev == "" {
+		period := 7 * 24 * time.Hour
+		if c.Period == "24h" {
+			period = 24 * time.Hour
+		}
+		c.Chains, err = a.Events.StoredChains(r.Context(), c.Now.Add(-period), c.Now)
+		if err != nil {
+			return err
+		}
+		for i, h := range c.Chains {
+			if h.Device != 0 {
+				c.Chains[i].Host = fmt.Sprintf("%s (№%d)", names[h.Device], h.Device)
+			}
+		}
+	}
+	c.Queue, err = a.Events.QueueSummary(r.Context(), data.User.IsAdmin() && ids == nil, ids)
+	if err != nil {
+		return err
 	}
 	data.Center = c
 	return nil
@@ -76,7 +100,20 @@ func buildCenter(q url.Values, device int64, now time.Time, all []securityevents
 			all = all[1:]
 		}
 	}
-	c := incidentCenter{Period: q.Get("period"), Week: len(all), Now: now}
+	platform := q.Get("platform")
+	if platform != "" {
+		if platform != "linux" && platform != "windows" {
+			return incidentCenter{}, securityevents.ErrInvalid
+		}
+		var filtered []securityevents.Incident
+		for _, i := range all {
+			if i.Platform == platform {
+				filtered = append(filtered, i)
+			}
+		}
+		all = filtered
+	}
+	c := incidentCenter{Platform: platform, Period: q.Get("period"), Week: len(all), Now: now}
 	if c.Period == "" {
 		c.Period = "7d"
 	}
@@ -92,6 +129,9 @@ func buildCenter(q url.Values, device int64, now time.Time, all []securityevents
 	}
 	link := func(period string, host int64, focus string, page int) string {
 		v := url.Values{"tab": {"center"}, "period": {period}}
+		if platform != "" {
+			v.Set("platform", platform)
+		}
 		if host > 0 {
 			v.Set("device", strconv.FormatInt(host, 10))
 		}
@@ -109,6 +149,7 @@ func buildCenter(q url.Values, device int64, now time.Time, all []securityevents
 		}
 		return "/events?" + v.Encode() + suffix
 	}
+	c.RefreshLink = link(c.Period, device, "", 0)
 	c.DayLink = link("24h", device, "", 0)
 	c.WeekLink = link("7d", device, "", 0)
 	c.OpenLink = link(c.Period, device, "open", 1)

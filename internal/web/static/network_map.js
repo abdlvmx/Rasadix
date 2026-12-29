@@ -3,10 +3,7 @@
 // столкновений имён.
 (function () {
   const SVGNS = "http://www.w3.org/2000/svg";
-  const css = getComputedStyle(document.documentElement);
-  const cv = n => css.getPropertyValue(n).trim();
-  const ACCENT = cv('--accent'), ACCENT2 = cv('--accent-hov') || ACCENT, TEXT = cv('--text');
-
+  const cv = name => `var(${name})`;
   // i — идентификатор значка в общем спрайте (layout.html), s — радиус узла.
   const TYPE = {
     pc:      { i:'devices', l:'ПК',              s:8 },
@@ -21,14 +18,14 @@
 
   // tico — значок типа для вставки в HTML (подсказка, легенда, список проблем).
   const tico = t => `<svg class="ico ico-sm"><use href="#i-${(TYPE[t]||TYPE.other).i}"/></svg>`;
-  const STC = { online: cv('--green'), stale: cv('--amber'), offline: cv('--red'), unknown: '#9aa6bd' };
+  const STC = { online: cv('--green'), stale: cv('--amber'), offline: cv('--red'), unknown: cv('--muted') };
   const STL = { online:'онлайн', stale:'давно не отвечал', offline:'оффлайн', unknown:'неизвестно' };
   const SORD = { online:0, stale:1, unknown:2, offline:3 };
 
   let allNodes = [], allLinks = [];
   const statusOn = new Set(['online','stale','offline','unknown']);
   const typeOn = new Set();
-  let groupBy = 'type';
+  let groupBy = 'links';
 
   function el(tag, attrs) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -66,14 +63,70 @@
   function visibleNodes(){ return allNodes.filter(n => statusOn.has(n.status) && typeOn.has(n.type)); }
   function groupKeyOf(n){ return groupBy==='type' ? (TYPE[n.type]?.l || n.type) : groupBy==='subnet' ? (n.subnet||'—') : ''; }
 
+  // Раскладываем объявленные связи по уровням. Без корней или при
+  // большой сети остаётся обычная сетка с теми же рёбрами.
+  function topology(nodes, groups, width) {
+    const grid = () => blockLayout(groups, Math.max(360, width));
+    if (groupBy !== 'links' || nodes.length > 60) return grid();
+    const byId = new Map(nodes.map(n => [n.id,n]));
+    const child = new Map(), incoming = new Set();
+    for (const {from,to} of allLinks) {
+      if (!byId.has(from) || !byId.has(to)) continue;
+      if (!child.has(from)) child.set(from, []);
+      child.get(from).push(byId.get(to));
+      incoming.add(to);
+    }
+    const roots = nodes.filter(n => child.has(n.id) && !incoming.has(n.id));
+    if (!roots.length) return grid();
+    const levels = [roots], seen = new Set(roots.map(n=>n.id));
+    for (const level of levels) {
+      const next = [];
+      for (const n of level) for (const item of child.get(n.id) || []) {
+        if (!seen.has(item.id)) { seen.add(item.id); next.push(item); }
+      }
+      if (next.length) levels.push(next);
+    }
+    const extra = nodes.filter(n => !seen.has(n.id));
+    if (extra.length) levels.push(extra);
+    const rows = Math.max(...levels.map(l=>l.length));
+    if (rows>8 || levels.length>7) return grid();
+    const w = Math.max(420,levels.length*106), h = Math.max(250,rows*72);
+    const pos = levels.flatMap((level,i)=>level.map((node,j)=>({
+      node, x:55+i*(w-110)/(levels.length-1), y:(j+.5)*h/level.length-6
+    })));
+    return {boxes:[{pos}], width:w, height:h};
+  }
+
+  function summary() {
+    const count = status => allNodes.filter(n=>n.status===status).length;
+    const total = allNodes.length;
+    const stats = [['Всего устройств', total],['В сети',count('online')],['Вне сети',count('offline')],
+      ['Нет свежих данных',count('stale')+count('unknown')]];
+    document.getElementById('map-stats').innerHTML = stats.map(([label,value])=>
+      `<div class="map-kpi">${label}<b>${value}</b></div>`).join('');
+    const pct = total ? Math.round(100*allNodes.filter(n=>n.agent).length/total) : 0;
+    document.querySelector('.map-ring').style.setProperty('--pct',pct+'%');
+    document.getElementById('map-percent').textContent = total ? pct+'%' : '—';
+    const cpu = allNodes.filter(n=>n.status==='online' && Number.isFinite(n.cpu)).sort((a,b)=>b.cpu-a.cpu);
+    document.querySelector('.map-load').innerHTML = cpu.slice(0,4).map(n=>
+      `<a href="/devices/${n.id}"><span>${esc(n.hostname||n.ip)}</span><i style="--pct:${Math.round(n.cpu)}%"></i>${Math.round(n.cpu)}%</a>`
+    ).join('') || 'Нет данных';
+    const recent = allNodes.filter(n=>n.seen_raw).sort((a,b)=>b.seen_raw.localeCompare(a.seen_raw));
+    document.getElementById('map-recent').innerHTML = recent.slice(0,6).map(n=>
+      `<a class="map-kpi" href="/devices/${n.id}"><b>${esc(n.hostname||n.ip)}</b><time>${esc(n.last_seen)}</time></a>`
+    ).join('') || 'Нет данных';
+  }
+
   function render() {
     const svg = document.getElementById('netmap');
     const empty = document.getElementById('map-empty');
     const tip = document.getElementById('map-tip');
     const nodes = visibleNodes();
 
+    document.getElementById('map-count').textContent = nodes.length+' из '+allNodes.length;
+    tip.style.display='none';
     svg.innerHTML = '';
-    if (!nodes.length) { empty.style.display='block'; svg.style.display='none'; applySearch(); return; }
+    if (!nodes.length) { empty.textContent=allNodes.length?'Нет устройств по выбранным фильтрам':'Нет устройств'; empty.style.display='block'; svg.style.display='none'; applySearch(); return; }
     empty.style.display='none'; svg.style.display='block';
 
     // группируем и сортируем: проблемные вперёд, чтобы взгляд цеплялся за них
@@ -90,13 +143,18 @@
     }));
 
     const wrapW = svg.closest('.map-wrap').clientWidth - 24;
-    const { boxes, width, height } = blockLayout(groups, Math.max(420, wrapW));
+    const { boxes, width, height } = topology(nodes, groups, wrapW);
+    svg.style.maxHeight = boxes.length===1 && !boxes[0].title ? "365px" : "";
+    svg.style.minWidth = Math.min(width, Math.max(320,width*.78))+'px';
+    svg.style.maxWidth = Math.max(380,width*1.35)+'px';
+    svg.style.margin = 'auto';
     const M = 12;
     svg.setAttribute('viewBox', `${-M} ${-M} ${width + M*2} ${height + M*2}`);
 
     // рамки групп
     const gBoxes = el('g', {});
     boxes.forEach(b => {
+      if (!b.title) return;
       gBoxes.appendChild(el('rect', {class:'gbox', x:b.x, y:b.y, width:b.w, height:b.h, rx:6}));
       const t = el('text', {class:'gtitle', x:b.x + BOX_PAD, y:b.y + 15});
       t.textContent = b.title + ' · ' + b.pos.length;
@@ -111,7 +169,10 @@
     allLinks.forEach(l => {
       const a = at.get(l.from), b = at.get(l.to);
       if (!a || !b) return;
-      const ln = el('line', {class:'edge', x1:a.x, y1:a.y, x2:b.x, y2:b.y});
+      const mid = (a.x+b.x)/2;
+      const ln = el('path', {class:'edge', fill:'none',
+        d:`M${a.x} ${a.y} C${mid} ${a.y} ${mid} ${b.y} ${b.x} ${b.y}`});
+      if (a.node.status==='online' && b.node.status==='online') ln.classList.add('live');
       ln.dataset.a = l.from; ln.dataset.b = l.to;
       gEdges.appendChild(ln);
     });
@@ -121,19 +182,21 @@
     boxes.forEach(b => b.pos.forEach(p => {
       const n = p.node, t = TYPE[n.type] || TYPE.other;
       const g = el('g', {});
-      const c = el('circle', {class:'node', cx:p.x, cy:p.y, r:9,
-        fill: STC[n.status] || STC.unknown,
-        stroke: n.critical ? 'var(--accent)' : 'var(--surface)', 'stroke-width': n.critical ? 2.5 : 2});
+      const color = STC[n.status] || STC.unknown;
+      const c = el('rect', {class:'node', x:p.x-16,y:p.y-16,width:32,height:32,rx:7,
+        tabindex:0,role:'link','aria-label':(n.hostname||n.ip)+' · '+STL[n.status],
+        fill:`color-mix(in srgb,${color} 12%,var(--surface))`,stroke:color,'stroke-width':n.critical?2:1});
+      c.addEventListener('keydown', e=>{ if(e.key==='Enter') c.dispatchEvent(new Event('click')); });
       c.dataset.key = nodeKey(n);
       g.appendChild(c);
-      const ic = el('use', {href:'#i-'+t.i, x:p.x-6, y:p.y+13, width:12, height:12, class:'ntype'});
+      const ic = el('use', {href:'#i-'+t.i, stroke:color,x:p.x-9, y:p.y-9, width:18, height:18, class:'ntype'});
       g.appendChild(ic);
-      const lt = el('text', {class:'nlabel', x:p.x, y:p.y+36, 'text-anchor':'middle'});
+      const lt = el('text', {class:'nlabel', x:p.x, y:p.y+30, 'text-anchor':'middle'});
       lt.textContent = trunc(n.hostname || n.ip, 13);
       g.appendChild(lt);
-      c.addEventListener('mouseenter', ()=>{ c.setAttribute('r', 12); highlightLinks(n.id); showTip(n); });
+      c.addEventListener('mouseenter', ()=>{ highlightLinks(n.id); showTip(n); });
       c.addEventListener('mousemove', e=>moveTip(e));
-      c.addEventListener('mouseleave', ()=>{ c.setAttribute('r', 9); highlightLinks(null); tip.style.display='none'; });
+      c.addEventListener('mouseleave', ()=>{ highlightLinks(null); tip.style.display='none'; });
       c.addEventListener('click', ()=>{ if (n.id) location.href = '/devices/' + n.id; });
       svg.appendChild(g);
     }));
@@ -168,15 +231,16 @@
       `<b>${tico(n.type)} ${esc(n.hostname||'—')}</b>${n.critical?' ★':''}<br>${esc(n.ip||'IP —')}` +
       (n.mac?`<br>MAC: ${esc(n.mac)}`:'') + (n.vendor?`<br>${esc(n.vendor)}`:'') +
       `<br>тип: ${t.l}` + linkInfo(n) +
-      `<br>статус: <span class="st" style="background:${STC[n.status]}22;color:${STC[n.status]}">${STL[n.status]}</span>` +
+      `<br>статус: <span class="st" style="background:color-mix(in srgb,${STC[n.status]} 14%,transparent);color:${STC[n.status]}">${STL[n.status]}</span>` +
       (n.last_seen?`<br>онлайн: ${esc(n.last_seen)}`:'');
     tip.style.display='block';
   }
   function moveTip(e){
     const tip = document.getElementById('map-tip');
     const wrap = document.getElementById('netmap').closest('.map-wrap').getBoundingClientRect();
-    tip.style.left = Math.min(e.clientX - wrap.left + 14, wrap.width - 295) + 'px';
-    tip.style.top  = (e.clientY - wrap.top + 14) + 'px';
+    const panel = tip.parentElement;
+    tip.style.left = panel.scrollLeft + Math.max(0, Math.min(e.clientX-wrap.left+14, panel.clientWidth-tip.offsetWidth))+'px';
+    tip.style.top = panel.scrollTop + Math.max(0, Math.min(e.clientY-wrap.top+14, panel.clientHeight-tip.offsetHeight))+'px';
   }
 
   function applySearch(){
@@ -232,9 +296,19 @@
   }
 
   async function load(){
-    let data; try { data = await (await fetch('/api/network-map')).json(); } catch(e){ return; }
+    let data;
+    try {
+      const res = await fetch('/api/network-map');
+      if(!res.ok) throw Error();
+      data = await res.json();
+    } catch {
+      const error = document.getElementById('map-empty');
+      error.textContent = 'Не удалось загрузить карту. Обновите страницу.';
+      error.style.display = 'block';
+      return;
+    }
     allNodes = data.nodes || []; allLinks = data.links || [];
-    buildChips(); buildPanel(); render();
+    summary(); buildChips(); buildPanel(); render();
   }
   document.getElementById('map-search').addEventListener('input', applySearch);
   document.getElementById('map-group').addEventListener('change', e=>{ groupBy = e.target.value; render(); });

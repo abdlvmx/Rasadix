@@ -31,7 +31,7 @@
         <tbody id="users-body">
           {{range .AllUsers}}
           <tr data-role="{{.Role}}">
-            <td style="font-weight:600">{{.Username}}</td>
+            <td style="font-weight:600">{{.Username}} {{if .Directory}}<span class="badge badge-gray">LDAP</span>{{end}}</td>
             <td class="text-muted">{{if .FullName}}{{.FullName}}{{else}}—{{end}}</td>
             <td class="text-muted">{{if .Email}}{{.Email}}{{else}}—{{end}}</td>
             <td>
@@ -48,7 +48,9 @@
               <div class="row-actions">
                 <a class="btn btn-ghost btn-sm" href="/users/{{.ID}}/access">Доступ к ПК</a>
                 <form method="post" action="/users/{{.ID}}/toggle">
-                  <button class="btn btn-ghost btn-sm">{{if .IsActive}}Отключить{{else}}Включить{{end}}</button>
+                  {{if .Locked}}Отключён в каталоге{{else}}
+                  {{if .NeedsPassword}}<input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Локальный пароль" aria-label="Локальный пароль для {{.Username}}">{{end}}
+                  <button class="btn btn-ghost btn-sm">{{if .IsActive}}Отключить{{else}}Включить{{end}}</button>{{end}}
                 </form>
                 {{if ne .ID $.User.ID}}
                 <form method="post" action="/users/{{.ID}}/delete" data-confirm="Удалить {{.Username}}?">

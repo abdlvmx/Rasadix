@@ -1,4 +1,4 @@
-//go:build integration && securityevents && linux
+//go:build integration && !standard && linux
 
 package main
 
@@ -172,5 +172,72 @@ func TestJournalToPanel(t *testing.T) {
 	worker.step(ctx)
 	if worker.status.State != "disabled" || len(worker.state.Cursors) != 0 {
 		t.Fatal("revocation did not reset reader")
+	}
+
+	// Use a private /etc tree and the same HTTPS agent, server, journal and
+	// analyst session to exercise every new rule, including clean shutdown.
+	root := filepath.Join(dir, "fixture-etc")
+	if err = os.MkdirAll(filepath.Join(root, "ssh"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("passwd", "root:x:0:0:root:/root:/bin/sh\n")
+	write("group", "root:x:0:\nsudo:x:27:\n")
+	write("ssh/sshd_config", "PRIVATE_TEST initial\n")
+	write("hosts", "127.0.0.1 localhost\n")
+	readEventLog = eventlog.ExtendedFixtureReader(journal, root)
+	if _, err = app.Events.SetPolicy(ctx, 17, "fixture-token", true, "linux_extended"); err != nil {
+		t.Fatal(err)
+	}
+	worker.step(ctx)
+	if len(worker.state.Cursors) != 7 || worker.status.State != "collecting" {
+		t.Fatalf("extended baseline: %+v", worker.status)
+	}
+	if n, _ := worker.queue.Bytes(); n != 0 {
+		t.Fatal("baseline created events")
+	}
+	write("passwd", "root:x:0:0:root:/root:/bin/sh\nnewaccount:x:1010:100:PRIVATE_TEST:/private:/bin/sh\n")
+	write("group", "root:x:0:\nsudo:x:27:newaccount\n")
+	write("ssh/sshd_config", "PRIVATE_TEST updated\n")
+	write("hosts", "127.0.0.1 localhost PRIVATE_TEST\n")
+	worker.step(ctx)
+	if n, _ := worker.queue.Bytes(); n == 0 {
+		t.Fatalf("no integrity events: %+v", worker.status)
+	}
+	worker.queue.Close()
+	worker = &eventsWorker{path: worker.path}
+	worker.step(ctx)
+	worker.step(ctx)
+	if n, _ := worker.queue.Bytes(); n != 0 {
+		t.Fatalf("events not acknowledged: %+v", worker.status)
+	}
+	worker.reportStop()
+	worker.reportStop()
+	for _, tab := range []string{"center", "logs"} {
+		req, _ = http.NewRequest("GET", server.URL+"/events?tab="+tab, nil)
+		req.AddCookie(&http.Cookie{Name: "session", Value: cookie})
+		resp, err = server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err = io.ReadAll(resp.Body)
+		resp.Body.Close()
+		html = string(body)
+		if err != nil || resp.StatusCode != 200 || strings.Contains(html, "PRIVATE_TEST") {
+			t.Fatalf("%s leaked file content or failed, HTTP %d", tab, resp.StatusCode)
+		}
+		if tab == "center" && strings.Count(html, `href="/events/findings/`) != 9 {
+			t.Fatalf("expected 9 total incidents, got %d", strings.Count(html, `href="/events/findings/`))
+		}
+		for _, expected := range []string{"newaccount", "sudo", "/etc/ssh/sshd_config", "/etc/hosts", "Агент сообщил об остановке"} {
+			if !strings.Contains(html, expected) {
+				t.Fatalf("missing %q on %s", expected, tab)
+			}
+		}
 	}
 }

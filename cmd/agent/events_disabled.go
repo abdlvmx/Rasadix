@@ -1,7 +1,7 @@
-//go:build !securityevents || (!windows && !linux)
+//go:build standard || (!windows && !linux)
 
 package main
 
 import "context"
 
-func startEventWorker(context.Context) {}
+func startEventWorker(context.Context) func() { return func() {} }

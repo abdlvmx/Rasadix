@@ -1,0 +1,60 @@
+{{define "explorer"}}
+{{$p := .Explorer}}{{$f := $p.Filter}}
+<div class="ex">
+<section class="card">
+{{if $f.FromUTC}}<p>Выбран интервал с {{$f.FromUTC}} до {{$f.ToUTC}} · новый поиск применит выбранный период</p>{{end}}
+<form action="/events" method="get" class="ex-filters">
+<input type="hidden" name="tab" value="explorer">
+<label class="ex-query">Поиск по тексту и полям<input name="text" value="{{$f.Text}}" placeholder="Текст или source:VPN AND severity:high"></label>
+<label>Период<select name="hours"><option value="1" {{if eq $f.Hours 1}}selected{{end}}>Последний час</option><option value="24" {{if eq $f.Hours 24}}selected{{end}}>24 часа</option><option value="168" {{if eq $f.Hours 168}}selected{{end}}>7 дней</option></select></label>
+<label>Важность<select name="severity"><option value="">Любая</option>
+<option value="critical" {{if eq $f.Severity "critical"}}selected{{end}}>Критическая</option>
+<option value="high" {{if eq $f.Severity "high"}}selected{{end}}>Высокая</option>
+<option value="medium" {{if eq $f.Severity "medium"}}selected{{end}}>Средняя</option>
+<option value="low" {{if eq $f.Severity "low"}}selected{{end}}>Низкая</option>
+<option value="info" {{if eq $f.Severity "info"}}selected{{end}}>Информация</option>
+<option value="unknown" {{if eq $f.Severity "unknown"}}selected{{end}}>Не указана</option></select></label>
+<label>Источник<input name="source" placeholder="SSH, VPN…" value="{{$f.Source}}"></label>
+<label>IP отправителя или получателя<input name="ip" value="{{$f.IP}}" placeholder="192.0.2.1"></label>
+<label>Пользователь<input name="user" value="{{$f.User}}"></label>
+<label>Устройство<input name="host" value="{{$f.Host}}"></label>
+<details class="ex-query"><summary>Задать интервал UTC до 7 дней</summary>
+<label>С<input type="datetime-local" name="fromUTC"></label><label>До, не включая<input type="datetime-local" name="toUTC"></label></details>
+<div class="ex-tools"><button class="btn btn-primary">Найти</button><a href="/events?tab=explorer">Сбросить</a></div>
+</form>
+{{if not .Demo}}
+<details class="ex-saved"><summary>Мои запросы · {{len $p.Saved}}</summary>
+<form method="post" action="/events/searches" class="ex-tools"><input name="name" aria-label="Название запроса" maxlength="60" required placeholder="Название запроса"><input type="hidden" name="query" value="{{$p.Query}}"><button class="btn" name="action" value="save">Сохранить текущие фильтры</button></form>
+<p>Совпадающее имя обновит запрос. Сохраняются фильтры последнего поиска.</p>
+{{range $p.Saved}}<form method="post" action="/events/searches" class="ex-tools"><a href="{{printf "/events?%s" .Query}}">{{.Name}}</a><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="query" value="{{$p.Query}}"><button class="btn" name="action" value="remove">Удалить</button></form>{{end}}</details>
+{{end}}
+</section>
+<section class="card">
+<div class="ex-tools"><h2 class="card-title">Активность · {{$p.Total}}</h2><span>По времени приёма · UTC</span></div>
+<div class="ex-chart">{{range $p.Buckets}}{{if .URL}}<a href="{{.URL}}" title="{{.Label}} UTC · {{.Count}}" aria-label="Приблизить {{.Label}} UTC · {{.Count}}"><i style="height:{{.Percent}}%"></i></a>{{else}}<div title="{{.Count}}"><i style="height:{{.Percent}}%"></i></div>{{end}}{{end}}</div>
+<div class="ex-axis"><span>{{(index $p.Buckets 0).Label}}</span><span>{{(index $p.Buckets 12).Label}}</span><span>{{$p.At.Format "02.01 15:04"}}</span></div>
+</section>
+<section class="card">
+<div class="ex-tools"><h2 class="card-title">События · страница {{$f.Page}}</h2>{{if $p.Rows}}<a href="{{printf "/events?%s&page=%d&export=csv" $p.Query $f.Page}}">CSV страницы</a><a href="{{printf "/events?%s&page=%d&export=json" $p.Query $f.Page}}">JSON страницы</a>{{end}}{{if $p.Prev}}<a href="{{$p.Prev}}">Назад</a>{{end}}{{if $p.Next}}<a href="{{$p.Next}}">Далее</a>{{end}}</div>
+<p>Для агентов важность берётся из связанных обнаружений. Если оценка отсутствует, отображается «Не указана».</p>
+{{range $p.Rows}}
+<details class="ex-event">
+<summary><span class="ex-line"><time>{{.Received}}</time><b class="ex-{{.Severity}}">{{.Importance}}</b><span>{{.Source}}{{if .Host}} · {{.Host}}{{end}}</span><span>{{.Title}}</span></span></summary>
+<div class="ex-tools">{{if .Format}}<b>{{.Format}}</b>{{end}} №{{.Seq}}
+{{range .Findings}}<a href="/events/findings/{{.}}">Инцидент №{{.}}</a>{{end}}
+{{range .Chains}}<a href="/events?tab=center&amp;period=7d#chain-{{.RuleID}}-{{.ID}}-{{.Version}}">{{.RuleName}} · C{{.RuleID}}-{{.ID}}</a>{{end}}
+{{if .Draft}}<a class="btn" href="{{.Draft}}">Создать правило · {{.Signal}}</a>{{end}}</div>
+<div class="ex-tools">
+{{if .SrcIP}}<a href="/events?tab=explorer&amp;hours={{$f.Hours}}&amp;ip={{.SrcIP}}">Отправитель · {{.SrcIP}}</a>{{end}}
+{{if .DstIP}}<a href="/events?tab=explorer&amp;hours={{$f.Hours}}&amp;ip={{.DstIP}}">Получатель · {{.DstIP}}</a>{{end}}
+{{if .User}}<a href="/events?tab=explorer&amp;hours={{$f.Hours}}&amp;user={{.User}}">Пользователь · {{.User}}</a>{{end}}
+{{if .TargetUser}}<a href="/events?tab=explorer&amp;hours={{$f.Hours}}&amp;user={{.TargetUser}}">Целевая запись · {{.TargetUser}}</a>{{end}}
+{{if .Host}}<a href="/events?tab=explorer&amp;hours={{$f.Hours}}&amp;host={{.Host}}">Узел · {{.Host}}</a>{{end}}
+</div>
+<div class="ex-data"><div><h3>Сохранённая запись</h3><pre>{{.Raw}}</pre></div><div><h3>Нормализованные поля</h3><pre>{{.Normalized}}</pre></div></div>
+{{if .SourceID}}<p>Для Syslog, CEF и старых записей доступно сохранённое сообщение после обработки. Сетевой пакет не хранится.</p>{{end}}
+</details>
+{{else}}<p>По этим фильтрам событий нет. Попробуйте увеличить период или убрать часть условий.</p>{{end}}
+</section>
+</div>
+{{end}}

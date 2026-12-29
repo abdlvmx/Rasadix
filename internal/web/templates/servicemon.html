@@ -5,6 +5,20 @@
   .sm-add { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
   .sm-add .fld { display: flex; flex-direction: column; gap: 4px; }
   .sm-add label { font-size: 12px; color: var(--muted); }
+  .sm-history { display:flex; gap:5px; height:88px; align-items:end; margin:14px 0 6px; }
+  .sm-history span { flex:1; height:100%; background:var(--surface-2); border-radius:3px; display:flex; align-items:end; }
+  .sm-history i { background:var(--accent); width:100%; min-height:3px; border-radius:3px; }
+  .sm-history .degraded { background:var(--amber); }
+  .sm-history .failed { background:var(--red); }
+  .sm-axis { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; }
+  .sm-head { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
+  .sm-head input { max-width:295px; margin-left:auto; }
+  .sm-form { margin-bottom:14px; padding:12px 16px; }
+  .sm-form summary { cursor:pointer; font-weight:600; color:var(--accent); }
+  .sm-add { margin-top:14px; }
+  .sm-add .fld input { max-width:100%; }
+  .sm-add .fld { min-width:0; max-width:100%; }
+  @media(min-width:1050px){ .sm-stats { grid-template-columns:repeat(4,minmax(0,1fr)); } }
   .up-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
 </style>
 {{end}}
@@ -12,25 +26,35 @@
 {{define "content"}}
 <div class="topbar">
   <div>
-    <h1>Мониторинг сервисов</h1>
+    <h1>Центр мониторинга</h1>
     <div class="sub">Проверки доступности HTTP/TCP/DNS и время ответа · опрос ~раз в минуту</div>
   </div>
-  <div class="datechip"><svg class="ico ico-sm"><use href="#i-calendar"/></svg> {{today}}</div>
+  <a class="btn btn-ghost" href="/performance">Производительность</a> <a class="btn btn-ghost" href="/sla">Отчёт о доступности →</a>
 </div>
 
 <div class="content">
   {{if .Msg}}<div class="banner">{{.Msg}}</div>{{end}}
 
-  <div class="summary-grid">
+  <div class="summary-grid sm-stats">
     <div class="summary-card"><div class="lbl">Проверок</div><div class="num">{{.Total}}</div></div>
     <div class="summary-card"><div class="lbl">Доступны</div><div class="num text-green">{{.Up}}</div></div>
     <div class="summary-card"><div class="lbl">Недоступны</div><div class="num {{if .Down}}text-red{{end}}">{{.Down}}</div></div>
+    <div class="summary-card"><div class="lbl">Среднее время ответа</div><div class="num">{{if .Up}}{{.AvgLatency}} мс{{else}}—{{end}}</div></div>
   </div>
+  <section class="card" style="margin-bottom:14px">
+    <div class="card-header"><h2 class="card-title">Доступность сервисов</h2><span class="text-muted">По часам · 24 ч</span></div>
+    <div class="sm-history">
+      {{range .Hours}}
+        {{if .Total}}<span tabindex="0" aria-label="{{.Label}} · {{.UpPercent}}% из {{.Total}} проверок" title="{{.Label}} · {{.UpPercent}}% из {{.Total}} проверок"><i class="{{if eq .UpPercent 0}}failed{{else if lt .UpPercent 100}}degraded{{end}}" style="height:{{.UpPercent}}%"></i></span>
+        {{else}}<span title="Нет измерений"></span>{{end}}
+      {{end}}
+    </div>
+    <div class="sm-axis"><span>23 ч назад</span><span>Серый — нет измерений</span><span>Сейчас</span></div>
+  </section>
 
   {{if eq .User.Role "admin"}}
-  <div class="card" style="margin-bottom:18px">
-    <div class="card-header"><span class="card-title">Добавить проверку</span></div>
-    <div style="padding:14px 18px">
+  <details class="card sm-form">
+    <summary>＋ Добавить проверку</summary>
       <form method="post" action="/monitoring/add" class="sm-add">
         <div class="fld"><label>Название</label><input name="name" placeholder="Сайт компании" required></div>
         <div class="fld"><label>Тип</label>
@@ -44,15 +68,13 @@
         <div class="fld"><label>Интервал, сек</label><input name="interval_sec" type="number" value="60" style="width:110px"></div>
         <button class="btn btn-primary">Добавить</button>
       </form>
-    </div>
-  </div>
+  </details>
   {{end}}
 
-  <div class="toolbar">
-    <input type="text" id="sm-search" placeholder="Поиск: название, цель…" data-filter-target="#sm-body">
-  </div>
   <div class="card">
-    <div class="card-header"><span class="card-title">Проверки</span></div>
+    <div class="sm-head"><h2 class="card-title">Проверки</h2>
+      <input type="search" aria-label="Поиск сервиса" id="sm-search" placeholder="Поиск по названию или цели" data-filter-target="#sm-body">
+    </div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -72,7 +94,7 @@
             <td class="text-muted">{{.Type}}</td>
             <td class="text-muted" style="word-break:break-all">{{.Target}}</td>
             <td>
-              {{if eq .Status "up"}}<span class="up-dot" style="background:var(--green)"></span>отвечает <span class="text-muted">{{.Latency}} ms</span>
+              {{if eq .Status "up"}}<span class="up-dot" style="background:var(--green)"></span>отвечает <span class="text-muted">{{.Latency}} мс</span>
               {{else if eq .Status "down"}}<span class="up-dot" style="background:var(--red)"></span><span class="text-red">недоступен</span>
               {{else}}<span class="up-dot" style="background:var(--border-2)"></span><span class="text-muted">нет данных</span>{{end}}
             </td>

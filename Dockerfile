@@ -6,13 +6,13 @@ RUN go mod download && go mod verify
 COPY cmd/ cmd/
 COPY internal/ internal/
 
-ARG RASADIX_EDITION=standard
+ARG RASADIX_EDITION=events
 ARG RASADIX_VERSION=1.3.0-rasadix.dev
 # The web installer always distributes a Windows agent, including on ARM hosts.
 RUN --mount=type=cache,target=/root/.cache/go-build \
     set -eu; \
     case "$RASADIX_EDITION" in \
-      standard) tags='' ;; \
+      standard) tags=standard ;; \
       events) tags=securityevents ;; \
       *) echo 'RASADIX_EDITION must be standard or events' >&2; exit 1 ;; \
     esac; \

@@ -25,6 +25,10 @@ func Open(path string) (*sql.DB, error) {
 }
 
 const schema = `
+CREATE TABLE IF NOT EXISTS notification_delivery (
+ id INTEGER PRIMARY KEY, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ channel TEXT NOT NULL, kind TEXT NOT NULL, result TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS users (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     username  TEXT UNIQUE NOT NULL,
@@ -94,6 +98,13 @@ CREATE TABLE IF NOT EXISTS employees (
     is_active     INTEGER DEFAULT 1,
     notes         TEXT,
     created_at    TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS directory_links (
+ source TEXT NOT NULL, external_id TEXT NOT NULL,
+ employee_id INTEGER UNIQUE REFERENCES employees(id) ON DELETE SET NULL,
+ user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+ disabled INTEGER NOT NULL DEFAULT 0,
+ PRIMARY KEY(source,external_id)
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token      TEXT PRIMARY KEY,

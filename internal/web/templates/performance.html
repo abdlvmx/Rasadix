@@ -1,0 +1,26 @@
+{{define "title"}}Производительность{{end}}
+{{define "content"}}
+<div class="topbar"><h1>Производительность</h1>
+<form class="rd-controls" id="perf-form">
+<select name="device" aria-label="Устройство"><option value="0">Все устройства</option>{{range .Choices}}<option value="{{.ID}}" {{if eq $.ID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+<select name="hours" aria-label="Период графика">{{range $n := .Periods}}<option value="{{$n}}" {{if eq $.Hours $n}}selected{{end}}>За {{$n}} ч</option>{{end}}</select>
+<select id="interval" aria-label="Автообновление"><option value="0">Вручную</option><option value="30">↻ 30 сек</option><option value="60">↻ 1 мин</option></select>
+<noscript><button>Показать</button></noscript></form></div>
+<div class="content rd">
+<nav class="rd-tabs" id="metrics"><button aria-pressed="true">Обзор</button><button>Процессор</button><button>Память</button><button>Диски</button><a href="/monitoring">Сервисы</a></nav>
+<div class="rd-four">
+<section>Загрузка CPU <svg class="ico"><use href="#i-activity"/></svg><strong>{{if .Count}}{{printf "%.1f" .CPU}}%{{else}}—{{end}}</strong>В сети · {{.Count}} устр.</section>
+<section>Память <svg class="ico"><use href="#i-server"/></svg><strong>{{if .Count}}{{printf "%.1f" .RAM}}%{{else}}—{{end}}</strong>Средняя загрузка</section>
+<section>Заполнение дисков <svg class="ico"><use href="#i-disk"/></svg><strong>{{if .Count}}{{printf "%.1f" .Disk}}%{{else}}—{{end}}</strong>В среднем</section>
+<section>Время ответа <svg class="ico"><use href="#i-pulse"/></svg><strong>{{.Latency}}</strong>Все доступные сервисы</section>
+</div>
+<div class="rd-grid wide"><section><div class="rd-line"><h2>Динамика нагрузки</h2><span id="legend"></span></div>
+<div id="plot" data-series="{{.Series}}"></div></section>
+<section><h2>Превышения порогов</h2><div class="rd-alerts">{{range .Alerts}}<a href="/devices/{{.ID}}"><b>{{.Name}}</b><strong>{{printf "%.0f" .Value}}%</strong><br>{{.Metric}} · порог 85%</a>{{else}}{{if .Count}}Превышений нет{{else}}Нет данных{{end}}{{end}}</div></section></div>
+<div class="rd-grid"><section><h2>Загрузка CPU по часам</h2>
+<div class="heat"><span></span>{{range .Labels}}<small>{{slice . 11 13}}</small>{{end}}
+{{range .Top}}<a href="/devices/{{.ID}}">{{.Name}}</a>{{range $i,$v := .Heat}}<i title="{{index $.Labels $i}}" {{if $v}}data-load="{{$v}}"{{end}}></i>{{end}}{{end}}</div>
+<div class="rd-line"><span>0% <i class="scale"></i> 100%</span>Последние 24 часа</div></section>
+<section><h2>Самые загруженные устройства</h2><table><thead><tr><th>Устройство</th><th>CPU ↓</th><th>Память</th><th>Диск</th></tr></thead><tbody>{{range .Top}}<tr><td><a href="/devices/{{.ID}}">{{.Name}}</a></td><td>{{printf "%.0f" .CPU}}% <meter min="0" max="100" value="{{.CPU}}"></meter></td><td>{{printf "%.0f" .RAM}}%</td><td>{{printf "%.0f" .Disk}}%</td></tr>{{else}}<tr><td colspan="4">Нет данных</td></tr>{{end}}</tbody></table></section></div></div>
+{{end}}
+{{define "scripts"}}<script src="/static/performance.js"></script>{{end}}

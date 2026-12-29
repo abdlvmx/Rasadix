@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -12,9 +12,9 @@ import (
 // Incident is the projection needed by the overview. ObservedAt is the time
 // the server last added evidence, independent of the agent's clock.
 type Incident struct {
-	ID, DeviceID                    int64
-	Title, Severity, Status, Source string
-	ObservedAt                      time.Time
+	ID, DeviceID                                      int64
+	Title, Severity, Status, Source, Detail, Platform string
+	ObservedAt                                        time.Time
 }
 
 // IncidentSnapshot includes every retained card in scope, before ranking or
@@ -26,7 +26,9 @@ func (s *Store) IncidentSnapshot(ctx context.Context, devices []int64, device in
 	}
 	now := s.now().UTC().Truncate(time.Millisecond)
 	query := `SELECT f.id,f.device_id,f.title,f.severity,f.status,f.observed_at,
- CASE WHEN f.rule_id IN ('linux_ssh_failures','linux_ssh_success','failed_logons')
+ CASE WHEN f.rule_id GLOB 'linux_*' THEN 'linux' ELSE 'windows' END,
+ f.summary,
+ CASE WHEN f.rule_id IN ('linux_ssh_failures','linux_ssh_success','failed_logons','windows_logon_success')
  THEN (SELECT e.payload FROM events_finding_evidence e WHERE e.finding_id=f.id AND e.device_id=f.device_id ORDER BY e.event_seq LIMIT 1) END
  FROM events_findings f WHERE f.status<>'false_positive' AND f.observed_at>? AND f.observed_at<=?`
 	args := []any{now.Add(-RetentionDays * 24 * time.Hour).UnixMilli(), now.UnixMilli()}
@@ -48,7 +50,7 @@ func (s *Store) IncidentSnapshot(ctx context.Context, devices []int64, device in
 		var i Incident
 		var stamp int64
 		var payload []byte
-		if err = rows.Scan(&i.ID, &i.DeviceID, &i.Title, &i.Severity, &i.Status, &stamp, &payload); err != nil {
+		if err = rows.Scan(&i.ID, &i.DeviceID, &i.Title, &i.Severity, &i.Status, &stamp, &i.Platform, &i.Detail, &payload); err != nil {
 			return now, nil, err
 		}
 		i.ObservedAt = time.UnixMilli(stamp).UTC()

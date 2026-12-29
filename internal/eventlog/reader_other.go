@@ -1,4 +1,4 @@
-//go:build securityevents && !windows && !linux
+//go:build !standard && !windows && !linux
 
 package eventlog
 
@@ -8,7 +8,7 @@ import (
 )
 
 // Read is unavailable outside Windows; an unsupported host is not an empty log.
-func Read(ctx context.Context, channel string, cursor Cursor, limit int) (ReadResult, error) {
+func Read(ctx context.Context, _ string, channel string, cursor Cursor, limit int) (ReadResult, error) {
 	if err := ctx.Err(); err != nil {
 		return ReadResult{}, err
 	}

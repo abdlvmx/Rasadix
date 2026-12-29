@@ -1,15 +1,25 @@
 {{define "title"}}Порты — {{.Device}}{{end}}
 
 {{define "content"}}
-<div class="topbar">
-  <div>
-    <h1>Порты: {{.Device}}</h1>
-    <div class="sub"><a href="/snmp" style="color:var(--accent)">← SNMP-устройства</a> · {{.IP}} · активно {{.UpCount}} из {{.Total}}</div>
-  </div>
-  <div class="datechip"><svg class="ico ico-sm"><use href="#i-calendar"/></svg> {{today}}</div>
-</div>
-
-<div class="content">
+<div class="topbar"><h1>Порты коммутатора</h1><div class="rd-controls"><a class="btn btn-ghost" href="/snmp">{{.Device}} · {{.IP}} ↗</a><a class="btn btn-primary" href="?refresh=1">↻ Обновить данные</a></div></div>
+<div class="content rd">
+<nav class="rd-tabs"><a href="#scheme">Схема портов</a><a href="#interfaces">Интерфейсы</a><a href="#traffic">Трафик</a></nav>
+<div class="rd-four">
+<section>Активные порты <svg class="ico"><use href="#i-switch"/></svg><strong>{{.UpCount}} из {{.Total}}</strong>Интерфейсы SNMP</section>
+<section>Входящий трафик <svg class="ico"><use href="#i-activity"/></svg><strong>{{if .Total}}{{.Incoming}}{{else}}—{{end}}</strong>За интервал опроса</section>
+<section>Исходящий трафик <svg class="ico"><use href="#i-trend"/></svg><strong>{{if .Total}}{{.Outgoing}}{{else}}—{{end}}</strong>За интервал опроса</section>
+<section>Требуют внимания <svg class="ico"><use href="#i-warning"/></svg><strong>{{.Busy}}</strong>Загрузка от 85%</section></div>
+{{if .Rows}}
+<section id="scheme"><div class="rd-line"><h2>{{.Device}} · {{.IP}}</h2><span><b>●</b> Активен　 <em>●</em> Высокая нагрузка　 ● Нет связи</span></div>
+<div class="jacks">{{range .Rows}}<button class="{{if .Up}}up{{end}} {{if ge .Load 85.0}}busy{{end}}" title="{{.Name}}{{range .Peers}} · {{.Name}}{{end}}" data-name="{{.Name}}" data-index="{{.Index}}" data-speed="{{.Speed}}" data-in="{{.InRate}}" data-out="{{.OutRate}}" data-load="{{.Load}}"><span>{{.Index}}</span><i></i></button>{{end}}</div>
+Индексы IF-MIB · выберите интерфейс для просмотра</section>
+<div class="rd-grid ports" id="traffic"><section id="port-info"><div class="rd-line"><h2></h2><span></span></div>
+{{range .Fields}}<div class="rd-line">{{.}}<strong></strong></div>{{end}}<meter min="0" max="100"></meter>
+<div class="rd-line port-links"><a href="/topology">Зависимости ↗</a><div aria-live="polite" id="port-peers"></div></div></section>
+<section><h2>Загруженные порты</h2><table><thead><tr><th>Порт</th><th>Интерфейс</th><th>Скорость</th><th>Входящий</th><th>Загрузка</th></tr></thead><tbody>
+{{range .Top}}<tr><td><button data-pick="{{.Index}}">{{.Index}}</button></td><td>{{.Name}}</td><td>{{.Speed}}</td><td>{{.InRate}}</td><td><meter min="0" max="100" value="{{.Load}}"></meter> {{printf "%.0f" .Load}}%</td></tr>{{else}}<tr><td colspan="5">Нет активных интерфейсов с известной скоростью</td></tr>{{end}}</tbody></table></section></div></div>
+{{end}}
+<div id="interfaces">
   <div class="toolbar">
     <input type="text" placeholder="Поиск по портам…" data-filter-target="#ports-body">
   </div>
@@ -27,7 +37,7 @@
         <tbody id="ports-body">
           {{range .Rows}}
           <tr>
-            <td><b>{{.Name}}</b></td>
+            <td><b>{{.Name}}</b>{{if .Peers}}<div data-peers="{{.Index}}">{{range .Peers}}<a href="/devices/{{.ID}}">{{.Name}}</a> {{end}}</div>{{end}}</td>
             <td>{{if .Up}}<span class="badge badge-green">up</span>{{else}}<span class="badge badge-gray">down</span>{{end}}</td>
             <td class="text-muted">↓ {{.InRate}}</td>
             <td class="text-muted">↑ {{.OutRate}}</td>
@@ -40,7 +50,7 @@
       </table>
     </div>
   </div>
-</div>
+</div></div>
 {{end}}
 
-{{define "scripts"}}{{end}}
+{{define "scripts"}}<script src="/static/ports.js"></script>{{end}}

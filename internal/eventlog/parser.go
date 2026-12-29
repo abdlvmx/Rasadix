@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package eventlog
 
@@ -48,6 +48,10 @@ type wireEvent struct {
 // unselected ones. Advancing across unselected records prevents rescanning a
 // busy channel on every poll. Only selected provider/ID pairs produce Event.
 func parseEvent(raw, channel, stream string) (fingerprint, *Event, error) {
+	return parseWindowsEvent(raw, channel, stream, false)
+}
+
+func parseWindowsEvent(raw, channel, stream string, extended bool) (fingerprint, *Event, error) {
 	var fp fingerprint
 	if len(raw) > maxXMLBytes {
 		return fp, nil, errors.New("event XML exceeds size limit")
@@ -85,31 +89,15 @@ func parseEvent(raw, channel, stream string) (fingerprint, *Event, error) {
 	}
 	stamp = stamp.UTC()
 	fp = fingerprint{RecordID: record, Time: stamp.Format(time.RFC3339Nano), Provider: provider, EventID: id, Version: version}
-	var names []string
-	selected := false
-	switch channel {
-	case "System":
-		switch id {
-		case 7045:
-			selected = strings.EqualFold(provider, "Service Control Manager")
-			names = []string{"ServiceName", "ServiceType", "StartType"}
-		case 6005, 6006, 6008:
-			selected = strings.EqualFold(provider, "EventLog")
-		case 104:
-			selected = strings.EqualFold(provider, "Microsoft-Windows-Eventlog")
-		}
-	case "Security":
-		if id == 4625 {
-			selected = strings.EqualFold(provider, "Microsoft-Windows-Security-Auditing")
-			names = []string{"TargetUserName", "TargetDomainName", "IpAddress", "LogonType", "Status", "SubStatus", "FailureReason"}
-		} else if id == 1102 {
-			selected = strings.EqualFold(provider, "Microsoft-Windows-Eventlog")
-		}
-	}
+	names, selected := WindowsFields(channel, provider, id, extended)
 	if !selected {
 		return fp, nil, nil
 	}
 	fields := make(map[string]string)
+	// Channel for 104 is in UserData, not EventData.
+	if id == 104 {
+		names = nil
+	}
 	for _, name := range names {
 		for _, data := range wire.EventData.Data {
 			if data.Name == name {
@@ -120,6 +108,9 @@ func parseEvent(raw, channel, stream string) (fingerprint, *Event, error) {
 	}
 	if channel == "System" && id == 104 && len(wire.UserData.Cleared) == 1 {
 		fields["Channel"] = safeField(wire.UserData.Cleared[0].Channel)
+	}
+	if !SelectedWindowsFields(id, fields) {
+		return fp, nil, nil
 	}
 	event := &Event{StreamID: stream, Channel: channel, Provider: provider, EventID: id, RecordID: record, Version: version, TimeUTC: stamp, Fields: fields}
 	encoded, err := json.Marshal(event)

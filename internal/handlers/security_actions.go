@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -30,7 +30,7 @@ func (a *App) processIncidentActions(ctx context.Context, send func(string)) err
 	var messages []string
 	defer func() {
 		if len(messages) > 0 {
-			send("Новые инциденты Linux в Rasadix Events\n\n" + strings.Join(messages, "\n"))
+			send("Новые инциденты в Rasadix Events\n\n" + strings.Join(messages, "\n"))
 		}
 	}()
 	for _, action := range actions {
@@ -62,7 +62,7 @@ func (a *App) createIncidentTicket(ctx context.Context, action securityevents.Ac
 	// account, address, rule or evidence into the ticket.
 	_, err := a.DB.ExecContext(ctx, `INSERT INTO tickets(code,title,description,category,priority,reporter_name)
     VALUES(?,?,?,?,?,'Rasadix Events') ON CONFLICT(code) DO NOTHING`, incidentCode(action.Key),
-		fmt.Sprintf("Проверить инцидент Linux №%d", action.FindingID),
+		fmt.Sprintf("Проверить инцидент Events №%d", action.FindingID),
 		"Администратору или аналитику Events нужно проверить карточку "+link+". Оставляйте сведения о событии только в карточке.",
 		"Программное обеспечение", priority)
 	return err

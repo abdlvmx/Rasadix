@@ -14,14 +14,15 @@ import (
 )
 
 type userRow struct {
-	ID          int64
-	Username    string
-	FullName    string
-	Email       string
-	Role        string
-	IsActive    int
-	CreatedAt   string
-	DeviceScope string
+	Directory, Locked, NeedsPassword bool
+	ID                               int64
+	Username                         string
+	FullName                         string
+	Email                            string
+	Role                             string
+	IsActive                         int
+	CreatedAt                        string
+	DeviceScope                      string
 }
 
 type usersData struct {
@@ -46,7 +47,8 @@ func (a *App) UsersPage(w http.ResponseWriter, r *http.Request) {
 	}
 	var all []userRow
 	rows, err := a.DB.Query(`
-		SELECT id, username, COALESCE(full_name,''), COALESCE(email,''), role, is_active,
+		SELECT EXISTS(SELECT 1 FROM directory_links WHERE user_id=users.id),
+ EXISTS(SELECT 1 FROM directory_links WHERE user_id=users.id AND disabled=1),password_hash='!',id, username, COALESCE(full_name,''), COALESCE(email,''), role, is_active,
 		       COALESCE(created_at,''),COALESCE((SELECT mode FROM user_device_access WHERE user_id=users.id),'all')
 		FROM users ORDER BY created_at DESC`)
 	if err != nil {
@@ -55,7 +57,10 @@ func (a *App) UsersPage(w http.ResponseWriter, r *http.Request) {
 		defer rows.Close()
 		for rows.Next() {
 			var u userRow
-			if rows.Scan(&u.ID, &u.Username, &u.FullName, &u.Email, &u.Role, &u.IsActive, &u.CreatedAt, &u.DeviceScope) == nil {
+			if rows.Scan(&u.Directory, &u.Locked, &u.NeedsPassword, &u.ID, &u.Username, &u.FullName, &u.Email, &u.Role, &u.IsActive, &u.CreatedAt, &u.DeviceScope) == nil {
+				if u.Role == "analyst" && !edition.Enabled() {
+					continue
+				}
 				u.CreatedAt = tz.DateTime(u.CreatedAt)
 				all = append(all, u)
 			}
@@ -83,7 +88,7 @@ func (a *App) CreateUser(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	f := r.FormValue
 	role := f("role")
-	if role != "admin" && role != "viewer" && role != "user" && !(role == "analyst" && edition.Events) {
+	if role != "admin" && role != "viewer" && role != "user" && !(role == "analyst" && edition.Enabled()) {
 		http.Error(w, "Выберите доступную роль пользователя", http.StatusBadRequest)
 		return
 	}
@@ -150,7 +155,37 @@ func (a *App) ToggleUser(w http.ResponseWriter, r *http.Request) {
 	var active int
 	if a.DB.QueryRow("SELECT username, is_active FROM users WHERE id=?", id).Scan(&name, &active) == nil {
 		newStatus := 1 - active
-		a.DB.Exec("UPDATE users SET is_active=? WHERE id=?", newStatus, id)
+		var hash string
+		if newStatus == 1 {
+			var pending bool
+			if err := a.DB.QueryRow("SELECT password_hash='!' FROM users WHERE id=?", id).Scan(&pending); err != nil {
+				http.Error(w, "Нет пользователя", 404)
+				return
+			}
+			if pending {
+				pw := r.PostFormValue("password")
+				if auth.WeakPassword(pw) {
+					http.Error(w, "Задайте надёжный локальный пароль длиной от 8 символов", 400)
+					return
+				}
+				var err error
+				hash, err = auth.HashPassword(pw)
+				if err != nil {
+					http.Error(w, "Ошибка пароля", 400)
+					return
+				}
+			}
+		}
+		res, err := a.DB.Exec(`UPDATE users SET is_active=?,password_hash=CASE WHEN password_hash='!' AND ?<>'' THEN ? ELSE password_hash END
+ WHERE id=? AND is_active=? AND (?=0 OR NOT EXISTS(SELECT 1 FROM directory_links WHERE user_id=? AND disabled=1))`, newStatus, hash, hash, id, active, newStatus, id)
+		if err != nil {
+			http.Error(w, "Ошибка обновления", 500)
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			http.Error(w, "Проверьте состояние пользователя в каталоге", 409)
+			return
+		}
 		if newStatus == 0 {
 			// доступ должен пропасть сразу, а не с истечением выданной сессии
 			auth.DeleteUserSessions(a.DB, id)

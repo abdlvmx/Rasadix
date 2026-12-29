@@ -65,8 +65,13 @@ func (a *App) clearMFAChallenge(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) loginDestination(id int64) string {
 	var role string
-	if edition.Events && a.DB.QueryRow("SELECT role FROM users WHERE id=?", id).Scan(&role) == nil && role == "analyst" {
-		return "/events"
+	if edition.Enabled() && a.DB.QueryRow("SELECT role FROM users WHERE id=?", id).Scan(&role) == nil {
+		if a.mode != nil && (role == "admin" || role == "analyst") {
+			return "/events?tab=center"
+		}
+		if role == "analyst" {
+			return "/events"
+		}
 	}
 	return "/dashboard"
 }

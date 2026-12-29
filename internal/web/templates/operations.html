@@ -1,0 +1,114 @@
+{{define "title"}}{{if eq .Tab "automation"}}Автоматизация{{else if eq .Tab "asset"}}Риск устройства{{else if eq .Tab "inbox"}}Уведомления{{else}}Отчёт SIEM{{end}}{{end}}
+{{define "extra_head"}}<link rel="stylesheet" href="/static/investigations.css">{{end}}
+{{define "content"}}
+<div class="topbar"><div><h1>{{template "title" .}}</h1>
+<div class="sub">{{if eq .Tab "automation"}}Подключения и сценарии реагирования{{else if eq .Tab "asset"}}{{.Host}} · последняя связь {{or .Seen "неизвестна"}}{{else if eq .Tab "inbox"}}Новые и изменённые открытые инциденты · до 50 последних{{else}}24 полных часа до {{.Stats.End.Format "02.01.2006 15:04"}} UTC · {{if .Global}}агенты и внешние источники{{else}}доступные агенты{{end}}{{end}}</div></div>
+{{if eq .Tab "automation"}}<a class="btn" href="/events/cases">К инцидентам</a>{{else if eq .Tab "inbox"}}<a class="btn" href="/events/cases">Все инциденты</a>{{else}}<button class="btn" id="print-case">Печать / PDF</button>{{end}}</div>
+<div class="content ops">
+{{if eq .Tab "automation"}}
+{{$a := .Automation}}
+<section class="card"><h2 class="card-title">Подключения сервера</h2>
+<div class="ops-line"><b>Каталог CVE</b><span>{{if .HasFeed}}Каждые 6 часов · записей {{$a.Items}}{{else}}Автообновление выключено{{end}}</span></div>
+{{if $a.FeedAttempt}}<p>Последняя попытка {{$a.FeedAttempt}} UTC · успешно {{or $a.FeedSuccess "ещё не обновлялся"}}{{if ne $a.FeedAttempt $a.FeedSuccess}} · ошибка обновления, проверьте источник{{end}}</p>{{end}}
+<div class="ops-line"><b>Локальный ИИ-помощник</b><span>{{if .HasModel}}Настроен · 127.0.0.1:{{.Settings.Port}}{{else}}Модель не задана{{end}}</span></div>
+<div class="ops-line"><b>Исходящий вебхук</b><span>{{if .HasHook}}Адрес задан{{else}}Адрес не задан{{end}}</span></div>
+<div class="ops-line"><b>Jira Cloud</b><span>{{if .Settings.JiraReady}}{{.Settings.JiraSite}} · {{.Settings.Project}}{{else}}Не настроено{{end}}</span></div>
+<div class="ops-line"><b>Telegram</b><span>{{if .Settings.TelegramReady}}Чат {{.Settings.Chat}}{{else}}Не настроено{{end}}</span></div>
+<div class="ops-line"><b>NVD</b><span>{{if .Settings.Watch}}{{if .NVD.Attempt}}Попытка {{.NVD.Attempt}} UTC · записей {{len .NVD.Records}}{{if ne .NVD.Success .NVD.Attempt}} · ошибка обновления{{end}}{{else}}Ожидает обновления{{end}}{{else}}Выключено{{end}}</span></div>
+{{range .NVD.Records}}<details><summary>{{.ID}} · CVSS {{or .Score "нет оценки"}} · {{.Status}}</summary><p>{{.Description}}</p><a href="https://nvd.nist.gov/vuln/detail/{{.ID}}" rel="noreferrer">Карточка NVD</a></details>{{end}}
+{{if not .Demo}}{{if .Secure}}
+<p>Для Jira, NVD и Telegram пустые поля ключей сохраняют текущие значения. Для замены получателя сначала выключите его сценарий ниже.</p>
+{{if not .EnvFeed}}<details><summary>Источник JSON для каталога ПО</summary>
+<form method="post" class="connector" action="?view=automation"><input type="hidden" name="section" value="feed"><label>Публичный HTTPS-адрес<input type="password" name="endpoint" autocomplete="new-password" placeholder="https://…"></label>{{template "connection-buttons" .}}</form></details>{{end}}
+{{if not .EnvHook}}<details><summary>Исходящий вебхук</summary>
+<form method="post" class="connector" action="?view=automation"><input type="hidden" name="section" value="hook"><label>Публичный HTTPS-адрес<input type="password" name="endpoint" autocomplete="new-password" placeholder="https://…"></label><label>Новый Bearer-токен · пустое поле удалит токен<input type="password" name="token" autocomplete="new-password"></label>{{template "connection-buttons" .}}</form></details>{{end}}
+<details><summary>Локальный ИИ</summary>
+<form method="post" class="connector" action="?view=automation">
+<input type="hidden" name="section" value="model">
+<label>Идентификатор модели<input name="model" value="{{.Settings.Model}}" maxlength="160" placeholder="rasadix-local"></label>
+<label>Порт на 127.0.0.1<select name="port"><option value="8081">8081</option><option value="1234" {{if eq .Settings.Port "1234"}}selected{{end}}>1234</option><option value="11434" {{if eq .Settings.Port "11434"}}selected{{end}}>11434</option></select></label>
+<p>Запустите локальную модель с /v1/chat/completions на машине сервера Rasadix. Не используйте шлюз с облачной переадресацией.</p>{{template "connection-buttons" .}}</form></details>
+<details><summary>NVD · наблюдение за CVE</summary>
+<form method="post" class="connector" action="?view=automation">
+<input type="hidden" name="section" value="nvd">
+<label>До 100 CVE через запятую<textarea name="watch" rows="3" placeholder="CVE-2019-1010218">{{.Settings.Watch}}</textarea></label>
+<label>Ключ NVD · необязательно<input type="password" name="key" autocomplete="new-password"></label>
+<p>В NVD отправятся только перечисленные номера и ключ. Первый запрос в течение минуты, далее каждые 6 часов. Список обновляет справочные данные отдельно от каталога ПО.</p>{{template "connection-buttons" .}}</form></details>
+<details><summary>Jira Cloud · создание задач</summary>
+<form method="post" class="connector" action="?view=automation">
+<input type="hidden" name="section" value="jira">
+<label>Домен Jira<input name="site" value="{{.Settings.JiraSite}}" placeholder="company.atlassian.net"></label>
+<label>Электронная почта<input type="email" name="email" value="{{.Settings.JiraEmail}}"></label>
+<label>Ключ проекта<input name="project" value="{{.Settings.Project}}" placeholder="SOC"></label>
+<label>Тип задачи<input name="type" value="{{or .Settings.IssueType "Task"}}"></label>
+<label>API-токен<input name="token" type="password" autocomplete="new-password"></label>
+{{template "connection-buttons" .}}</form></details>
+<details><summary>Telegram · уведомления</summary>
+<form method="post" class="connector" action="?view=automation">
+<input type="hidden" name="section" value="telegram">
+<label>Токен бота<input name="bot" type="password" autocomplete="new-password"></label>
+<label>Числовой ID чата<input name="chat" value="{{.Settings.Chat}}" placeholder="-100…"></label>
+{{template "connection-buttons" .}}</form></details>
+{{else}}<p>Для настройки подключений откройте Rasadix по HTTPS.</p>{{end}}{{end}}
+</section>
+<section class="card"><h2 class="card-title">Новые инциденты</h2>
+<p>Выберите порог для каждого действия. Изменённый сценарий применяется только к новым инцидентам. Уже начатая отправка может завершиться после отключения.</p>
+{{if not .Demo}}
+<form method="post" action="?view=automation">
+<div class="ops-line"><label for="auto-ticket">Создать заявку в службе поддержки</label>
+<select id="auto-ticket" name="ticket">{{template "auto-level" $a.Ticket}}</select></div>
+<div class="ops-line"><label for="auto-hook">Отправить вебхук</label>
+{{if .HasHook}}<select name="webhook" id="auto-hook">{{template "auto-level" $a.Webhook}}</select>{{else}}<input type="hidden" name="webhook" value="off"><span>Требуется адрес получателя</span>{{end}}</div>
+{{if .Settings.JiraReady}}<div class="ops-line"><label for="auto-jira">Создать задачу Jira</label><select name="jira" id="auto-jira">{{template "auto-level" $a.Jira}}</select></div>{{end}}
+{{if .Settings.TelegramReady}}<div class="ops-line"><label for="auto-telegram">Уведомить в Telegram</label><select name="telegram" id="auto-telegram">{{template "auto-level" $a.Telegram}}</select></div>{{end}}
+<p>В Jira и Telegram отправляются номер инцидента, важность и путь к карточке. Jira также получает метку доставки. Для каждого получателя предусмотрена одна попытка.</p>
+<p>Вебхук передаёт тип события, номер, важность, путь к карточке и идентификатор доставки. Получатель должен исключать повторы по Idempotency-Key.</p>
+<label><input required type="checkbox" name="confirm" value="yes"> Подтверждаю выбранные действия и передачу указанных данных выбранным получателям</label>
+<p><button class="btn btn-primary" name="action" value="configure">Сохранить сценарии</button></p></form>{{end}}</section>
+<section class="card"><h2 class="card-title">Последние действия · UTC</h2>
+{{range $a.History}}<div class="ops-line"><a href="/events/cases?id={{.ID}}#detail">INC-{{.ID}}</a><span>{{if eq .Action "ticket"}}Заявка{{else if eq .Action "jira"}}Jira{{else if eq .Action "telegram"}}Telegram{{else}}Вебхук{{end}}</span><span>{{.When}}</span><b>{{if .Sent}}Выполнено{{else if or (eq .Action "jira") (eq .Action "telegram")}}Нет подтверждения{{else if ge .Tries 5}}Попытки исчерпаны{{else}}Ожидает подтверждения{{end}} · {{.Tries}}/{{if or (eq .Action "jira") (eq .Action "telegram")}}1{{else}}5{{end}}</b></div>{{else}}<p>Сценарии ещё не запускались.</p>{{end}}</section>
+{{else if eq .Tab "inbox"}}
+<section class="card">
+<nav class="case-tabs"><a href="?view=inbox" {{if not .High}}aria-current="page"{{end}}>Все непрочитанные</a><a href="?view=inbox&amp;high=1" {{if .High}}aria-current="page"{{end}}>Высокие и критические</a></nav>
+{{range .Rows}}<div class="ops-line"><div><small>{{.At.Format "02.01 15:04"}} UTC · {{.Importance}}</small><br><a href="/events/cases?id={{.ID}}#detail">INC-{{.ID}} · {{.Title}}</a></div>
+{{if not $.Demo}}<form method="post" action="?view=inbox{{if $.High}}&amp;high=1{{end}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}"><button class="btn" name="action" value="read">Прочитано</button></form>{{end}}</div>
+{{else}}<p>Непрочитанных уведомлений нет.</p>{{end}}</section>
+{{else if eq .Tab "asset"}}
+<section class="card"><div class="ops-line"><h2 class="card-title">Оценка риска</h2><a href="/devices/{{.Device}}">К устройству</a></div>
+{{if or .Rows .Matches}}<strong>{{.Score}} / 100</strong><p>Инциденты +{{.IncidentRisk}} · совпадения с каталогом +{{.PatchRisk}} · предел 100</p>
+<small>Открытый критический инцидент даёт 40 баллов, высокий 30, остальные 10. Для CVSS от 7 добавляем 20, для меньшего положительного значения 5.</small>
+{{else}}<p>Нет данных для оценки. Отсутствие совпадений не гарантирует безопасность.</p>{{end}}</section>
+<section class="card"><h2 class="card-title">Открытые инциденты · до 20 за неделю</h2>
+{{range .Rows}}<p><a href="/events/cases?id={{.ID}}#detail">INC-{{.ID}} · {{.Title}}</a> · {{.Importance}}</p>{{else}}<p>Открытых инцидентов не найдено.</p>{{end}}
+<a href="/events?tab=explorer&amp;hours=168&amp;host={{.Host}}">Поиск по имени узла за неделю</a></section>
+<section class="card"><h2 class="card-title">Средства защиты</h2>
+{{range .Protection}}<p>{{.}}</p>{{else}}<p>В инвентаризации нет сведений об известных средствах защиты.</p>{{end}}
+<small>Наличие программы или службы не подтверждает, что защита активна.</small></section>
+<section class="card"><h2 class="card-title">Проверка обновлений · версий ПО в инвентаризации {{.Software}}</h2>
+<p>Сверяем точное название и версию с локальным каталогом. Перед обновлением проверьте применимость рекомендации.</p>
+{{range .Matches}}<div class="ops-line"><div><b>{{.Product}} · {{.Version}}</b><p>{{.Remedy}}</p></div><div>{{.CVE}} · CVSS {{.Score}}</div>
+{{if .Reason}}<p>Исключено из оценки до {{.Until}} UTC · {{.Reason}}</p>{{end}}
+{{if and $.Global (not $.Demo)}}<form method="post" action="?view=asset&amp;device={{$.Device}}">
+<input type="hidden" name="cve" value="{{.CVE}}"><input type="hidden" name="product" value="{{.Product}}"><input type="hidden" name="version" value="{{.Version}}">
+{{if .Reason}}<button name="action" value="restore" class="btn">Вернуть в оценку</button>{{else}}
+<details><summary>Временно исключить из оценки</summary>
+<label>Причина<input name="reason" maxlength="160" required></label>
+<label>Дней<input type="number" min="1" max="90" value="7" name="days" required></label>
+<button name="action" value="exclude" class="btn">Исключить на этом узле</button></details>{{end}}</form>{{end}}</div>{{else}}<p>Совпадений нет.</p>{{end}}
+{{if and .Global (not .Demo)}}<details><summary>Добавить или обновить записи общего каталога</summary>
+<form method="post" action="?view=asset&amp;device={{.Device}}">
+<p>Вставьте массив JSON из проверенного бюллетеня. До 2 000 записей, 1 МиБ. Пример формата с вымышленными данными</p>
+<textarea name="catalog" required rows="5" aria-label="Каталог JSON" placeholder='[{"CVE":"CVE-2000-0000","Product":"Example","Version":"1.0","Score":7.5,"Remedy":"Обновить до 1.1"}]'></textarea>
+<button name="action" value="catalog" class="btn">Импортировать каталог</button></form></details>{{end}}</section>
+{{else}}
+<section class="card"><div class="ops-line"><h2 class="card-title">Приём событий</h2><a href="?view=report&amp;export=csv">Выгрузить часы в CSV</a></div>
+<div class="ops-line"><div><strong>{{.Stats.Total}}</strong> за сутки</div><div>{{.Stats.Previous}} за предыдущие сутки</div><div>{{.Stats.EPS}} событий/с</div><div>Пик {{.Stats.Peak}} в час</div></div>
+{{if .Stats.Total}}<div class="ops-bars">{{range .Stats.Hours}}<div title="{{.Label}} UTC · {{.Count}}" role="img" aria-label="{{.Label}} UTC · {{.Count}}"><i style="height:{{.Percent}}%"></i></div>{{end}}</div>
+<div class="ops-line"><small>{{(index .Stats.Hours 0).Label}}</small><small>{{(index .Stats.Hours 12).Label}}</small><small>{{.Stats.End.Format "02.01 15:04"}}</small></div>
+{{else}}<p>За завершённые часы событий нет. Текущий час появится в отчёте после его окончания.</p>{{end}}<p>{{.Stats.Conclusion}}</p><small>Порог всплеска — от 10 событий и минимум втрое выше среднего за активные дни из шести предыдущих.</small></section>
+<section class="card"><h2 class="card-title">Очередь сейчас · 7 дней</h2><div class="ops-line">
+<a href="/events/cases">Открыто · {{.Queue.Open}}</a><a href="/events/cases?filter=high">Высокий риск · {{.Queue.High}}</a><a href="/events/cases?filter=free">Без исполнителя · {{.Queue.Unassigned}}</a><a href="/events/cases?filter=late">Просрочено · {{.Queue.Overdue}}</a></div></section>
+{{if .Global}}<section class="card"><h2 class="card-title">Состояние SIEM</h2><div class="ops-line"><a href="/events?tab=sources">Передавали данные за 24 часа · {{.Queue.Reporting}} из {{.Queue.External}} внешних источников</a><span>База событий · {{.Stats.MiB}} МиБ без WAL</span></div></section>{{end}}
+{{end}}</div>{{end}}
+{{define "auto-level"}}<option value="off">Выключено</option><option value="critical" {{if eq . "critical"}}selected{{end}}>Только критические</option><option value="high" {{if eq . "high"}}selected{{end}}>Высокие и критические</option>{{end}}
+{{define "connection-buttons"}}<input type="hidden" name="action" value="connection"><div><button class="btn btn-primary">Сохранить</button> <button class="btn" formnovalidate name="clear" value="yes">Отключить и очистить</button></div>{{end}}

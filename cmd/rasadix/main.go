@@ -422,7 +422,11 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 		// сервер из консоли закрывается вместе с окном.
 		IsService: managedServer(),
 	}
-	closeEvents, err := app.StartEvents(config.DataDir())
+	if !demoMode {
+		stopNotifications := notify.StartChannels(database)
+		defer stopNotifications()
+	}
+	closeEvents, err := app.StartServerMode(config.DataDir())
 	if err != nil {
 		return winsvc.Permanent(fmt.Errorf("хранилище Events: %w", err))
 	}

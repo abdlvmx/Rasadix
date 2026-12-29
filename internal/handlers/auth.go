@@ -22,7 +22,11 @@ func (a *App) Root(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	if edition.Events && user.Role == "analyst" {
+	if edition.Enabled() && user.CanAnalyzeEvents() && a.mode != nil {
+		http.Redirect(w, r, "/events?tab=center", http.StatusFound)
+		return
+	}
+	if edition.Enabled() && user.Role == "analyst" {
 		http.Redirect(w, r, "/events", http.StatusFound)
 		return
 	}
@@ -67,7 +71,7 @@ func (a *App) Login(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	var hash string
 	err := a.DB.QueryRow(
-		"SELECT id, password_hash FROM users WHERE username=? AND is_active=1", username).Scan(&id, &hash)
+		"SELECT id, password_hash FROM users WHERE username=? AND is_active=1 AND (? OR role<>'analyst')", username, edition.Enabled()).Scan(&id, &hash)
 	// Пароль сверяем всегда, даже когда учётки нет: иначе быстрый отказ выдавал
 	// бы существующие логины — по времени ответа их можно перебрать.
 	ok := false
@@ -161,6 +165,16 @@ func (a *App) Setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if a.mode != nil && !a.Demo {
+		target := r.PostFormValue("mode")
+		if target == "" {
+			target = "siem"
+		}
+		if (target != "standard" && target != "siem") || a.switchMode(target) != nil {
+			http.Error(w, "Ошибка выбора режима", 503)
+			return
+		}
+	}
 	cfg := config.Load()
 	cfg.OrganizationName = orgName
 	_ = config.Save(cfg)
@@ -181,7 +195,7 @@ func (a *App) Setup(w http.ResponseWriter, r *http.Request) {
 	token, _ := auth.CreateSession(a.DB, id)
 	auth.LogAction(a.DB, id, "initial_setup", orgName, "")
 	setSessionCookie(w, token, r)
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, a.loginDestination(id), http.StatusSeeOther)
 }
 
 // Logout — POST /logout. Именно POST: по GET выход дёргался любой картинкой

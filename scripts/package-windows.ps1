@@ -5,14 +5,14 @@ param(
     [string] $Version,
 
     [ValidateSet('standard', 'events')]
-    [string] $Edition = 'standard',
+    [string] $Edition = 'events',
 
     [string] $DistDir = (Join-Path $PSScriptRoot '..\dist'),
     [string] $InstructionPath = (Join-Path $PSScriptRoot '..\docs\windows-first-start.txt')
 )
 
 $ErrorActionPreference = 'Stop'
-# The old default command (-Version only) still packages standard. Prefer the
+# Default to the switchable SIEM package. Prefer the
 # helper's edition directory, retaining compatibility with the old flat dist.
 if (-not $PSBoundParameters.ContainsKey('DistDir')) {
     $editionDir = Join-Path $DistDir $Edition
@@ -24,7 +24,7 @@ $distPath = (Resolve-Path -LiteralPath $DistDir).ProviderPath
 $instruction = (Resolve-Path -LiteralPath $InstructionPath).ProviderPath
 $binaryNames = @('rasadix.exe', 'agent.exe')
 $archiveName = if ($Edition -eq 'events') { 'Rasadix-Events-Windows-x64.zip' } else { 'Rasadix-Windows-x64.zip' }
-$productName = if ($Edition -eq 'events') { 'Rasadix Events' } else { 'Rasadix' }
+$productName = if ($Edition -eq 'events') { 'Rasadix SIEM' } else { 'Rasadix' }
 
 function Invoke-BinaryProbe([string] $BinaryPath, [string] $Argument) {
     $name = [System.IO.Path]::GetFileName($BinaryPath)
@@ -119,11 +119,11 @@ try {
     $startText = [System.IO.File]::ReadAllText($instruction)
     if ($Edition -eq 'events') {
         $eventsIntro = @'
-Rasadix Events — редакция с событиями Windows
+Rasadix SIEM — безопасность и управление сетью
 ============================================
-Сервер, встроенный агент и agent.exe в этом комплекте относятся к Events.
+Режим SIEM или Standard выбирается при установке и в настройках сервера.
 Сбор событий выключен по умолчанию. Настройте HTTPS и явно включите сбор
-для выбранных ПК в разделе «События ОС» → «Сбор». Для смены редакции агента
+для выбранных ПК в разделе «Безопасность» → «Сбор данных». Для смены редакции агента
 нужна переустановка; обычное самообновление редакцию не меняет.
 По новым событиям создаются карточки: серии неудачных входов, очистка журнала
 и установка службы. Откройте карточку, проверьте события, назначьте

@@ -1,4 +1,4 @@
-//go:build securityevents && linux
+//go:build !standard && linux
 
 package eventlog
 

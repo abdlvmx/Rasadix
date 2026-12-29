@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -28,7 +28,7 @@ func profileChannel(profile, channel string) bool {
 }
 
 func ValidChannel(channel string) bool {
-	return profileChannel("security", channel) || profileChannel("linux_all", channel)
+	return profileChannel("security", channel) || profileChannel("linux_extended", channel) || channel == "Agent"
 }
 
 func ValidProfile(profile string) bool {
@@ -44,36 +44,17 @@ func validEventTime(stamp, now time.Time) bool {
 // EqualFold mirrors the reader's provider-name comparison, without permitting
 // substring matches or collecting any additional provider/ID combination.
 func eventFields(event Event) (map[string]bool, bool) {
-	names := []string{}
-	provider := ""
 	if spec, ok := eventlog.LinuxSpec(event.EventID); ok {
+		if event.EventID == eventlog.PrivilegedGroupAdded && event.Fields["Group"] == "" {
+			return nil, false
+		}
 		if spec.Channel != event.Channel || spec.Provider != event.Provider || event.Version != 1 || !eventlog.ValidLinuxFields(event.Channel, event.Fields) {
 			return nil, false
 		}
 		return spec.Fields, true
 	}
-	switch event.Channel {
-	case "System":
-		switch event.EventID {
-		case 7045:
-			provider = "Service Control Manager"
-			names = []string{"ServiceName", "ServiceType", "StartType"}
-		case 6005, 6006, 6008:
-			provider = "EventLog"
-		case 104:
-			provider = "Microsoft-Windows-Eventlog"
-			names = []string{"Channel"}
-		}
-	case "Security":
-		switch event.EventID {
-		case 4625:
-			provider = "Microsoft-Windows-Security-Auditing"
-			names = []string{"TargetUserName", "TargetDomainName", "IpAddress", "LogonType", "Status", "SubStatus", "FailureReason"}
-		case 1102:
-			provider = "Microsoft-Windows-Eventlog"
-		}
-	}
-	if provider == "" || !strings.EqualFold(provider, event.Provider) {
+	names, ok := eventlog.WindowsFields(event.Channel, event.Provider, event.EventID, true)
+	if !ok || !eventlog.SelectedWindowsFields(event.EventID, event.Fields) {
 		return nil, false
 	}
 	allowed := make(map[string]bool, len(names))
@@ -104,7 +85,7 @@ func validateEvent(event Event, now time.Time) error {
 }
 
 func validateChannels(channels []ChannelStatus) error {
-	if len(channels) > 4 {
+	if len(channels) > 7 {
 		return ErrInvalid
 	}
 	seen := map[string]bool{}
@@ -127,7 +108,7 @@ func validateStatus(status Status, now time.Time) error {
 		return ErrInvalid
 	}
 	switch status.State {
-	case "", "disabled", "pending", "collecting", "paused", "error":
+	case "", "disabled", "pending", "stopping", "collecting", "paused", "error":
 	default:
 		return ErrInvalid
 	}
@@ -142,7 +123,7 @@ func validateStatus(status Status, now time.Time) error {
 }
 
 func validateBatch(batch Batch, now time.Time) ([]byte, error) {
-	if !validHexID(batch.ID) || !validHexID(batch.Generation) || len(batch.Events) > MaxBatchEvents || len(batch.Gaps) > 4 || validateChannels(batch.Health) != nil {
+	if !validHexID(batch.ID) || !validHexID(batch.Generation) || len(batch.Events) > MaxBatchEvents || len(batch.Gaps) > 7 || validateChannels(batch.Health) != nil {
 		return nil, ErrInvalid
 	}
 	for _, event := range batch.Events {

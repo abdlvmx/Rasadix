@@ -12,10 +12,10 @@ func agentCapabilities() []string {
 		caps = append(caps, "unix_inventory_v1")
 	}
 	if edition.Events && runtime.GOOS == "windows" {
-		caps = append(caps, "security_events_v1")
+		caps = append(caps, "security_events_v1", "windows_extended_v1")
 	}
 	if edition.Events && runtime.GOOS == "linux" {
-		caps = append(caps, "linux_events_v1")
+		caps = append(caps, "linux_events_v1", "linux_integrity_v1")
 	}
 	return caps
 }

@@ -152,6 +152,19 @@ func Seed(d *sql.DB) error {
 		}
 	}
 
+	// Локальный пример панели портов без сетевого опроса.
+	swID := s.id(s.exec(`INSERT INTO snmp_devices(name,ip,kind,enabled,last_status,last_poll) VALUES('SW-CORE','192.168.1.2','switch',0,'up',datetime('now'))`))
+	for i := 1; i <= 52; i++ {
+		oper, in, out := 1, i*37%97, i*19%68
+		if i%4 == 0 {
+			oper, in, out = 2, 0, 0
+		}
+		speed := int64(1000000000)
+		if i > 48 {
+			speed *= 10
+		}
+		s.exec(`INSERT INTO snmp_ports(snmp_device_id,if_index,name,oper,in_rate_bps,out_rate_bps,speed,updated_at) VALUES(?,?,?,?,?,?,?,datetime('now'))`, swID, i, fmt.Sprintf("Gi0/%d", i), oper, int64(in)*speed/100, int64(out)*speed/100, speed)
+	}
 	for _, c := range []struct {
 		name, typ, target, status string
 		lat                       int

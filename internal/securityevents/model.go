@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 // Package securityevents implements the optional observation-only Events module.
 package securityevents
@@ -6,12 +6,14 @@ package securityevents
 import "time"
 
 const (
-	LinuxCapability = "linux_events_v1"
-	Capability      = "security_events_v1"
-	MaxBatchEvents  = 200
-	MaxBatchBytes   = 256 << 10
-	MaxQueueBytes   = 32 << 20
-	RetentionDays   = 7
+	WindowsExtendedCapability = "windows_extended_v1"
+	LinuxIntegrityCapability  = "linux_integrity_v1"
+	LinuxCapability           = "linux_events_v1"
+	Capability                = "security_events_v1"
+	MaxBatchEvents            = 200
+	MaxBatchBytes             = 256 << 10
+	MaxQueueBytes             = 32 << 20
+	RetentionDays             = 7
 )
 
 type Policy struct {

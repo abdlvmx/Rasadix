@@ -1,0 +1,47 @@
+{{define "title"}}Active Directory и LDAP{{end}}
+{{define "content"}}
+<div class="topbar"><h1>Active Directory и LDAP</h1>
+<form method="post"><button class="btn btn-primary" name="action" value="preview" {{if or .Demo (not .Ready)}}disabled{{end}}>Проверить и показать изменения</button></form></div>
+<div class="content rd directory">
+<nav class="rd-tabs"><a href="/settings?tab=integrations">← Интеграции</a><a href="/settings/directory" aria-current="true">Каталог</a><a href="/employees">Сотрудники</a><a href="/users">Учётные записи</a><a href="/audit">Журнал действий</a></nav>
+{{if .Message}}<section role="status">{{.Message}}</section>{{end}}
+{{if .Problem}}<section role="alert">{{.Problem}}</section>{{end}}
+{{with .Plan}}
+<div class="rd-four">
+<section>Сотрудники <svg class="ico"><use href="#i-people"/></svg><strong>{{len .Rows}}</strong>Новых · {{.New}}　Обновлений · {{.Updated}}</section>
+<section>Новые подразделения <svg class="ico"><use href="#i-map"/></svg><strong>{{.Departments}}</strong>Из отдела или OU</section>
+<section>Новые учётные записи <svg class="ico"><use href="#i-lock"/></svg><strong>{{.Accounts}}</strong>Без доступа до активации</section>
+<section>Пропущено <svg class="ico"><use href="#i-warning"/></svg><strong>{{.Skipped}}</strong>Конфликты и неполные данные</section>
+</div>{{end}}
+<div class="dir-work">
+<section>
+<div class="rd-line"><h2>Подключение</h2>{{if .Demo}}Демо{{else if .Ready}}Сохранено{{else}}Не настроено{{end}}</div>
+<form method="post" autocomplete="off">
+<fieldset {{if .Demo}}disabled{{end}}>
+<label>Тип каталога<select name="kind"><option value="ad">Active Directory</option><option value="ldap" {{if eq .Config.Kind "ldap"}}selected{{end}}>LDAP · inetOrgPerson</option></select></label>
+<label>Сервер LDAPS<input name="url" required placeholder="ldaps://dc01.example.org:636" value="{{.Config.URL}}"></label>
+<label>Область поиска · Base DN<input name="base" required placeholder="OU=Staff,DC=example,DC=org" value="{{.Config.Base}}"></label>
+<label>Служебная учётная запись<input name="bind" required placeholder="Bind DN или UPN" value="{{.Config.Bind}}"></label>
+<label>Пароль<input type="password" name="password" autocomplete="new-password" placeholder="{{if .Ready}}Оставьте пустым для сохранения{{else}}Пароль для чтения каталога{{end}}"></label>
+<label class="dir-check"><input type="checkbox" name="accounts" {{if .Config.Accounts}}checked{{end}}>Создавать учётные записи Rasadix</label>
+<button name="action" value="save" class="btn btn-primary">Сохранить настройки</button>
+</fieldset></form>
+</section>
+<div class="dir-results">
+<section>
+<div class="rd-line"><h2>Предварительный просмотр</h2>{{if .Demo}}Пример данных{{else}}Ручная синхронизация{{end}}</div>
+{{with .Plan}}
+<div class="dir-table"><table><thead><tr><th>Сотрудник</th><th>Подразделение</th><th>Действие</th><th>Учётная запись</th></tr></thead><tbody>
+{{range .Rows}}<tr><td><strong>{{.Name}}</strong><div>{{.Login}} · {{or .Email "Нет почты"}}</div>{{if .Disabled}}<em>Отключён в каталоге</em>{{end}}</td><td>{{or .Dept "—"}}</td><td><span class="badge {{if or (eq .Action "Создать") (eq .Action "Обновить")}}badge-green{{else}}badge-gray{{end}}">{{.Action}}</span></td><td>{{.Account}}</td></tr>{{else}}<tr><td colspan="4">В этой области нет сотрудников.</td></tr>{{end}}
+</tbody></table></div>
+{{if .Rows}}<form method="post" class="rd-line"><input type="hidden" name="token" value="{{.Token}}"><span>{{if $.Demo}}Запись в деморежиме отключена{{else}}Пропущенные записи не изменятся{{end}}</span><button class="btn btn-primary" name="action" value="apply" {{if $.Demo}}disabled{{end}}>Применить изменения</button></form>{{end}}
+{{else}}
+<p>Сохраните подключение и нажмите «Проверить и показать изменения». В таблице появятся сотрудники, отделы и конфликты. До подтверждения данные каталога не записываются.</p>
+{{end}}
+</section>
+<section><h2>Правила синхронизации</h2>
+<p><strong>Сотрудники.</strong> Сопоставление по objectGUID или entryUUID. Обновляются ФИО, должность, почта, телефон, отдел и активность. Отдел берётся из department или OU.</p>
+<p><strong>Доступ.</strong> Новые пользователи получают роль наблюдателя без групп устройств. Для входа задайте локальный пароль в разделе «Учётные записи». Снятие флажка прекращает создание новых пользователей, существующие связи сохраняются.</p>
+<p><strong>Блокировка.</strong> Явная блокировка в каталоге отключает связанную запись при синхронизации. Отсутствие в выборке не удаляет сотрудника и не отзывает доступ. Повторное включение — вручную.</p>
+</section></div></div></div>
+{{end}}

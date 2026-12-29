@@ -15,18 +15,81 @@
   .bulk-review-list li { padding: 9px 0; border-bottom: 1px solid var(--border); }
   .bulk-review-list strong, .bulk-review-list span { display: block; }
   .bulk-review-list span { font-size: var(--fs-sm); color: var(--muted); }
-  .device-name { font-weight: 600; white-space: nowrap; }
+  .device-name { font-size:var(--fs-md); font-weight: 500; white-space: nowrap; }
   .dev-link { color: var(--accent); text-decoration: none; }
   .dev-link:hover { text-decoration: underline; }
-  /* Адрес и MAC — одна строка. При переносе ячейка становилась трёхстрочной
-     и тянула вверх всю строку таблицы. */
   .device-meta { color: var(--muted); font-size: var(--fs-xs); margin-top: 1px; white-space: nowrap; }
   .inv-line { color: var(--muted); font-size: 12px; line-height: 1.5; }
-  .chart-legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 10px 0; }
-  .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
-  .range button { border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-    padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: 7px; margin-left: 4px; }
-  .range button.on { background: var(--accent-soft); color: var(--accent-hov); border-color: transparent; }
+  .topbar { flex-wrap: wrap; align-items: center; }
+  .topbar .flex { flex-wrap: wrap; }
+  .inventory .row-actions .btn { padding-inline:7px; }
+  .main .btn-primary { color: var(--surface); }
+  #device-filters { margin-bottom: 12px; }
+  #device-filters input { flex: 2 1 270px; min-width: 0; }
+  #device-filters select { flex: 1 1 140px; min-width: 0; }
+  .list-summary { justify-content: space-between; margin: 0 0 10px; }
+  .inventory { padding: 0; overflow: hidden; }
+  .bulk-bar { margin: 12px; }
+  .inventory table { min-width: 0; }
+  .inventory :is(td,th) { padding-inline:8px; }
+  .inventory tr[data-status] { cursor: pointer; }
+  .inventory tr[data-status]:hover td, .inventory tr.previewing td { background: var(--accent-soft); }
+  .inventory tr.previewing td:first-child { box-shadow: inset 3px 0 var(--accent); }
+  .device-meta { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .device-name { display: flex; gap: 6px; align-items: center; }
+  .dev-link { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .inv-line { min-width: 100px; overflow-wrap: anywhere; }
+  .inventory .col-inventory .inv-line:not(.device-ports) { display:inline; }
+  .inventory .col-inventory .inv-line:not(.device-ports) + .inv-line:not(.device-ports) { margin-left:4px; }
+  .row-actions { min-width: 112px; }
+  @media (max-width: 1320px) {
+    .inventory .col-location, .inventory .col-inventory { display: none; }
+    .row-actions { min-width: 0; }
+  }
+  @media (max-width: 1100px) {
+    .inventory .col-owner, .inventory .col-seen { display: none; }
+  }
+  html:has(#device-preview[open]) { overflow: hidden; }
+  #device-preview {
+    position: fixed; inset: 0 0 0 auto; margin: 0; width: min(460px, 100%);
+    max-width: 100%; height: 100%; max-height: 100%; border: 0;
+    background: var(--surface); color: var(--text); box-shadow: -8px 0 36px #07162221;
+  }
+  #device-preview[open] { display: flex; flex-direction: column; }
+  #device-preview::backdrop { background: #05182652; }
+  #device-preview [hidden] { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    #device-preview[open] { animation: reveal-device .21s ease-out; }
+    @keyframes reveal-device { from { transform: translateX(100%); } }
+  }
+  .preview-head, .preview-identity, .preview-badges { display: flex; align-items: center; gap: 8px; }
+  .preview-head { padding: 14px 18px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .preview-head .icon-btn { font-size: 21px; color: var(--text); }
+  .preview-head .icon-btn:disabled { opacity: .35; cursor: default; }
+  #preview-position { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .preview-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 24px; overflow-wrap: anywhere; }
+  .preview-identity .ico { background: var(--accent-soft); color: var(--accent); padding: 10px; width: 44px; height: 44px; border-radius: 12px; }
+  .preview-identity h2 { font-size: var(--fs-xl); }
+  .preview-badges { flex-wrap: wrap; margin-top: 14px; }
+  .preview-body h3 { font-size: var(--fs-lg); font-weight:500; margin: 24px 0 8px; }
+  .preview-body dl { display: grid; grid-template-columns: 42% 1fr; }
+  .preview-body dt, .preview-body dd { padding: 9px 0; border-top: 1px solid var(--border); }
+  .preview-body dt { color: var(--muted); }
+  .preview-body dd { text-align: right; font-weight: 500; }
+  #preview-notes p { white-space: pre-wrap; }
+  #device-preview footer { padding: 16px 24px; border-top: 1px solid var(--border); }
+  #preview-link { width: 100%; justify-content: center; }
+  @media (max-width: 760px) {
+    #device-filters input { flex-basis: 100%; }
+    .inventory .secondary, .row-actions [data-preview] { display: none; }
+    .inventory td, .inventory th { padding: 10px 4px; }
+    .device-name, .device-meta { max-width: 31vw; }
+    .device-meta { white-space: normal; overflow-wrap: anywhere; }
+    .row-actions { gap: 2px; }
+    .inventory .row-actions .btn { padding: 5px; }
+    .preview-head { padding: 10px; gap: 4px; }
+    .preview-body { padding: 16px; }
+  }
 </style>
 {{end}}
 
@@ -105,7 +168,7 @@
     <span id="dev-count" role="status" aria-live="polite">Устройств: {{len .Devices}}</span>
     <button class="btn btn-ghost btn-sm" type="button" data-act="resetDeviceFilters">Сбросить фильтры</button>
   </div>
-  <div class="card">
+  <div class="card inventory">
     {{if .User.CanWrite}}
     <form method="post" action="/devices/bulk" id="bulk-form" class="bulk-bar" hidden
           data-act-submit="bulkConfirm">
@@ -138,8 +201,8 @@
         <thead>
           <tr>
             {{if .User.CanWrite}}<th style="width:28px"><input type="checkbox" id="dev-all" aria-label="Выбрать все видимые устройства" title="Выбрать все видимые" style="width:auto"></th>{{end}}
-            <th data-sort data-sort-key="ip" title="Сортировка по IP-адресу (по возрастанию / убыванию)">Хост / IP</th><th>Инвентарь</th><th>Владелец</th>
-            <th>Расположение</th><th data-sort data-sort-key="agent" title="Установлен ли агент на устройстве">Агент</th><th data-sort data-sort-key="status">Статус</th><th data-sort data-sort-key="seen" data-sort-type="text">Последний онлайн</th><th></th>
+            <th data-sort data-sort-key="ip" title="Сортировка по IP-адресу (по возрастанию / убыванию)">Хост / IP</th><th class="secondary col-inventory">Инвентарь</th><th class="secondary col-owner">Владелец</th>
+            <th class="secondary col-location">Расположение</th><th class="secondary" data-sort data-sort-key="agent" title="Установлен ли агент на устройстве">Агент</th><th data-sort data-sort-key="status">Статус</th><th class="secondary col-seen" data-sort data-sort-key="seen" data-sort-type="text">Последний онлайн</th><th></th>
           </tr>
         </thead>
         <tbody id="dev-body">
@@ -147,23 +210,28 @@
           <tr id="row-{{.ID}}" data-status="{{.Status}}" data-alert="{{if .Alert}}1{{else}}0{{end}}" data-agent="{{if .HasToken}}yes{{else}}no{{end}}">
             {{if $.User.CanWrite}}<td><input type="checkbox" class="dev-pick" value="{{.ID}}" aria-label="Выбрать {{.Hostname}}" style="width:auto"></td>{{end}}
             <td data-sort-val="{{.IP}}">
-              <div class="device-name"><a href="/devices/{{.ID}}" class="dev-link">{{.Hostname}}</a>{{if .Critical}} <span class="badge badge-amber" style="font-size:10px" title="критически важное — мониторинг доступности">★</span>{{end}}</div>
-              <div class="device-meta">{{if .IP}}{{.IP}}{{else}}—{{end}}{{if .MAC}} · {{.MAC}}{{end}}</div>
+              <span hidden class="device-data" data-ip="{{.IP}}" data-mac="{{.MAC}}" data-type="{{.DeviceType}}"
+                    data-model="{{.Manufacturer}} {{.Model}}" data-serial="{{.SerialNumber}}" data-location="{{.Location}}"
+                    data-os="{{if .OSType}}{{.OSType}}{{else if .OSGuess}}{{.OSGuess}} (по TTL){{end}}"
+                    data-owner="{{if .EmployeeName}}{{.EmployeeName}}{{else}}{{.OwnerName}}{{end}}"
+                    data-critical="{{.Critical}}" data-notes="{{.Notes}}"></span>
+              <div class="device-name"><a href="/devices/{{.ID}}" class="dev-link" aria-haspopup="dialog">{{.Hostname}}</a>{{if .Critical}} <span class="badge badge-amber" style="font-size:10px" title="критически важное — мониторинг доступности">★</span>{{end}}</div>
+              <div class="device-meta">{{if .IP}}{{.IP}}{{else}}—{{end}}{{if .MAC}} <span hidden>· {{.MAC}}</span>{{end}}</div>
             </td>
-            <td>
+            <td class="secondary col-inventory">
               <div>{{if .DeviceType}}{{.DeviceType}}{{else}}Устройство{{end}}</div>
               <div class="inv-line">{{.Manufacturer}} {{.Model}}</div>
               <div class="inv-line">{{if .OSType}}ОС: {{.OSType}}{{else if .OSGuess}}ОС: {{.OSGuess}} <span class="text-muted">(по TTL)</span>{{end}}</div>
               {{if .OpenPorts}}
-              <div class="inv-line">Порты:
+              <div class="inv-line device-ports">Порты:
                 {{range .OpenPorts}}{{if or (eq . 23) (eq . 445)}}<span class="badge badge-red" title="небезопасный порт">{{.}}</span>{{else}}<span class="badge badge-gray">{{.}}</span>{{end}} {{end}}
               </div>
               {{end}}
             </td>
             {{$owner := ""}}{{if .EmployeeName}}{{$owner = .EmployeeName}}{{else if .OwnerName}}{{$owner = .OwnerName}}{{end}}
-            <td class="cell-tight" title="{{$owner}}">{{if $owner}}{{$owner}}{{else}}—{{end}}</td>
-            <td class="cell-tight text-muted" title="{{.Location}}">{{if .Location}}{{.Location}}{{else}}—{{end}}</td>
-            <td id="agent-{{.ID}}" data-sort-val="{{if .HasToken}}1{{else}}0{{end}}">
+            <td class="cell-tight secondary col-owner" title="{{$owner}}">{{if $owner}}{{$owner}}{{else}}—{{end}}</td>
+            <td class="cell-tight secondary col-location text-muted" title="{{.Location}}">{{if .Location}}{{.Location}}{{else}}—{{end}}</td>
+            <td class="secondary" id="agent-{{.ID}}" data-sort-val="{{if .HasToken}}1{{else}}0{{end}}">
               {{if .HasToken}}<span class="badge badge-green" title="агент установлен и зарегистрирован">✓ агент</span>
               {{else}}<span class="text-muted">—</span>{{end}}
             </td>
@@ -172,10 +240,10 @@
               {{else if eq .Status "offline"}}<span class="badge badge-red">оффлайн</span>
               {{else}}<span class="badge badge-gray">неизвестно</span>{{end}}
             </td>
-            <td id="seen-{{.ID}}" data-sort-val="{{.LastSeenSort}}" class="text-muted" style="white-space:nowrap">{{if .LastSeen}}{{.LastSeen}}{{else}}—{{end}}</td>
+            <td id="seen-{{.ID}}" data-sort-val="{{.LastSeenSort}}" class="secondary col-seen text-muted" style="white-space:nowrap">{{if .LastSeen}}{{.LastSeen}}{{else}}—{{end}}</td>
             <td>
               <div class="row-actions">
-                <a class="btn btn-ghost btn-sm" href="/devices/{{.ID}}" title="Открыть страницу устройства">Открыть</a>
+                <a class="btn btn-ghost btn-sm" href="/devices/{{.ID}}" aria-haspopup="dialog" data-preview title="Быстрый просмотр">Обзор</a>
                 {{if $.User.CanWrite}}
                 {{if .IP}}<button class="btn btn-ghost btn-sm" data-act="ping" data-ip="{{.IP}}" data-id="{{.ID}}">Ping</button>{{end}}
                 {{if .IP}}<button class="btn btn-ghost btn-sm" data-act="ports" data-id="{{.ID}}">Порты</button>{{end}}
@@ -192,6 +260,46 @@
     <div id="dev-filter-empty" class="empty" hidden>По выбранным фильтрам устройства не найдены. Измените условия или сбросьте фильтры.</div>
   </div>
 </div>
+
+<dialog id="device-preview" aria-labelledby="preview-host">
+  <header class="preview-head">
+    <span>Устройство</span>
+    <span id="preview-position"></span>
+    <button class="icon-btn" type="button" id="preview-prev" aria-label="Предыдущее устройство">←</button>
+    <button class="icon-btn" type="button" id="preview-next" aria-label="Следующее устройство">→</button>
+    <form method="dialog"><button class="icon-btn" aria-label="Закрыть карточку" autofocus>×</button></form>
+  </header>
+  <div class="preview-body">
+    <div class="preview-identity">
+      <svg class="ico"><use href="#i-devices"/></svg>
+      <h2 id="preview-host" aria-live="polite"></h2>
+    </div>
+    <div class="preview-badges">
+      <span id="preview-status"></span>
+      <span id="preview-alert" class="badge badge-amber">Требует внимания</span>
+      <span id="preview-critical" class="badge badge-amber">Критически важное</span>
+    </div>
+    <h3>Подключение</h3>
+    <dl>
+      <dt>IP-адрес</dt><dd data-field="ip"></dd>
+      <dt>MAC-адрес</dt><dd data-field="mac"></dd>
+      <dt>Последняя связь</dt><dd id="preview-seen"></dd>
+      <dt>Агент</dt><dd id="preview-agent"></dd>
+      <dt>Открытые порты</dt><dd id="preview-ports"></dd>
+    </dl>
+    <h3>Инвентарь</h3>
+    <dl>
+      <dt>Тип</dt><dd data-field="type"></dd>
+      <dt>Модель</dt><dd data-field="model"></dd>
+      <dt>Серийный номер</dt><dd data-field="serial"></dd>
+      <dt>ОС</dt><dd data-field="os"></dd>
+      <dt>Владелец</dt><dd data-field="owner"></dd>
+      <dt>Расположение</dt><dd data-field="location"></dd>
+    </dl>
+    <section id="preview-notes"><h3>Заметки</h3><p data-field="notes"></p></section>
+  </div>
+  <footer><a class="btn btn-primary" id="preview-link">Открыть полную карточку →</a></footer>
+</dialog>
 
 <div class="modal-overlay" id="modal-add" data-modal-overlay="modal-add">
   <div class="modal modal-wide">

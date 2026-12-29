@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -97,4 +97,18 @@ func TestIncidentCenterAccessAndPresentation(t *testing.T) {
 	if strings.Contains(html, "<script>alert(1)</script>") || strings.Contains(html, "Правила и исключения</a>") {
 		t.Fatal("evidence or admin settings leaked")
 	}
+}
+
+func TestIncidentPlatformNarrowing(t *testing.T) {
+ now:=time.Now().UTC().Truncate(time.Millisecond)
+ rows:=[]securityevents.Incident{
+ {DeviceID:1,Platform:"linux",Severity:"high",Status:"new",ObservedAt:now,Source:"192.0.2.1"},
+ {DeviceID:2,Platform:"windows",Severity:"medium",Status:"new",ObservedAt:now,Source:"192.0.2.2"},
+ }
+ c,err:=buildCenter(url.Values{"platform":{"windows"}},0,now,rows,nil)
+ if err!=nil || c.Week!=1 || c.Total!=1 || c.High!=0 || c.Open!=1 || len(c.Hosts)!=1 || len(c.Rows)!=1 || len(c.Sources)!=1 || c.Sources[0].Label!="192.0.2.2" {t.Fatal(c,err)}
+ for _,link:=range []string{c.DayLink,c.WeekLink,c.RefreshLink,c.Hosts[0].Link,c.Sources[0].Link,c.Bars[0].Link,c.ResetLink,c.OpenLink,c.HighLink} {
+  if !strings.Contains(link,"platform=windows"){t.Fatal(link)}
+ }
+ if _,err=buildCenter(url.Values{"platform":{"unknown"}},0,now,rows,nil);err==nil{t.Fatal("unrecognized OS filter")}
 }

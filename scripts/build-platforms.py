@@ -35,9 +35,9 @@ def build(path, target, version, tag, overlay=None):
 
 
 def bundle(stage, target, version, edition):
-    tag = "securityevents" if edition == "events" else ""
+    tag = "securityevents" if edition == "events" else "standard"
     windows = target == "windows-amd64"
-    product = "Rasadix-Events" if tag else "Rasadix"
+    product = "Rasadix-Events" if edition == "events" else "Rasadix"
     work = stage / edition
     work.mkdir(exist_ok=True)
     win_agent = work / "agent.exe"
@@ -65,13 +65,15 @@ def bundle(stage, target, version, edition):
                                      (agent, "-edition", edition), (agent, "-version", version)):
             if subprocess.check_output([str(path), flag], text=True).strip() != expected:
                 raise RuntimeError(f"Incorrect {flag} for {path}")
+    if edition == "events":
+        shutil.copy2(ROOT / "docs/windows-events.md", dest / "windows-events.md")
     if windows:
         shutil.copy2(ROOT / "docs/windows-first-start.txt", dest / "START-HERE.txt")
     else:
         docs_url = "https://github.com/abdlvmx/Rasadix/blob/rasadix/start/docs/"
         guide = (ROOT / "docs/platforms.md").read_text(encoding="utf-8")
         guide = guide.replace("](docker.md)", f"]({docs_url}docker.md)")
-        if tag and target.startswith("linux-"):
+        if edition == "events" and target.startswith("linux-"):
             events = (ROOT / "docs/linux-events.md").read_text(encoding="utf-8")
             events = events.replace("](platforms.md#", "](START-HERE.md#")
             for page in ("https.md", "events.md", "ghcr.md"):

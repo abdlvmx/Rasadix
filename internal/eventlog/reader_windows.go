@@ -1,4 +1,4 @@
-//go:build securityevents && windows
+//go:build !standard && windows
 
 package eventlog
 
@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"syscall"
 	"unsafe"
 
@@ -200,11 +201,11 @@ func atTail(ctx context.Context, channel, reason string) (ReadResult, error) {
 // Later calls advance at most 1000 records and return at most 100 selected events.
 // All query handles stay on their creating OS thread, as EvtQuery requires.
 // A missing/reused bookmark resets at the current tail and reports a gap.
-func Read(ctx context.Context, channel string, cursor Cursor, limit int) (ReadResult, error) {
+func Read(ctx context.Context, profile, channel string, cursor Cursor, limit int) (ReadResult, error) {
 	if err := ctx.Err(); err != nil {
 		return ReadResult{}, err
 	}
-	if !validChannel(channel) {
+	if !validChannel(channel) || !SupportsProfile("windows", profile) || !slices.Contains(Channels(profile), channel) {
 		return ReadResult{}, errors.New("event channel is not allowed")
 	}
 	if limit < 1 || limit > maxBatch {
@@ -275,7 +276,7 @@ func Read(ctx context.Context, channel string, cursor Cursor, limit int) (ReadRe
 			closeEvent(event)
 			return ReadResult{}, renderErr
 		}
-		fp, selected, parseErr := parseEvent(raw, channel, cursor.StreamID)
+		fp, selected, parseErr := parseWindowsEvent(raw, channel, cursor.StreamID, profile == WindowsExtended)
 		if parseErr != nil {
 			closeEvent(event)
 			return ReadResult{}, parseErr

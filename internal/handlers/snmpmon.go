@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -457,7 +458,47 @@ func humanRate(bps int64) string {
 	}
 }
 
+type topologyPeer struct {
+	ID   int64
+	Name string
+}
+
+// Используем только явно подписанные связи единственного устройства с этим IP.
+func (a *App) portPeers(ip string) map[string][]topologyPeer {
+	if ip == "" {
+		return nil
+	}
+	rows, err := a.DB.Query(`SELECT DISTINCT lower(trim(l.port)),d.id,coalesce(nullif(d.hostname,''),d.ip_address,'')
+ FROM topology_links l JOIN devices d ON d.id=l.child_device_id
+ WHERE l.parent_device_id=(SELECT min(id) FROM devices WHERE ip_address=? HAVING count(*)=1)
+ AND trim(l.port)<>'' ORDER BY 3`, ip)
+	if err != nil {
+		log.Printf("portPeers: %v", err)
+		return nil
+	}
+	defer rows.Close()
+	peers := make(map[string][]topologyPeer)
+	for rows.Next() {
+		var port string
+		var peer topologyPeer
+		if err := rows.Scan(&port, &peer.ID, &peer.Name); err != nil {
+			log.Printf("portPeers: %v", err)
+			return nil
+		}
+		peers[port] = append(peers[port], peer)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("portPeers: %v", err)
+		return nil
+	}
+	return peers
+}
+
 type portRow struct {
+	Peers []topologyPeer
+	Index string
+	Load  float64
+
 	Name    string
 	Up      bool
 	InRate  string
@@ -466,13 +507,17 @@ type portRow struct {
 }
 
 type snmpPortsData struct {
-	User    *auth.User
-	Active  string
-	Device  string
-	IP      string
-	Rows    []portRow
-	UpCount int
-	Total   int
+	Fields             []string
+	Top                []portRow
+	Incoming, Outgoing string
+	Busy               int
+	User               *auth.User
+	Active             string
+	Device             string
+	IP                 string
+	Rows               []portRow
+	UpCount            int
+	Total              int
 }
 
 // SNMPPortsPage — GET /snmp/{id}/ports : статус и трафик портов устройства.
@@ -483,25 +528,36 @@ func (a *App) SNMPPortsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	data := snmpPortsData{User: user, Active: "snmp"}
+	data := snmpPortsData{Fields: []string{"Интерфейс", "Скорость", "Входящий", "Исходящий", "Загрузка"}, User: user, Active: "snmp"}
 	a.DB.QueryRow("SELECT COALESCE(name,''), COALESCE(ip,'') FROM snmp_devices WHERE id=?", id).Scan(&data.Device, &data.IP)
 	if data.Device == "" {
 		data.Device = data.IP
 	}
-	rows, err := a.DB.Query(`SELECT COALESCE(name,''), oper, in_rate_bps, out_rate_bps, speed
+	peers := a.portPeers(data.IP)
+	var incoming, outgoing int64
+	rows, err := a.DB.Query(`SELECT if_index,COALESCE(name,''), oper, in_rate_bps, out_rate_bps, speed
 		FROM snmp_ports WHERE snmp_device_id=? ORDER BY CAST(if_index AS INTEGER)`, id)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
-			var name string
+			var index, name string
 			var oper, inR, outR, speed int64
-			if rows.Scan(&name, &oper, &inR, &outR, &speed) != nil {
+			if rows.Scan(&index, &name, &oper, &inR, &outR, &speed) != nil {
 				continue
 			}
-			pr := portRow{Name: name, Up: oper == 1, InRate: humanRate(inR), OutRate: humanRate(outR), Speed: humanRate(speed)}
+			pr := portRow{Index: index, Load: -1, Name: name, Up: oper == 1, InRate: humanRate(inR), OutRate: humanRate(outR), Speed: humanRate(speed)}
 			data.Total++
 			if pr.Up {
 				data.UpCount++
+				incoming += inR
+				outgoing += outR
+				if speed > 0 {
+					pr.Load = 100 * float64(max(inR, outR)) / float64(speed)
+					if pr.Load >= 85 {
+						data.Busy++
+					}
+					data.Top = append(data.Top, pr)
+				}
 			}
 			data.Rows = append(data.Rows, pr)
 		}
@@ -509,6 +565,20 @@ func (a *App) SNMPPortsPage(w http.ResponseWriter, r *http.Request) {
 			log.Printf("SNMPPortsPage: %v", err)
 		}
 	}
+	counts := make(map[string]int)
+	for _, port := range data.Rows {
+		counts[strings.ToLower(strings.TrimSpace(port.Name))]++
+	}
+	for i, port := range data.Rows {
+		key := strings.ToLower(strings.TrimSpace(port.Name))
+		if counts[key] == 1 {
+			data.Rows[i].Peers = peers[key]
+		}
+	}
+	sort.SliceStable(data.Top, func(i, j int) bool { return data.Top[i].Load > data.Top[j].Load })
+	data.Top = data.Top[:min(5, len(data.Top))]
+	data.Incoming = humanRate(incoming)
+	data.Outgoing = humanRate(outgoing)
 	web.RenderPage(w, "snmp_ports", data)
 }
 

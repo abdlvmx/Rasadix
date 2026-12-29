@@ -23,6 +23,7 @@ import (
 type App struct {
 	DB     *sql.DB
 	Events eventsStore
+	mode   *serverMode
 	Ingest *ingest.Writer
 	// Allow — подсети, которым разрешён доступ. Нулевое значение означает
 	// «только локальные и частные сети», поэтому пустая конфигурация
@@ -146,6 +147,8 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("POST /device-groups/{id}/delete", a.deviceScoped((*App).DeleteDeviceGroup))
 
 	// Настройки
+	mux.HandleFunc("GET /settings/directory", a.deviceScoped((*App).DirectoryPage))
+	mux.HandleFunc("POST /settings/directory", a.deviceScoped((*App).DirectoryPage))
 	mux.HandleFunc("GET /settings", a.deviceScoped((*App).SettingsPage))
 	mux.HandleFunc("POST /settings/organization", a.deviceScoped((*App).UpdateOrganization))
 	mux.HandleFunc("POST /settings/agent-token/rotate", a.deviceScoped((*App).RotateAgentToken))
@@ -157,6 +160,7 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /enroll.ps1", a.deviceScoped((*App).EnrollScript))
 	mux.HandleFunc("GET /agent.exe", a.deviceScoped((*App).AgentBinary))
 	mux.HandleFunc("POST /settings/password", a.deviceScoped((*App).ChangePassword))
+	mux.HandleFunc("POST /settings/channels/{channel}", a.deviceScoped((*App).UpdateChannel))
 	mux.HandleFunc("POST /settings/notifications", a.deviceScoped((*App).UpdateNotifications))
 	mux.HandleFunc("POST /settings/notifications/test", a.deviceScoped((*App).TestNotification))
 	mux.HandleFunc("POST /settings/scan", a.deviceScoped((*App).UpdateScan))
@@ -177,6 +181,7 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /settings/enroll-code/{id}/installer", a.deviceScoped((*App).EnrollCodeInstaller))
 
 	// Мониторинг сервисов (HTTP/TCP/DNS/…)
+	mux.HandleFunc("GET /performance", a.deviceScoped((*App).PerformancePage))
 	mux.HandleFunc("GET /monitoring", a.deviceScoped((*App).ServiceMonitorPage))
 	mux.HandleFunc("POST /monitoring/add", a.deviceScoped((*App).AddServiceCheck))
 	mux.HandleFunc("POST /monitoring/{id}/toggle", a.deviceScoped((*App).ToggleServiceCheck))
@@ -277,7 +282,7 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /discovery", a.deviceScoped((*App).DiscoveryPage))
 	mux.HandleFunc("POST /discovery/{id}/action", a.deviceScoped((*App).DiscoveryAction))
 
-	return withRecover(a.withSecurity(mux))
+	return withRecover(a.withSecurity(a.modeHandler(mux)))
 }
 
 // agentDeviceIDs возвращает id всех устройств с установленным агентом —

@@ -27,11 +27,13 @@
       input.value = '';
       list.innerHTML = '';
       items = []; active = -1;
-      hint.textContent = 'Устройства, сотрудники, программы, заявки';
+      render([]);
       input.focus();
     }
 
     function close() {
+      clearTimeout(timer);
+      seq++;
       box.classList.remove('on');
     }
 
@@ -42,6 +44,11 @@
     }
 
     function render(groups) {
+      const q = input.value.trim().toLocaleLowerCase();
+      const links = Array.from(document.querySelectorAll('#navigation a[title]'))
+        .filter(a => a.title.toLocaleLowerCase().includes(q))
+        .slice(0, 9).map(a => ({label:a.title, href:a.href}));
+      if (links.length) groups.unshift({title:'Перейти в раздел', items:links});
       list.innerHTML = '';
       items = []; active = -1;
       if (!groups.length) {
@@ -70,13 +77,12 @@
     let timer = null;
     input.addEventListener('input', () => {
       clearTimeout(timer);
+      seq++;
       const q = input.value.trim();
-      if (q.length < 2) {
-        list.innerHTML = '';
-        items = []; active = -1;
-        hint.textContent = 'Введите хотя бы два символа';
-        return;
-      }
+      // Show matching commands synchronously so Enter cannot open an old result.
+      render([]);
+      if (q.length < 2) return;
+      if (!items.length) hint.textContent = 'Идёт поиск…';
       // ждём паузу в наборе: иначе на каждую букву уходит запрос
       timer = setTimeout(async () => {
         const mine = ++seq;
@@ -113,7 +119,6 @@
     // клик мимо окна закрывает поиск
     box.addEventListener('click', e => { if (e.target === box) close(); });
 
-    const opener = document.getElementById('gsearch-open');
-    if (opener) opener.addEventListener('click', open);
+    document.querySelectorAll('#gsearch-open,.nav-search').forEach(button => button.addEventListener('click', open));
   }
 })();

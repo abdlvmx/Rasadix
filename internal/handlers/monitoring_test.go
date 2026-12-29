@@ -170,3 +170,23 @@ func TestAllDailySeriesIsChronological(t *testing.T) {
 		}
 	}
 }
+
+func TestMonitorHourlyAvailability(t *testing.T) {
+	a := newTestApp(t)
+	cookie := sessionFor(t, a, "availability", "admin")
+	if _, err := a.DB.Exec(`INSERT INTO service_checks(name,type,target) VALUES('Office','https','example.org');
+ INSERT INTO service_check_history(check_id,up,latency_ms,ts)
+ SELECT id, 1, 25, datetime('now','-2 hours') FROM service_checks WHERE name='Office'
+ UNION ALL SELECT id, 0, 0, datetime('now','-2 hours') FROM service_checks WHERE name='Office'
+ UNION ALL SELECT id, 0, 0, datetime('now','-25 hours') FROM service_checks WHERE name='Office'`); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/monitoring", nil)
+	r.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	a.ServiceMonitorPage(w, r)
+	body := w.Body.String()
+	if w.Code != 200 || !strings.Contains(body, "50% из 2 проверок") || strings.Count(body, `title="Нет измерений"`) != 23 {
+		t.Fatalf("ожидался один час с доступностью 50%% и 23 без измерений, HTTP %d", w.Code)
+	}
+}

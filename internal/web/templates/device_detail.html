@@ -29,22 +29,37 @@
       box-sizing: border-box; }
   }
   .tabs2 { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
-  .tabs2 button { border: none; background: none; padding: 10px 16px; font-size: 13.5px; font-weight: 650;
+  .tabs2 button { border: none; background: none; padding: 10px 14px; font-size: var(--fs-md); font-weight: 500;
     color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .12s; }
   .tabs2 button:hover { color: var(--text); }
   .tabs2 button.on { color: var(--accent); border-bottom-color: var(--accent); }
   .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 30px; }
   .info-item .k { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
   .info-item .v { font-size: 14px; font-weight: 600; word-break: break-word; }
-  .sec-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase;
-    letter-spacing: .04em; margin: 22px 0 12px; }
+  .sec-title { font-size: var(--fs-lg); font-weight: 500; color: var(--text); margin: 22px 0 12px; }
   .dd-search { min-width: 200px; flex: 0 1 300px; padding: 8px 12px; border: 1px solid var(--border);
-    border-radius: 10px; background: var(--bg); color: var(--text); font-size: 13px; }
+    border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 13px; }
   .dd-search:focus { outline: none; border-color: var(--accent); }
   .pane-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .pane-head .count-badge { font-size: 12px; font-weight: 650; color: var(--accent);
+  .pane-head .count-badge { font-size: 12px; font-weight: 600; color: var(--accent);
     background: var(--accent-soft); padding: 2px 9px; border-radius: 999px; }
   .pane-head .dd-search { margin-left: auto; }
+  .dd-overview { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr); gap:16px; }
+  .dd-overview .stats-grid, .dd-hardware { grid-column:1/-1; margin:0; }
+  .dd-overview .stats-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .dd-overview:has(#pane-overview[hidden]) :is(.stats-grid,.dd-hardware) { display:none; }
+  .dd-overview:has(#pane-overview[hidden]) #pane-metrics { grid-column:1/-1; }
+  .dd-overview .tab-pane > .card { height:100%; }
+  .dd-hardware .sec-title:first-child { margin-top:0; }
+  #pane-overview .info-grid { display:flex; flex-direction:column; gap:11px; }
+  #pane-overview .info-item { display:grid; grid-template-columns:38% 1fr; gap:8px; }
+  #pane-overview .info-item .v { font-size:var(--fs-sm); }
+  @media(max-width:1100px) {
+    .dd-overview { grid-template-columns:minmax(0,1fr); }
+    .dd-overview .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  .chart-legend { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:10px; font-size:var(--fs-sm); }
+  .chart-legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; }
 </style>
 {{end}}
 
@@ -61,6 +76,7 @@
     </h1>
     <div class="sub dd-sub"><a href="/devices">← Все устройства</a> · {{if .Device.IP}}{{.Device.IP}}{{else}}без IP{{end}}{{if .Device.DeviceType}} · {{.Device.DeviceType}}{{end}}</div>
   </div>
+  {{if and (eventsEnabled) .User.CanAnalyzeEvents}}<a class="btn btn-ghost" href="/events/operations?view=asset&amp;device={{.Device.ID}}"><svg class="ico ico-sm"><use href="#i-shield"/></svg> Риск устройства</a>{{end}}
   {{if .User.CanWrite}}
   <div class="hdr-actions">
     {{if .Device.IP}}<a class="btn btn-ghost" href="/devices/{{.Device.ID}}/rdp" title="Скачать .rdp для подключения"><svg class="ico ico-sm"><use href="#i-devices"/></svg> RDP</a>{{end}}
@@ -113,10 +129,33 @@
     <button data-tab="tasks">Действия</button>
   </div>
 
-  <!-- ОБЗОР -->
+  <div class="dd-overview">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Процессор</div><div class="stat-value" id="last-cpu">—</div></div>
+      <div class="stat-card"><div class="stat-label">Память</div><div class="stat-value" id="last-ram">—</div></div>
+      <div class="stat-card"><div class="stat-label">Диск</div><div class="stat-value" id="last-disk">—</div></div>
+      <div class="stat-card"><div class="stat-label">Агент</div><div class="card-title">{{if .Device.HasToken}}Установлен{{else}}Нет токена{{end}}</div></div>
+    </div>
+  <!-- НАГРУЗКА -->
+  <div class="tab-pane" id="pane-metrics">
+    <div class="card">
+      <div class="pane-head">
+        <span class="card-title">Нагрузка CPU / RAM / Disk</span>
+        <div class="range" id="dd-range" style="margin-left:auto">
+          <button data-h="6">6ч</button><button data-h="24" class="on">24ч</button><button data-h="168">7д</button><button data-h="720">30д</button>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <span><i style="background:var(--accent)"></i>CPU</span><span><i style="background:var(--violet)"></i>RAM</span><span><i style="background:var(--amber)"></i>Диск</span>
+      </div>
+      <canvas id="dd-canvas" class="chart-canvas"></canvas>
+      <div id="dd-canvas-empty" class="empty" style="display:none">Нет данных о нагрузке за период. Появятся после heartbeat агента.</div>
+    </div>
+  </div>
+
   <div class="tab-pane" id="pane-overview">
     <div class="card">
-      <div class="sec-title" style="margin-top:0">Идентификация</div>
+      <div class="sec-title" style="margin-top:0">Паспорт устройства</div>
       <div class="info-grid">
         <div class="info-item"><div class="k">Имя хоста</div><div class="v">{{.Device.Hostname}}</div></div>
         <div class="info-item"><div class="k">IP-адрес</div><div class="v">{{if .Device.IP}}{{.Device.IP}}{{else}}—{{end}}</div></div>
@@ -129,6 +168,9 @@
         <div class="info-item"><div class="k">Последний онлайн</div><div class="v" id="dd-seen">{{if .Device.LastSeen}}{{.Device.LastSeen}}{{else}}—{{end}}</div></div>
       </div>
 
+    </div>
+  </div>
+  <div class="card dd-hardware">
       <div class="sec-title">Оборудование</div>
       <div class="info-grid">
         <div class="info-item"><div class="k">Процессор</div><div class="v">{{if .Device.CPUModel}}{{.Device.CPUModel}}{{else}}—{{end}}</div></div>
@@ -148,23 +190,6 @@
       <div class="sec-title">Заметки</div>
       <div style="white-space:pre-wrap">{{.Device.Notes}}</div>
       {{end}}
-    </div>
-  </div>
-
-  <!-- НАГРУЗКА -->
-  <div class="tab-pane" id="pane-metrics" hidden>
-    <div class="card">
-      <div class="pane-head">
-        <span class="card-title">Нагрузка CPU / RAM / Disk</span>
-        <div class="range" id="dd-range" style="margin-left:auto">
-          <button data-h="6">6ч</button><button data-h="24" class="on">24ч</button><button data-h="168">7д</button><button data-h="720">30д</button>
-        </div>
-      </div>
-      <div class="chart-legend">
-        <span><i style="background:#0d9488"></i>CPU</span><span><i style="background:#7c3aed"></i>RAM</span><span><i style="background:#d97706"></i>Disk</span>
-      </div>
-      <canvas id="dd-canvas" class="chart-canvas"></canvas>
-      <div id="dd-canvas-empty" class="empty" style="display:none">Нет данных о нагрузке за период. Появятся после heartbeat агента.</div>
     </div>
   </div>
 

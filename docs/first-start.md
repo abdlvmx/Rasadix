@@ -6,7 +6,7 @@ Rasadix помогает учитывать компьютеры, следить
 
 ## Скачать и открыть
 
-1. [Скачайте комплект для Windows](https://github.com/abdlvmx/NetAdmin/releases/latest).
+1. [Скачайте комплект для Windows](https://github.com/abdlvmx/Rasadix/releases/latest).
 2. Щёлкните ZIP правой кнопкой и выберите **«Извлечь всё»**.
 3. Откройте **rasadix.exe** двойным щелчком. Мастер откроется в браузере.
 

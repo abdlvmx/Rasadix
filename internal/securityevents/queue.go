@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -12,6 +12,9 @@ import (
 
 	_ "modernc.org/sqlite"
 )
+
+// Includes local integrity baselines as well as native journal bookmarks.
+const maxQueueStateBytes = 1 << 20
 
 type Cursor struct {
 	Bookmark string `json:"bookmark"`
@@ -64,7 +67,7 @@ func (q *Queue) State() (QueueState, error) {
 	if err != nil {
 		return s, err
 	}
-	if len(b) > 128<<10 || json.Unmarshal(b, &s) != nil {
+	if len(b) > maxQueueStateBytes || json.Unmarshal(b, &s) != nil {
 		return s, errors.New("повреждено состояние очереди Events")
 	}
 	if s.Cursors == nil {
@@ -84,7 +87,7 @@ func writeQueueState(ctx context.Context, tx *sql.Tx, s QueueState) error {
 	if err != nil {
 		return err
 	}
-	if len(b) > 128<<10 {
+	if len(b) > maxQueueStateBytes {
 		return errors.New("состояние Events превышает предел")
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO queue_state(id,payload)VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload`, b)

@@ -52,7 +52,7 @@
           <tr data-status="{{.Status}}">
             <td><b>{{if .IP}}{{.IP}}{{else}}—{{end}}</b></td>
             <td>{{if .Hostname}}{{.Hostname}}{{else}}<span class="text-muted">без имени</span>{{end}}
-              {{if .Vendor}}<div class="text-muted" style="font-size:11.5px">{{.Vendor}}</div>{{end}}</td>
+              {{if .Vendor}}<div class="text-muted" style="font-size:var(--fs-xs)">{{.Vendor}}</div>{{end}}</td>
             <td class="text-muted" style="word-break:break-all">{{.MAC}}</td>
             <td class="text-muted" style="white-space:nowrap">{{.FirstSeen}}</td>
             <td>

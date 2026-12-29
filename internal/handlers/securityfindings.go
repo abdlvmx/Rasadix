@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -35,7 +35,7 @@ type findingPageData struct {
 	Events   []eventsDisplayRow
 	Comments []securityevents.FindingComment
 	Admins   []findingAdmin
-	TicketID int64
+	incidentContext
 }
 
 func (a *App) findingAdmins(r *http.Request) ([]findingAdmin, error) {
@@ -124,7 +124,7 @@ func (a *App) loadRulesPanel(r *http.Request, data *eventsPageData, names map[in
 				row.RuleTitle = rule.Title
 			}
 		}
-		row.ScopeLabel = map[string]string{"account": "Учётная запись", "ip": "IP источника", "service": "Имя службы", "channel": "Канал"}[e.Scope]
+		row.ScopeLabel = map[string]string{"device": "Устройство", "member_sid": "SID участника", "group_sid": "SID группы", "group": "Группа", "path": "Путь файла", "account": "Учётная запись", "ip": "IP источника", "service": "Имя службы", "channel": "Канал"}[e.Scope]
 		data.Exceptions = append(data.Exceptions, row)
 	}
 	return nil
@@ -236,11 +236,10 @@ func (a *App) SecurityFindingPage(w http.ResponseWriter, r *http.Request) {
 			owner = admin.Name
 		}
 	}
-	data := findingPageData{User: u, Active: "securityevents", Demo: a.Demo, Finding: findingView(f.Finding, hostname, owner), Comments: f.Comments, Admins: admins}
-	if u.IsAdmin() {
-		if key, err := a.Events.TicketKey(r.Context(), id); err == nil {
-			_ = a.DB.QueryRowContext(r.Context(), `SELECT id FROM tickets WHERE code=?`, incidentCode(key)).Scan(&data.TicketID)
-		}
+	data := findingPageData{User: u, Active: "siem-findings", Demo: a.Demo, Finding: findingView(f.Finding, hostname, owner), Comments: f.Comments, Admins: admins}
+	if err = a.loadIncidentContext(r, &data); err != nil {
+		findingError(w, err)
+		return
 	}
 	for _, e := range f.Evidence {
 		data.Events = append(data.Events, eventsDisplayRow{StoredEvent: securityevents.StoredEvent{DeviceID: f.DeviceID, Event: e}, EventDescription: securityevents.DescribeEvent(e), Hostname: hostname})
@@ -329,11 +328,9 @@ func (a *App) UpdateSecurityRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rule := securityevents.Rule{ID: r.PathValue("id"), Enabled: r.FormValue("enabled") == "1", Threshold: threshold, WindowMinutes: window, Revision: revision}
-	if rule.Linux() {
-		rule.Units = r.FormValue("units")
-		rule.AutoTicket = r.FormValue("ticket") == "1"
-		rule.Email = r.FormValue("email") == "1"
-	}
+	rule.Units = r.FormValue("units")
+	rule.AutoTicket = r.FormValue("ticket") == "1"
+	rule.Email = r.FormValue("email") == "1"
 	if err = a.Events.SetRule(r.Context(), rule); err != nil {
 		findingError(w, err)
 		return

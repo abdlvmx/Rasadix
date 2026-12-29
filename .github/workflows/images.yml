@@ -115,5 +115,5 @@ jobs:
               docker buildx imagetools create -t "$IMAGE:$edition-$channel" "$IMAGE:$edition-$tag"
               echo "- \`$IMAGE:$edition-$channel\`" >> "$GITHUB_STEP_SUMMARY"
             done
-            docker buildx imagetools create -t "$IMAGE:$channel" "$IMAGE:standard-$tag"
+            docker buildx imagetools create -t "$IMAGE:$channel" "$IMAGE:events-$tag"
           fi

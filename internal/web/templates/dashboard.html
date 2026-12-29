@@ -2,20 +2,20 @@
 
 {{define "extra_head"}}
 <style>
-  .stats-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
-  .stat-card { display: flex; flex-direction: column; gap: 10px; }
-  .stat-top { display: flex; align-items: center; gap: 10px; }
-  /* Значок сводки — нейтральная плашка с контуром: цветные подложки под
-     каждым показателем давали четыре разных пятна в одном ряду. */
-  .stat-ic { width: 30px; height: 30px; border-radius: var(--radius-sm); display: flex;
-    align-items: center; justify-content: center; flex-shrink: 0;
-    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
-  .stat-top .stat-label { margin: 0; flex: 1; }
-  .stat-badge { font-size: var(--fs-xs); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-xs); }
-  .stat-badge.green { background: var(--green-soft); color: var(--green); }
-  .stat-value { font-size: 26px; font-weight: 750; letter-spacing: -0.5px; }
-  .stat-value.sm { font-size: 19px; }
-  .stat-of { font-size: 15px; color: var(--muted); font-weight: 600; }
+  .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat-card { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
+    align-content:space-between; gap:6px 12px; padding-block:14px; }
+  .stat-top { grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:6px; color:var(--text-2); }
+  .stat-top .ico { color:var(--muted); }
+  .stat-sub { margin:0; }
+  .availability { width:min(100%,94px); justify-self:end; color:var(--accent); }
+  .dash-actions,.device-actions,.resource-info { display:flex; align-items:center; gap:16px; }
+  .dash-actions,.resource-info { flex-wrap:wrap; }
+  .dash-actions .btn { min-width:170px; }
+  .issue-link { color:var(--muted); font-size:var(--fs-sm); }
+  .issue-link b { color:var(--amber); margin-left:4px; }
+  .resource-info span { flex:1; color:var(--muted); }
+  .resource-info b { display:block; font-size:var(--fs-num); color:var(--text); }
   a.stat-card { text-decoration: none; color: inherit; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
   a.stat-card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
   a.legend-item { text-decoration: none; color: inherit; cursor: pointer; border-radius: 8px;
@@ -23,14 +23,14 @@
   a.legend-item:hover { background: var(--accent-soft); }
   .sec-head { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase;
     letter-spacing: 0.5px; margin: 22px 0 12px; }
-  .score-good { color: var(--green); } .score-medium { color: #d97706; } .score-poor { color: var(--red); }
-  .bar-good { background: var(--green); } .bar-medium { background: #d97706; } .bar-poor { background: var(--red); }
+  .score-good { color: var(--green); } .score-medium { color: var(--amber); } .score-poor { color: var(--red); }
+  .bar-good { background: var(--green); } .bar-medium { background: var(--amber); } .bar-poor { background: var(--red); }
 
   /* Сводка проблем: группа по причине, внутри — сами проблемы с именем, сутью
      и давностью. Красная точка — то, что уже сломано, янтарная — то, что
      сломается, если не вмешаться. Строка ведёт на свой объект, а не в раздел:
      из раздела его ещё надо найти. */
-  .issue-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .issue-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .issue-group { border: 1px solid var(--border); border-radius: var(--radius-sm);
     background: var(--surface); overflow: hidden; }
   .issue-cause { display: flex; align-items: center; gap: 9px; padding: 9px 12px;
@@ -57,14 +57,8 @@
   .issues-stale { font-size: var(--fs-sm); color: var(--amber); }
   .updated { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 
-  .dash-row { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 16px; }
-  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
-  .tabs button { border: none; background: transparent; color: var(--muted); font-size: 13px;
-    font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
-  .tabs button.on { background: var(--accent-soft); color: var(--accent); }
-  .range button { border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-    padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: 7px; margin-left: 4px; }
-  .range button.on { background: var(--accent); color: #fff; border-color: transparent; }
+  .dash-row { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(310px, 1fr); gap: 16px; }
+
 
   .donut-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .legend { width: 100%; display: flex; flex-direction: column; gap: 9px; }
@@ -74,22 +68,38 @@
   .legend-item .lg-num { font-weight: 600; font-variant-numeric: tabular-nums; }
   .legend-item .lg-pct { color: var(--muted); width: 38px; text-align: right; }
 
-  .bar-row { margin-bottom: 14px; }
-  .bar-row:last-child { margin-bottom: 0; }
-  .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
-  .bar-head .host { font-weight: 600; }
-  .bar-head .val { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .bar-track { height: 7px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 6px; background: var(--accent); }
-  .bar-fill.warn { background: var(--amber); } .bar-fill.crit { background: var(--red); }
-
-  .act { display: grid; grid-template-columns: 32px 46px 1fr auto; align-items: center; gap: 11px;
-    padding: 9px 0; border-bottom: 1px solid var(--border); }
-  .act:last-child { border-bottom: none; }
-  .act-ic { width: 32px; height: 32px; border-radius: 9px; background: var(--surface-2);
-    display: flex; align-items: center; justify-content: center; font-size: 15px; }
-  .act-time { color: var(--muted); font-size: 12px; }
-  .act-cat { color: var(--muted); font-size: 12px; }
+  .fleet { padding:0; overflow:hidden; }
+  .fleet .card-header { margin:0; padding:14px 18px; }
+  .fleet th { background:var(--surface-2); }
+  .fleet .host { color:var(--text); font-size:var(--fs-md); font-weight:500; }
+  .fleet .text-muted { font-size:var(--fs-xs); }
+  .fleet :is(td,th):first-child { padding-left:var(--card-pad); }
+  .fleet .table-wrap { max-height:calc(34px + 4 * var(--row)); border-radius:0 0 var(--radius) var(--radius); }
+  .fleet th:first-child { width:22%; }
+  .fleet :is(td,th):last-child { padding-right:var(--card-pad); }
+  .fleet th:nth-child(3), .fleet th:nth-child(4) { width:16%; }
+  .fleet .seen { color:var(--muted); white-space:nowrap; }
+  .fleet .device-actions { justify-content:space-between; }
+  .resource { display:flex; gap:12px; align-items:center; font-size:var(--fs-xs); white-space:nowrap; }
+  .samples { height:19px; display:flex; align-items:end; gap:2px; }
+  .samples i { background:var(--accent); width:3px; min-height:1px; }
+  .bar-track { width:76px; height:4px; background:var(--surface-3); border-radius:6px; overflow:hidden; }
+  .bar-fill { height:100%; background:var(--accent); }
+  .bar-fill.warn { background:var(--amber); } .bar-fill.crit { background:var(--red); }
+  .fleet .card-header a,.recent .card-header a { font-size:var(--fs-sm); font-weight:500; }
+  .analytics { min-width:0; }
+  .analytics .card { min-width:0; padding-block:14px; }
+  .analytics .card-header { margin-bottom:8px; }
+  .analytics :is(#range,#tabs) button { padding:3px 8px; min-height:23px; }
+  .analytics #range { margin-left:auto; }
+  .analytics #trends,.analytics #trends-empty { height:184px; }
+  .recent { max-height:252px; overflow:auto; }
+  .act { display:grid; grid-template-columns:16px minmax(0,1fr) auto; gap:9px; align-items:start;
+    padding:7px 0; font-size:var(--fs-sm); }
+  .act .ico { margin-top:2px; color:var(--muted); }
+  .act-text b { font-weight:500; }
+  .act-text .text-muted { font-size:var(--fs-xs); }
+  .act time { color:var(--muted); font-size:var(--fs-axis); }
 
   /* ===== Чек-лист первых шагов =====
      Пройденные шаги сворачиваются в строку, текущий раскрыт: список из пяти
@@ -107,7 +117,7 @@
     font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums;
     border: 1px solid var(--border-2); color: var(--muted); background: var(--surface); }
   .onb-step.is-done .onb-mark { background: var(--green-soft); border-color: var(--green); color: var(--green); }
-  .onb-step.is-now .onb-mark { background: var(--accent); border-color: transparent; color: #fff; }
+  .onb-step.is-now .onb-mark { background: var(--accent); border-color: transparent; color: var(--surface); }
   .onb-mark .ico { width: 13px; height: 13px; stroke-width: 2.5; }
   .onb-body { flex: 1; min-width: 0; }
   .onb-title { font-size: var(--fs-md); font-weight: 500; color: var(--muted); }
@@ -119,20 +129,60 @@
     background: var(--surface); border: 1px solid var(--border-2); border-radius: var(--radius-sm);
     padding: 7px 10px; color: var(--text); }
 
-  .pills { display: flex; gap: 6px; }
+  .pills:not([hidden]) { margin-bottom: 16px; flex-wrap: wrap; display: flex; gap: 6px; }
   .pills button { border: 1px solid var(--border); background: var(--surface); color: var(--muted);
     font-size: 12px; font-weight: 600; padding: 4px 11px; border-radius: 20px; cursor: pointer; }
-  .pills button.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .pills button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .topbar { align-items: center; max-width: 1540px; }
+  .card-header { flex-wrap: wrap; }
+  .dash-row { margin-top:var(--section-gap); }
+  .dash-side { display: grid; align-content: start; gap: 16px; }
+  .shortcuts a { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-weight: 500; }
+  .shortcuts a:first-of-type { margin-top: 6px; }
+  .shortcuts a + a { border-top: 1px solid var(--border); }
+  .shortcuts a::after { content: "→"; margin-left: auto; }
+  .shortcuts a:hover { text-decoration: underline; }
+  .issues-panel .card-header { justify-content: flex-start; }
+  .issues-total { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); }
+  .issue-cause { color: var(--amber); background: var(--amber-soft); }
+  .issue-group[data-level="critical"] .issue-cause { color: var(--red); background: var(--red-soft); }
+  .issue { padding-block: 11px; }
+
+  .activity-summary { color: var(--muted); margin-bottom: 10px; }
+  .act-text, .host { overflow-wrap: anywhere; }
+  .pills button[aria-pressed="true"] { border-color: var(--accent); }
+  .pills button { min-height: 32px; }
+  @media (max-width: 1060px) {
+    .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .dash-row { grid-template-columns: minmax(0, 1fr); }
+    .dash-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 680px) {
+    .stats-grid, .dash-side { grid-template-columns: minmax(0, 1fr); }
+    .stat-card { grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:12px; min-height:72px; }
+    .stat-top { grid-column:auto; }
+    .stat-top .ico { display:none; }
+    .dash-actions .btn { min-width:auto; }
+    .availability { display:none; }
+    .stat-sub { grid-column: 1 / -1; }
+    .stat-value { font-size: 21px; }
+    .stat-badge, .datechip { display: none; }
+
+    .issue { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; }
+    .issue-title { max-width: 100%; }
+    .issue-detail { grid-area: 2 / 1 / 3 / -1; white-space: normal; overflow-wrap: anywhere; }
+    .analytics #range { margin-left:0; }
+  }
 </style>
 {{end}}
 
 {{define "content"}}
 <div class="topbar">
-  <div>
-    <h1>Дашборд</h1>
-    <div class="sub">Состояние ИТ-инфраструктуры</div>
+  <h1>Обзор инфраструктуры</h1>
+  <div class="dash-actions">
+    <a class="issue-link" href="#issues">Требует внимания <b id="d-issues">{{.IssuesTotal}}</b></a>
+    {{if .User.CanManageFleet}}<a class="btn btn-primary" href="/devices#modal-add"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Добавить ПК</a>{{end}}
   </div>
-  <div class="datechip"><svg class="ico ico-sm"><use href="#i-calendar"/></svg> {{today}}</div>
 </div>
 
 <div class="content">
@@ -174,38 +224,91 @@
   {{end}}
 
   <div class="stats-grid">
-    <a href="/devices?status=online" class="stat-card" title="Показать устройства онлайн">
-      <div class="stat-top"><div class="stat-ic"><svg class="ico"><use href="#i-devices"/></svg></div><div class="stat-label">Устройства онлайн</div>
-        {{if .Stats.DevicesTotal}}<span class="stat-badge green" id="d-onpct">{{.Stats.DevicesOnlinePct}}%</span>{{end}}</div>
-      <div class="stat-value"><span id="d-online">{{.Stats.DevicesOnline}}</span> <span class="stat-of">/ <span id="d-total">{{.Stats.DevicesTotal}}</span></span></div>
-      <div class="stat-sub"><span id="d-offline">{{.Stats.DevicesOffline}}</span> оффлайн</div>
+    <a href="/devices?status=online" class="stat-card">
+      <div class="stat-top"><span>Устройства в сети</span><svg class="ico"><use href="#i-devices"/></svg></div>
+      <div class="stat-value" id="d-online">{{.Stats.DevicesOnline}}</div>
+      <div class="stat-sub">из <span id="d-total">{{.Stats.DevicesTotal}}</span></div>
     </a>
-    <a href="/devices?alerts=1" class="stat-card" title="Показать проблемные устройства">
-      <div class="stat-top"><div class="stat-ic"><svg class="ico"><use href="#i-warning"/></svg></div><div class="stat-label">Предупреждения</div></div>
-      <div class="stat-value {{if .Stats.AlertsTotal}}text-red{{end}}" id="d-alerts">{{.Stats.AlertsTotal}}</div>
-      <div class="stat-sub">offline, ресурс или heartbeat</div>
+    <a href="/tickets" class="stat-card">
+      <div class="stat-top"><span>Открытые заявки</span><svg class="ico"><use href="#i-ticket"/></svg></div>
+      <div class="stat-value">{{.Overview.Tickets}}</div>
+      <div class="stat-sub" {{if .Overview.Urgent}}style="color:var(--amber)"{{end}}>Срочных · {{.Overview.Urgent}}</div>
     </a>
-    <a href="/devices?agent=no" class="stat-card" title="Показать устройства без агента">
-      <div class="stat-top"><div class="stat-ic"><svg class="ico"><use href="#i-server"/></svg></div><div class="stat-label">Покрытие агентами</div>
-        {{if .Stats.DevicesTotal}}<span class="stat-badge {{if eq .Stats.DevicesNoAgent 0}}green{{end}}">{{.Stats.AgentCoveragePct}}%</span>{{end}}</div>
-      <div class="stat-value">{{.Stats.DevicesWithAgent}} <span class="stat-of">/ {{.Stats.DevicesTotal}}</span></div>
-      <div class="stat-sub">
-        {{if .Stats.DevicesNoAgent}}{{.Stats.DevicesNoAgent}} без агента{{else}}агент на всех устройствах{{end}}
-        {{if .Stats.DiscoveredNew}} · ещё {{.Stats.DiscoveredNew}} найдено в сети{{end}}</div>
+    <a href="/devices?agent=no" class="stat-card" title="Покрытие агентами · {{.Stats.AgentCoveragePct}}%. В сети за 15 минут. Показать устройства без агента">
+      <div class="stat-top"><span>Агенты на связи</span><svg class="ico"><use href="#i-shield"/></svg></div>
+      <div class="stat-value">{{.Overview.Reporting}}</div><div class="stat-sub">из {{.Stats.DevicesWithAgent}}</div>
     </a>
-    <div class="stat-card">
-      <div class="stat-top"><div class="stat-ic"><svg class="ico"><use href="#i-people"/></svg></div><div class="stat-label">Пользователи</div></div>
-      <div class="stat-value">{{.Stats.UsersTotal}}</div>
-      <div class="stat-sub">{{.Stats.UsersActive}} активных</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-top"><div class="stat-ic"><svg class="ico"><use href="#i-pulse"/></svg></div><div class="stat-label">Последний heartbeat</div></div>
-      <div class="stat-value sm">{{.LastHeartbeat}}</div>
-      <div class="stat-sub">обновление от агентов</div>
-    </div>
+    <a href="/monitoring" class="stat-card" title="Доля успешных проверок сервисов за последние 24 часа">
+      <div class="stat-top"><span>Доступность · 24 ч</span><svg class="ico"><use href="#i-trend"/></svg></div>
+      <div class="stat-value">{{if .Overview.Availability}}{{.Overview.Availability}}{{else}}—{{end}}</div>
+      {{if .Overview.Trend}}<svg class="availability" viewBox="-2 0 94 32" aria-hidden="true"><polyline points="{{.Overview.Trend}}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>{{end}}
+    </a>
   </div>
 
-  <div class="card" style="margin-top:16px">
+  {{if .TopDevices}}
+  <section class="card fleet">
+    <div class="card-header"><h2 class="card-title" title="В сети, по убыванию нагрузки на процессор">Устройства</h2><a href="/devices">Весь список →</a></div>
+    <div class="table-wrap" tabindex="0" aria-label="Устройства в сети по загрузке процессора">
+      <table>
+        <thead><tr><th>Устройство / IP</th><th>Статус</th><th>Отдел</th><th>Связь</th><th>CPU / RAM</th><th>Действия</th></tr></thead>
+        <tbody>{{range .TopDevices}}
+          <tr>
+            <td><a class="host" href="/devices/{{.ID}}">{{.Hostname}}</a><div class="text-muted">{{.IP}}</div></td>
+            <td><span class="badge badge-green"><i class="status-point"></i>Онлайн</span></td>
+            <td>{{if .Department}}{{.Department}}{{else}}—{{end}}</td>
+            <td class="seen" title="{{.SeenAt}}">{{if .Seen}}{{.Seen}}{{else}}—{{end}}</td>
+            <td><div class="resource" title="Диск · {{.Disk}}%">
+              <div class="samples" aria-hidden="true">{{range .Samples}}<i style="height:{{.}}%"></i>{{end}}</div>
+              <div>{{.CPU}}% / {{.RAM}}%<div class="bar-track"><div class="bar-fill {{.Class}}" style="width:{{.CPU}}%"></div></div></div>
+            </div></td>
+            <td><div class="device-actions"><a href="/devices/{{.ID}}">Открыть</a>
+              <button type="button" class="icon-btn" data-modal-open="resource-{{.ID}}" aria-label="Показатели {{.Hostname}}" title="Показатели устройства"><svg class="ico" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+            </div></td>
+          </tr>
+        {{end}}</tbody>
+      </table>
+    </div>
+  </section>
+  {{range .TopDevices}}
+  <div class="modal-overlay" id="resource-{{.ID}}" data-modal-overlay="resource-{{.ID}}">
+    <div class="modal"><h3>{{.Hostname}} · {{.IP}}</h3>
+      <div class="resource-info"><span>Процессор <b>{{.CPU}}%</b></span><span>Память <b>{{.RAM}}%</b></span><span>Диск <b>{{.Disk}}%</b></span></div>
+      <div class="modal-footer"><button class="btn btn-ghost" data-modal-close="resource-{{.ID}}">Закрыть</button><a class="btn btn-primary" href="/devices/{{.ID}}">Карточка устройства</a></div>
+    </div>
+  </div>
+  {{end}}
+  {{end}}
+
+  <div class="dash-row analytics">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Нагрузка на устройства</h2>
+        <div id="range" aria-label="Период">
+          <button data-h="6">6 ч</button><button data-h="24" class="on">24 ч</button><button data-h="168">7 д</button><button data-h="720">30 д</button>
+        </div>
+        <div id="tabs" aria-label="Показатель">
+          <button data-m="cpu" class="on">CPU</button><button data-m="ram">Память</button><button data-m="disk">Диск</button>
+        </div>
+      </div>
+      <canvas id="trends" class="chart-canvas"></canvas>
+      <div id="trends-empty" class="empty" style="display:none">Нет данных о нагрузке за период.</div>
+    </section>
+    <section class="card recent">
+      <div class="card-header"><h2 class="card-title">Журнал действий</h2>{{if .User.IsAdmin}}<a href="/audit">Все →</a>{{end}}</div>
+      {{range .Activity}}
+      <div class="act">
+        <svg class="ico ico-sm"><use href="#i-{{actionIcon .Action}}"/></svg>
+        <div class="act-text"><b>{{if eq .Action "login"}}Вход в систему{{else if eq .Action "logout"}}Выход из системы{{else if eq .Action "command_run"}}Запуск команды{{else}}{{.Action}}{{end}}</b>
+          <div class="text-muted">{{.Username}}{{if and .Target (ne .Target "session")}} · {{.Target}}{{end}}</div>
+        </div>
+        <time>{{.CreatedAt}}</time>
+      </div>
+      {{else}}<div class="empty">Действий пока нет.</div>{{end}}
+    </section>
+  </div>
+
+  <div class="dash-row overview">
+  <section class="card issues-panel" id="issues">
     <div class="card-header">
       <span class="card-title">Требует внимания</span>
       {{if .IssuesTotal}}<span class="issues-total">{{.IssuesTotal}}</span>{{end}}
@@ -214,9 +317,14 @@
       <span class="updated" id="dash-updated" title="Когда страница последний раз получала данные"></span>
     </div>
     {{if .Issues}}
+    <div class="pills" id="issue-filters" role="group" aria-label="Важность проблем" hidden>
+      <button data-level="all" aria-pressed="true">Все</button>
+      <button data-level="critical" aria-pressed="false">Критично</button>
+      <button data-level="warning" aria-pressed="false">Внимание</button>
+    </div>
     <div class="issue-groups">
       {{range .Issues}}
-      <div class="issue-group">
+      <div class="issue-group" data-level="{{if .Crit}}critical{{else}}warning{{end}}">
         <div class="issue-cause">
           <span class="issue-dot{{if .Crit}} crit{{end}}"></span>
           <span class="issue-cause-name">{{if .Crit}}Критично{{else}}Внимание{{end}} · {{.Cause}}</span>
@@ -233,24 +341,22 @@
       </div>
       {{end}}
     </div>
+    <div id="issues-empty" class="empty" role="status" hidden>Проблем с такой важностью нет.</div>
     {{else}}<div class="empty">Открытых проблем нет.</div>{{end}}
-  </div>
-
-  <div class="dash-row" style="margin-top:16px">
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Нагрузка по парку устройств</span>
-        <div class="range" id="range">
-          <button data-h="6">6ч</button><button data-h="24" class="on">24ч</button><button data-h="168">7д</button><button data-h="720">30д</button>
-        </div>
-      </div>
-      <div class="tabs" id="tabs">
-        <button data-m="cpu" class="on">CPU</button><button data-m="ram">RAM</button><button data-m="disk">Disk</button>
-      </div>
-      <canvas id="trends" class="chart-canvas"></canvas>
-      <div id="trends-empty" class="empty" style="display:none">Нет данных о нагрузке за период.</div>
-    </div>
-
+  </section>
+  <div class="dash-side">
+    <section class="card shortcuts">
+      <h2 class="card-title">Быстрые действия</h2>
+      <a href="/devices?alerts=1"><svg class="ico"><use href="#i-warning"/></svg>Предупреждения <b id="d-alerts">{{.Stats.AlertsTotal}}</b></a>
+      <a href="/devices?agent=no">Покрытие агентами · {{.Stats.AgentCoveragePct}}% · {{.Stats.DevicesNoAgent}} без агента</a>
+      <p class="activity-summary">Последний отчёт агента · {{.LastHeartbeat}}</p>
+      <p class="activity-summary">Пользователи · {{.Stats.UsersActive}} активных из {{.Stats.UsersTotal}}</p>
+      {{if not .User.DeviceRestricted}}
+      <a href="/discovery"><svg class="ico"><use href="#i-search"/></svg>Найти устройства в сети{{if .Stats.DiscoveredNew}} · {{.Stats.DiscoveredNew}}{{end}}</a>
+      <a href="/tickets"><svg class="ico"><use href="#i-ticket"/></svg>Открыть заявки</a>
+      {{end}}
+      <a href="/jobs"><svg class="ico"><use href="#i-list"/></svg>Проверить задания</a>
+    </section>
     <div class="card">
       <div class="card-header"><span class="card-title">Статус устройств</span></div>
       {{if .Stats.DevicesTotal}}
@@ -260,44 +366,21 @@
         </div>
         <div class="legend">
           <a class="legend-item" href="/devices?status=online"><span class="legend-dot" style="background:var(--green)"></span><span class="lg-name">Онлайн</span><span class="lg-num" id="d-lg-on">{{.Donut.Online}}</span><span class="lg-pct" id="d-lg-on-pct">{{.Donut.OnlinePct}}%</span></a>
-          <a class="legend-item" href="/devices?status=offline"><span class="legend-dot" style="background:var(--red)"></span><span class="lg-name">Оффлайн</span><span class="lg-num" id="d-lg-off">{{.Donut.Offline}}</span><span class="lg-pct" id="d-lg-off-pct">{{.Donut.OfflinePct}}%</span></a>
-          <a class="legend-item" href="/devices?status=unknown"><span class="legend-dot" style="background:#cdd6e4"></span><span class="lg-name">Неизвестно</span><span class="lg-num" id="d-lg-unk">{{.Donut.Unknown}}</span><span class="lg-pct" id="d-lg-unk-pct">{{.Donut.UnknownPct}}%</span></a>
+          <a class="legend-item" href="/devices?status=offline"><span class="legend-dot" style="background:var(--red)"></span><span class="lg-name">Вне сети</span><span class="lg-num" id="d-lg-off">{{.Donut.Offline}}</span><span class="lg-pct" id="d-lg-off-pct">{{.Donut.OfflinePct}}%</span></a>
+          <a class="legend-item" href="/devices?status=unknown"><span class="legend-dot" style="background:var(--border-2)"></span><span class="lg-name">Неизвестно</span><span class="lg-num" id="d-lg-unk">{{.Donut.Unknown}}</span><span class="lg-pct" id="d-lg-unk-pct">{{.Donut.UnknownPct}}%</span></a>
         </div>
       </div>
       {{else}}<div class="empty">Устройств пока нет.</div>{{end}}
     </div>
 
-    <div class="card">
-      <div class="card-header"><span class="card-title">Топ нагруженных</span></div>
-      {{if .TopDevices}}
-      {{range .TopDevices}}
-      <div class="bar-row">
-        <div class="bar-head"><span class="host">{{.Hostname}}</span><span class="val">CPU {{.CPU}}%</span></div>
-        <div class="bar-track"><div class="bar-fill {{.Class}}" style="width:{{.CPU}}%"></div></div>
-      </div>
-      {{end}}
-      {{else}}<div class="empty">Нет данных о нагрузке.</div>{{end}}
-    </div>
+  </div>
   </div>
 
-  <div class="dash-row" style="grid-template-columns:1fr;margin-top:16px">
-    <div class="card">
-      <div class="card-header"><span class="card-title">Активность действий</span></div>
-      {{range .Activity}}
-      <div class="act">
-        <div class="act-ic"><svg class="ico ico-sm"><use href="#i-{{actionIcon .Action}}"/></svg></div>
-        <div class="act-time">{{.CreatedAt}}</div>
-        <div class="act-text">{{.Action}}{{if .Target}} · {{.Target}}{{end}} <span class="text-muted" style="font-size:12px">({{.Username}})</span></div>
-        <div class="act-cat">{{actionCat .Action}}</div>
-      </div>
-      {{else}}
-      <div class="empty">Действий пока нет.</div>
-      {{end}}
-    </div>
-  </div>
+
 </div>
 {{end}}
 
 {{define "scripts"}}
+<script src="/static/fleet-chart.js" defer></script>
 <script src="/static/dashboard.js" defer></script>
 {{end}}

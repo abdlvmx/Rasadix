@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"rasadix/internal/eventlog"
 
 	_ "modernc.org/sqlite"
 )
@@ -95,6 +97,7 @@ func Open(path string) (*Store, error) {
 		return nil, errors.New("неподдерживаемый формат хранилища Events")
 	}
 	statements := []string{
+		sourceSchema,
 		"PRAGMA busy_timeout=3000",
 		"PRAGMA auto_vacuum=INCREMENTAL",
 		"PRAGMA journal_mode=WAL",
@@ -106,6 +109,7 @@ func Open(path string) (*Store, error) {
 		`CREATE TABLE IF NOT EXISTS events_registrations(device_id INTEGER PRIMARY KEY CHECK(device_id>0), current_hash TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS events_status(device_id INTEGER PRIMARY KEY CHECK(device_id>0), payload BLOB NOT NULL, last_received INTEGER NOT NULL DEFAULT 0)`,
 		`CREATE TABLE IF NOT EXISTS events_records(seq INTEGER PRIMARY KEY AUTOINCREMENT, device_id INTEGER NOT NULL, channel TEXT NOT NULL, stream_id TEXT NOT NULL, record_id TEXT NOT NULL, event_time INTEGER NOT NULL, received_at INTEGER NOT NULL, payload BLOB NOT NULL, payload_hash TEXT NOT NULL, UNIQUE(device_id,channel,stream_id,record_id))`,
+		chainSchema,
 		`CREATE INDEX IF NOT EXISTS events_records_received ON events_records(received_at,seq)`,
 		`CREATE INDEX IF NOT EXISTS events_records_time ON events_records(event_time,seq)`,
 		`CREATE INDEX IF NOT EXISTS events_records_device_time ON events_records(device_id,event_time,seq)`,
@@ -120,7 +124,19 @@ func Open(path string) (*Store, error) {
 			return nil, err
 		}
 	}
+	var hasNormalized bool
+	if err = db.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('external_events') WHERE name='normalized')`).Scan(&hasNormalized); err == nil && !hasNormalized {
+		_, err = db.Exec(`ALTER TABLE external_events ADD COLUMN normalized TEXT NOT NULL DEFAULT ''`)
+	}
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err = s.initFindings(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if _, err = db.Exec(explorerSchema + ";" + investigationSchema + ";" + operationsSchema + ";" + automationSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -299,6 +315,9 @@ func (s *Store) SetPolicy(ctx context.Context, deviceID int64, token string, ena
 		return p, err
 	}
 	if changed {
+		if err = clearAgentOutage(ctx, tx, deviceID); err != nil {
+			return p, err
+		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO events_delivery(device_id,generation,policy_at,last_poll,queue_since,loss_at)VALUES(?,?,?,0,0,0) ON CONFLICT(device_id)DO UPDATE SET generation=excluded.generation,policy_at=excluded.policy_at,last_poll=0,queue_since=0,loss_at=0`, deviceID, p.Generation, s.now().UTC().UnixMilli()); err != nil {
 			return p, err
 		}
@@ -405,7 +424,19 @@ func (s *Store) UpdateStatus(ctx context.Context, deviceID int64, token string, 
 	if err = writeStatus(ctx, tx, deviceID, previous); err != nil {
 		return err
 	}
-	if err = recordPoll(ctx, tx, deviceID, p, previous, oldDropped, s.now().UTC()); err != nil {
+	now := s.now().UTC()
+	if err = recordPoll(ctx, tx, deviceID, p, previous, oldDropped, now); err != nil {
+		return err
+	}
+	if p.Enabled && status.Generation == p.Generation && status.State == "stopping" {
+		if !eventlog.SupportsProfile("linux", p.Profile) && p.Profile != eventlog.WindowsExtended {
+			return ErrInvalid
+		}
+		err = recordAgentOutage(ctx, tx, deviceID, p.Generation, p.Profile, eventlog.AgentStopping, now, now)
+	} else {
+		err = clearAgentOutage(ctx, tx, deviceID)
+	}
+	if err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -459,7 +490,15 @@ func (s *Store) AcceptBatch(ctx context.Context, deviceID int64, token string, b
 	if batch.Generation != p.Generation {
 		return ErrGeneration
 	}
+	if err = clearAgentOutage(ctx, tx, deviceID); err != nil {
+		return err
+	}
 	for _, event := range batch.Events {
+		if event.Channel == "Security" {
+			if _, ok := eventlog.WindowsFields(event.Channel, event.Provider, event.EventID, p.Profile == eventlog.WindowsExtended); !ok {
+				return ErrInvalid
+			}
+		}
 		if !profileChannel(p.Profile, event.Channel) {
 			return ErrInvalid
 		}
@@ -516,9 +555,12 @@ func (s *Store) AcceptBatch(ctx context.Context, deviceID int64, token string, b
 		if sequenceErr != nil {
 			return sequenceErr
 		}
+		if err = recordAgentSignal(ctx, tx, deviceID, seq, event); err != nil {
+			return err
+		}
 		fresh = append(fresh, observedEvent{seq: seq, event: event})
 	}
-	if err = detectFindings(ctx, tx, deviceID, fresh, now); err != nil {
+	if err = detectFindings(ctx, tx, deviceID, p.Profile, fresh, now); err != nil {
 		return err
 	}
 	for _, gap := range batch.Gaps {
@@ -668,7 +710,7 @@ func (s *Store) DeleteDevice(ctx context.Context, deviceID int64) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, table := range []string{"events_policies", "events_registrations", "events_status", "events_delivery", "events_records", "events_receipts", "events_gaps", "events_findings", "events_rule_samples", "events_finding_evidence", "events_finding_comments", "events_rule_exceptions"} {
+	for _, table := range []string{"events_policies", "events_registrations", "events_status", "events_delivery", "events_records", "events_receipts", "events_gaps", "events_findings", "events_rule_samples", "events_finding_evidence", "events_finding_comments", "events_rule_exceptions", "patch_exclusions"} {
 		if _, err = tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE device_id=?`, deviceID); err != nil {
 			return err
 		}
@@ -678,6 +720,12 @@ func (s *Store) DeleteDevice(ctx context.Context, deviceID int64) error {
 
 func cleanupTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	cutoff := now.Add(-RetentionDays * 24 * time.Hour).UnixMilli()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM patch_exclusions WHERE expires<=?", now.Unix()); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM external_events WHERE received_at<?", cutoff); err != nil {
+		return err
+	}
 	for _, table := range []struct {
 		name  string
 		limit int
@@ -694,6 +742,9 @@ func cleanupTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 				return err
 			}
 		}
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM investigations WHERE rule IS NOT NULL AND stamp<?", now.Add(-RetentionDays*24*time.Hour).UnixMilli()); err != nil {
+		return err
 	}
 	return cleanupFindings(ctx, tx, now)
 }
@@ -715,4 +766,53 @@ func (s *Store) cleanup(ctx context.Context) error {
 	}
 	_, err = s.db.ExecContext(ctx, `PRAGMA incremental_vacuum(256)`)
 	return err
+}
+
+// PauseCollection invalidates in-flight and offline batches without losing
+// consent, profiles or previously accepted evidence. On resume each agent
+// must obtain the new generation and reset its local cursor and queue.
+func (s *Store) PauseCollection(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, "SELECT device_id FROM events_policies WHERE enabled=1")
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		generation, err := randomGeneration()
+		if err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE events_policies SET generation=? WHERE device_id=?", generation, id); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE events_delivery SET generation=?,policy_at=?,last_poll=0,queue_since=0,loss_at=0 WHERE device_id=?", generation, s.now().UnixMilli(), id); err != nil {
+			return err
+		}
+		if err = clearAgentOutage(ctx, tx, id); err != nil {
+			return err
+		}
+		if err = writeStatus(ctx, tx, id, DeviceStatus{Status: Status{Generation: generation, State: "pending"}}); err != nil {
+			return err
+		}
+	}
+	if _, err = tx.ExecContext(ctx, "DELETE FROM events_rule_samples"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

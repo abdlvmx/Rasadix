@@ -90,19 +90,25 @@ var demoMode bool
 func SetDemo(v bool) { demoMode = v }
 
 var funcMap = template.FuncMap{
-	"eventsEnabled": func() bool { return edition.Events },
-	"editionName":   func() string { return edition.Name },
-	"demo":          func() bool { return demoMode },
-	"upper":         strings.ToUpper,
-	"actionIcon":    actionIcon,
-	"actionCat":     actionCat,
-	"today":         tz.TodayRU,
-	"statusRu":      statusRu,
-	"statusBadge":   statusBadge,
-	"prioRu":        prioRu,
-	"prioBadge":     prioBadge,
-	"sizeMB":        sizeMB,
-	"dateTime":      dateTime,
+	"eventsEnabled": edition.Enabled,
+	"modeAvailable": func() bool { return edition.Events },
+	"editionName": func() string {
+		if edition.Enabled() {
+			return "Rasadix SIEM"
+		}
+		return "Rasadix"
+	},
+	"demo":        func() bool { return demoMode },
+	"upper":       strings.ToUpper,
+	"actionIcon":  actionIcon,
+	"actionCat":   actionCat,
+	"today":       tz.TodayRU,
+	"statusRu":    statusRu,
+	"statusBadge": statusBadge,
+	"prioRu":      prioRu,
+	"prioBadge":   prioBadge,
+	"sizeMB":      sizeMB,
+	"dateTime":    dateTime,
 }
 
 // sizeMB — размер файла в мегабайтах для таблиц.
@@ -208,15 +214,15 @@ var layoutPages = map[string]*template.Template{}
 
 func init() {
 	pages := []string{"dashboard", "scoped_dashboard", "device_groups", "user_access", "devices", "device_detail", "employees", "users", "settings", "diagnostics", "audit", "profile", "network_map", "network_changes", "licenses", "discovery",
-		"servicemon", "sla", "capacity", "topology", "forbidden", "disk_health",
+		"directory", "performance", "servicemon", "sla", "capacity", "topology", "forbidden", "disk_health",
 		"tickets", "ticket_detail", "snmp", "snmp_ports", "commands", "packages", "jobs", "job_detail", "job_result"}
 	if edition.Events {
-		pages = append(pages, "securityevents", "securityfinding")
+		pages = append(pages, "securityevents", "securityfinding", "investigations", "operations")
 	}
 	for _, name := range pages {
 		files := []string{"templates/layout.html", "templates/" + name + ".html"}
 		if name == "securityevents" {
-			files = append(files, "templates/incident_center.html")
+			files = append(files, "templates/incident_center.html", "templates/event_sources.html", "templates/chain_rules.html", "templates/explorer.html")
 		}
 		layoutPages[name] = template.Must(template.New(name).Funcs(funcMap).ParseFS(fsys, files...))
 	}

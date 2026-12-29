@@ -18,22 +18,22 @@
   .settings-intro p + p { margin-top: 4px; }
   .settings-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; }
   .settings-links a { color: var(--accent); text-underline-offset: 3px; }
-  .settings-heading { font-size: var(--fs-md); font-weight: 700; margin: 0; }
+  .settings-heading { font-size: var(--fs-lg); font-weight: 500; margin: 0; }
   .settings-group-intro { margin-top: 10px; font-size: var(--fs-sm); line-height: 1.6; }
   .settings-group-intro p { margin-top: 5px; }
   .settings-grid > [id] { scroll-margin-top: 20px; }
   .settings-section.card { padding: 0; }
-  .settings-summary { cursor: pointer; padding: 18px 20px; display: flex; align-items: center; gap: 12px; list-style: none; }
+  .settings-summary { cursor: pointer; padding: 14px var(--card-pad); display: flex; align-items: center; gap: 12px; list-style: none; }
   .settings-summary::-webkit-details-marker { display: none; }
   .settings-summary::before { content: "›"; color: var(--muted); font-size: 22px; line-height: 1; transition: transform .15s; }
   .settings-section[open] > .settings-summary::before { transform: rotate(90deg); }
   .settings-summary > span:first-of-type { min-width: 0; flex: 1; }
-  .settings-section-title { display: block; font-size: var(--fs-md); font-weight: 700; }
+  .settings-section-title { display: block; font-size: var(--fs-lg); font-weight: 500; }
   .settings-caption { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
   .settings-state { font-size: var(--fs-xs); color: var(--muted); text-align: right; }
   .settings-summary:hover { background: var(--surface-2); border-radius: inherit; }
   .settings-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: inherit; }
-  .settings-section-body { padding: 0 20px 20px; }
+  .settings-section-body { padding: 0 var(--card-pad) var(--card-pad); }
   @media (max-width: 600px) {
     .settings-grid .form-row.cols-2, .settings-grid .form-row.cols-3 { grid-template-columns: minmax(0, 1fr); }
     .settings-summary { padding: 16px; flex-wrap: wrap; gap: 8px; }
@@ -56,7 +56,7 @@
   .wiz-num.is-done { background: var(--green-soft); color: var(--green); border: 1px solid var(--green); }
   .wiz-num .ico { width: 13px; height: 13px; stroke-width: 2.5; }
   .wiz-body { flex: 1; min-width: 0; }
-  .wiz-title { font-size: var(--fs-md); font-weight: 700; margin-bottom: 6px; }
+  .wiz-title { font-size: var(--fs-lg); font-weight: 500; margin-bottom: 6px; }
 
   /* Ожидание первого подключения. Установка заканчивается на чужой машине,
      и до сих пор о её исходе приходилось догадываться. */
@@ -79,8 +79,8 @@
 {{define "content"}}
 <div class="topbar">
   <div>
-    <h1>Настройки</h1>
-    <div class="sub">Подключение компьютеров и работа сервера</div>
+    <h1>Настройки и интеграции</h1>
+    {{if not .Integrations}}<div class="sub">Подключение компьютеров и работа сервера</div>{{end}}
   </div>
 </div>
 
@@ -92,7 +92,7 @@
     {{else if eq .Message "notifications_saved"}}Настройки уведомлений сохранены.
     {{else if eq .Message "scan_saved"}}Настройки автосканирования сохранены.
     {{else if eq .Message "helpdesk_saved"}}Настройки портала заявок сохранены.
-    {{else if eq .Message "test_sent"}}Тестовое письмо отправлено.
+    {{else if eq .Message "channel_sent"}}Канал принял тестовое сообщение.{{else if eq .Message "test_sent"}}Тестовое письмо отправлено.
     {{else if eq .Message "network_saved"}}Сетевые настройки сохранены. Они применятся после перезапуска сервера.
     {{else if eq .Message "restore_staged"}}Восстановление подготовлено. Перезапустите сервер, чтобы база была заменена.
     {{else if eq .Message "restore_restarting"}}Восстановление подготовлено, сервер перезапускается. Обновите страницу через несколько секунд.
@@ -107,11 +107,96 @@
   {{end}}
   {{if .Error}}
   <div class="banner err">
-    {{if eq .Error "test_failed"}}Не удалось отправить письмо. Проверьте настройки SMTP.
+    {{if eq .Error "channel_invalid"}}Проверьте токен и ID чата Telegram или HTTPS-адрес Webhook.
+    {{else if eq .Error "channel_save"}}Не удалось сохранить настройки канала.
+    {{else if eq .Error "channel_failed"}}Канал не принял сообщение. Подробности в журнале доставки.
+    {{else if eq .Error "test_failed"}}Не удалось отправить письмо. Проверьте настройки SMTP.
     {{else}}{{.Error}}{{end}}
   </div>
   {{end}}
 
+  <nav class="rd-tabs"><a href="/settings" aria-current="{{not .Integrations}}">Общие</a><a href="/settings?tab=integrations" aria-current="{{.Integrations}}">Интеграции</a><a href="/settings#settings-notifications">Уведомления</a><a href="/settings#settings-agents">Агенты</a><a href="/settings#settings-backup">Хранение и копии</a><a href="/users">Доступ</a></nav>
+  {{if .Integrations}}
+  <div class="rd rd-settings">
+    <section class="rd-menu">
+      <h2>Каналы связи</h2>
+      <a href="#channels">Telegram и Webhook</a><a href="#delivery">Журнал доставки</a>
+      <a href="/settings#settings-notifications">Электронная почта</a><a href="/settings#settings-helpdesk">Портал заявок</a>
+      <h2>Каталоги</h2><a href="/settings/directory">Active Directory / LDAP</a>
+      <h2>Мониторинг</h2><a href="/snmp">SNMP</a><a href="/monitoring">HTTP / TCP / DNS</a><a href="/performance">Производительность</a>
+      <h2>Автоматизация</h2><a href="/settings#settings-scan">Поиск устройств</a><a href="/settings#settings-token">Токен агента</a><a href="/audit">Журнал действий</a>
+    </section>
+    <div>
+      <section><h2>Сервисы и подключения</h2>
+        <div class="rd-services">
+{{range .Channels}}
+<a href="#{{.ID}}"><svg class="ico"><use href="{{if eq .ID "telegram"}}#i-ticket{{else}}#i-link{{end}}"/></svg><strong>{{.Name}}</strong>{{if eq .ID "telegram"}}Сообщения в чат{{else}}События по HTTPS{{end}}<b>{{if not .Configured}}Настроить →{{else if eq .Rule "off"}}Отправка выключена{{else}}● Включено{{end}}</b></a>
+{{end}}
+<a href="/settings/directory"><svg class="ico"><use href="#i-people"/></svg><strong>Active Directory / LDAP</strong>Сотрудники и доступ<b>Синхронизация →</b></a>
+<a href="/settings#settings-notifications"><svg class="ico"><use href="#i-receipt"/></svg><strong>Email / SMTP</strong>Почтовые уведомления<b>{{if and .SMTPHost .SMTPTo}}● Настроено{{else}}Настроить →{{end}}</b></a>
+<a href="/settings#settings-helpdesk"><svg class="ico"><use href="#i-ticket"/></svg><strong>Портал заявок</strong>Обращения сотрудников<b>{{if .HelpdeskEnabled}}● Включён{{else}}Отключён · Настроить →{{end}}</b></a>
+<a href="/snmp"><svg class="ico"><use href="#i-antenna"/></svg><strong>SNMP</strong>Опрос сетевых устройств<b>Устройства →</b></a>
+<a href="/monitoring"><svg class="ico"><use href="#i-activity"/></svg><strong>HTTP / TCP / DNS</strong>Доступность сервисов<b>Проверки →</b></a>
+<a href="/settings#settings-agents"><svg class="ico"><use href="#i-devices"/></svg><strong>Агенты Rasadix</strong>Подключение компьютеров<b>Установка →</b></a>
+<a href="/settings#settings-scan"><svg class="ico"><use href="#i-search"/></svg><strong>Поиск устройств</strong>Автосканирование сети<b>{{if .ScanIntervalHours}}Каждые {{.ScanIntervalHours}} ч{{else}}По расписанию отключено{{end}}</b></a>
+
+        </div>
+      </section>
+      <section id="channels">
+        <div class="rd-line"><h2>Правила отправки</h2><a href="#delivery">Журнал доставки ↓</a></div>
+        {{if demo}}<p>В деморежиме сохранение и отправка отключены.</p>{{end}}
+        <div class="rd-grid">
+          {{range .Channels}}
+          <form id="{{.ID}}" action="/settings/channels/{{.ID}}" method="post">
+            <fieldset {{if demo}}disabled{{end}}>
+              <legend>{{.Name}}</legend>
+              <label>{{if eq .ID "telegram"}}Токен бота{{else}}HTTPS-адрес Webhook{{end}}
+                <input type="password" name="secret" autocomplete="new-password" placeholder="{{if .Configured}}Сохранено · оставьте пустым{{else if eq .ID "telegram"}}123456:…{{else}}https://…{{end}}">
+              </label>
+              {{if eq .ID "telegram"}}<label>ID чата или @канал<input name="chat" value="{{.Chat}}" placeholder="-100…"></label>
+              {{else}}<p>POST · JSON с полями source, event и message. Перенаправления отключены.</p>{{end}}
+              <label>Какие уведомления отправлять
+                <select name="rule">
+                  <option value="off">Отправка выключена</option>
+                  <option value="critical" {{if eq .Rule "critical"}}selected{{end}}>Критические события устройств</option>
+                  <option value="important" {{if eq .Rule "important"}}selected{{end}}>Критические и инциденты SIEM</option>
+                  <option value="all" {{if eq .Rule "all"}}selected{{end}}>Все, включая тексты заявок</option>
+                </select>
+              </label>
+              <div class="rd-controls">
+                <button class="btn btn-primary" name="action" value="save">Сохранить</button>
+                {{if .Configured}}<button class="btn btn-ghost" name="action" value="test">Тест сохранённых</button>{{end}}
+              </div>
+              {{if .Configured}}<details><summary>Отключить и удалить настройки</summary><button class="btn btn-ghost" name="action" value="clear">Удалить настройки {{.Name}}</button></details>{{end}}
+            </fieldset>
+          </form>
+          {{end}}
+        </div>
+        <p>Инциденты SIEM поступают из правил с включённым email-уведомлением. Личные письма заявителям не пересылаются.</p>
+      </section>
+      <section id="delivery">
+        <div class="rd-line"><h2>Журнал доставки</h2><a href="/settings?tab=integrations#delivery">Обновить ↻</a></div>
+        <table><thead><tr><th>Время</th><th>Канал</th><th>Событие</th><th>Результат</th></tr></thead>
+        <tbody>{{range .Deliveries}}<tr><td>{{.Time}}</td><td>{{.Channel}}</td><td>{{.Kind}}</td><td class="{{if eq .Result "Принято"}}accepted{{else}}hot{{end}}">{{.Result}}</td></tr>
+        {{else}}<tr><td colspan="4">Отправок через Telegram и Webhook пока нет</td></tr>{{end}}</tbody></table>
+      </section>
+      <div class="rd-grid">
+        <section><h2>Уведомления</h2>
+          <div class="rd-line">Сервер SMTP<strong>{{or .SMTPHost "Не задан"}}</strong></div>
+          <div class="rd-line">Отправитель<strong>{{or .SMTPFrom "Не задан"}}</strong></div>
+          <div class="rd-line">Получатели<strong>{{or .SMTPTo "Не заданы"}}</strong></div>
+          <a href="/settings#settings-notifications">Настроить и проверить →</a>
+        </section>
+        <section><h2>Состояние сервера</h2>
+          <div class="rd-line">HTTPS<strong>{{if .HTTPS}}Включён{{else}}Отключён{{end}}</strong></div>
+          <div class="rd-line">Резервных копий<strong>{{len .Backups}}</strong></div>
+          <div class="rd-line">Автокопирование<strong>{{if .BackupIntervalHours}}Каждые {{.BackupIntervalHours}} ч{{else}}Отключено{{end}}</strong></div>
+          <a href="/settings/diagnostics">Диагностика →</a>
+        </section>
+      </div>
+    </div>
+  </div>
+  {{else}}
   <div class="settings-intro">
     <p>Для начала укажите организацию, подключите компьютеры и настройте резервные копии.</p>
     <p class="text-muted">Остальные параметры открываются по названию раздела. Каждый раздел сохраняется своей кнопкой.</p>
@@ -124,6 +209,15 @@
     </nav>
   </div>
 
+  {{if and (modeAvailable) (not (demo))}}
+  <section class="card" id="server-mode">
+    <div class="card-header"><h2 class="card-title">Режим работы · {{if eventsEnabled}}SIEM{{else}}Standard{{end}}</h2></div>
+    <p>{{if eventsEnabled}}В Standard остановятся сбор, приём событий, корреляция и задания SIEM. Агенты получат команду при следующей связи. История и настройки сохранятся.{{else}}В SIEM станут доступны расследования и анализ событий. Ранее настроенные источники и разрешённые политики сбора возобновят работу.{{end}}</p>
+    <form method="post" action="/settings/mode" class="mode-controls">
+      <label><input type="checkbox" name="confirm" value="1" required> Подтверждаю смену режима для всего сервера</label>
+      <button class="btn btn-ghost" name="mode" value="{{if eventsEnabled}}standard{{else}}siem{{end}}">Перейти в {{if eventsEnabled}}Standard{{else}}SIEM{{end}}</button>
+    </form>
+  </section>{{end}}
   <div class="settings-grid" id="settings-page" data-user-id="{{.User.ID}}" data-feedback="{{if or .Message .Error}}1{{end}}">
     <h2 class="settings-heading">Основные настройки</h2>
     <div class="card" id="settings-organization">
@@ -587,7 +681,7 @@
     <div class="card">
       <div class="card-header"><span class="card-title">Пароль</span></div>
       <p class="text-muted" style="font-size:13px">Изменить свой пароль можно на странице <a href="/profile" style="color:var(--accent)">Профиль</a>.</p>
-      <p class="text-muted" style="font-size:12.5px;margin-top:8px">
+      <p class="text-muted" style="font-size:var(--fs-sm);margin-top:8px">
         Единственный администратор, потерявший пароль, восстанавливает доступ с
         консоли сервера: <code>rasadix.exe -reset-password</code> от имени
         администратора компьютера.</p>
@@ -597,7 +691,7 @@
       <div class="card-header"><span class="card-title">О программе и помощь</span></div>
       <p style="margin-bottom:10px"><a class="btn" href="/settings/diagnostics">Проверить работу и собрать диагностику</a></p>
       <p style="font-size:13px">Версия <b>{{.Version}}</b></p>
-      <p class="text-muted" style="font-size:12.5px;margin-top:8px">
+      <p class="text-muted" style="font-size:var(--fs-sm);margin-top:8px">
         Номер до точки — поколение продукта, после разделителя — ревизия
         исходников, из которой собран этот файл. Приложите строку целиком к
         сообщению об ошибке: по ней видно, о какой именно сборке речь. То же
@@ -605,5 +699,6 @@
         службы.</p>
     </div>
   </div>
+{{end}}
 </div>
 {{end}}

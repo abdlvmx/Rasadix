@@ -5,12 +5,8 @@
 // обычной сборке не запускается. Всё, что он рисует, лежит в репозитории
 // готовым — `go build` не требует ни его, ни внешних программ.
 //
-// Значок собран из тех же двух фигур, что и плашка в боковом меню: скруглённый
-// квадрат и щит внутри. Разница одна, и она вынужденная. В интерфейсе плашка
-// серая, потому что рядом с ней стоит подпись «Rasadix» и кричать незачем;
-// в панели задач и в «Проводнике» рядом не стоит ничего, и серый щит на сером
-// фоне не виден вовсе. Поэтому здесь квадрат акцентного цвета, а щит белый —
-// композиция та же, контраст другой.
+// Первый контур rasadix-light.svg задаёт силуэт сокола для всех размеров.
+// На плашке используются цвета тёмной версии логотипа.
 //
 // Перерисовать всё после правки геометрии:
 //
@@ -25,117 +21,90 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/xml"
+	"flag"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 )
 
-// ===== Геометрия =====
-//
-// Считаем в тех же 24 единицах, в которых нарисован спрайт интерфейса, — тогда
-// щит здесь и щит в меню задаются одними и теми же числами.
-
 const (
-	unit = 24.0
-
-	// Скругление плашки — 22% стороны, та же доля, что у .sidebar-logo .mark
-	// в layout.html (радиус 6px при стороне 30px).
-	plaqueRadius = 0.22 * unit
-
-	// Высота щита — 55% стороны. Больше — щит подходит к углам плашки и на
-	// мелких гранях сливается с ней в белое пятно; меньше — теряется в поле.
-	shieldHeight = 0.55 * unit
-
-	// Щит сужается книзу, поэтому его видимая масса собрана вверху: по
-	// геометрическому центру он кажется задранным. Полпроцента стороны вниз
-	// хватает, чтобы это ушло.
-	shieldNudgeY = 0.005 * unit
+	unit         = 256.0
+	plaqueRadius = 56.0
+	inset        = 24.0
+	scale        = (unit - 2*inset) / unit
 )
 
-// shieldPathD — контур щита ровно в том виде, в каком он лежит в спрайте
-// (символ i-shield в layout.html). Строка обязана совпадать посимвольно:
-// на неё смотрит тест, иначе значок и меню однажды разъедутся, и заметить это
-// будет негде.
-const shieldPathD = "M12 3l8 3v6c0 5-3.5 8.5-8 9.5-4.5-1-8-4.5-8-9.5V6z"
-
 var (
-	// --accent из layout.html: единственный акцентный цвет продукта.
-	plaqueColor = color.NRGBA{R: 0x2f, G: 0x4a, B: 0x7a, A: 0xff}
-	shieldColor = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
+	plaqueColor = color.NRGBA{R: 0x10, G: 0x26, B: 0x34, A: 0xff}
+	markColor   = color.NRGBA{R: 0x70, G: 0xe2, B: 0xbd, A: 0xff}
 )
 
 type pt struct{ x, y float64 }
 
-// shieldOutline разбирает shieldPathD в ломаную.
-//
-// Разбор ручной, а не парсером SVG: путь один, он короткий и меняться не
-// должен, а зависимость ради него тянуть некуда — их в проекте нет.
-//
-//	M12 3                    → (12,3)
-//	l8 3                     → (20,6)
-//	v6                       → (20,12)
-//	c0 5 -3.5 8.5 -8 9.5     → кривая до (12,21.5)
-//	c-4.5 -1 -8 -4.5 -8 -9.5 → кривая до (4,12)
-//	V6                       → (4,6)
-//	z                        → замыкание на (12,3)
-func shieldOutline() []pt {
-	p := []pt{{12, 3}, {20, 6}, {20, 12}}
-	p = appendCubic(p, pt{20, 12}, pt{20, 17}, pt{16.5, 20.5}, pt{12, 21.5})
-	p = appendCubic(p, pt{12, 21.5}, pt{7.5, 20.5}, pt{4, 17}, pt{4, 12})
-	return append(p, pt{4, 6})
-}
-
-// appendCubic превращает кубическую кривую в отрезки. Шагов заведомо больше,
-// чем нужно: рисуем один раз, и лишняя сотня точек не стоит ничего.
-func appendCubic(dst []pt, p0, c1, c2, p3 pt) []pt {
-	const steps = 48
-	for i := 1; i <= steps; i++ {
-		t := float64(i) / steps
-		u := 1 - t
-		a, b, c, d := u*u*u, 3*u*u*t, 3*u*t*t, t*t*t
-		dst = append(dst, pt{
-			x: a*p0.x + b*c1.x + c*c2.x + d*p3.x,
-			y: a*p0.y + b*c1.y + c*c2.y + d*p3.y,
-		})
+// markPath читает только первый контур. Следующий контур — надпись.
+func markPath() string {
+	raw, err := os.ReadFile("internal/web/static/rasadix-light.svg")
+	if err != nil {
+		panic(err)
 	}
-	return dst
-}
-
-// shieldTransform — сдвиг и масштаб, вписывающие контур в плашку. Возвращает
-// ровно то, что уходит в SVG атрибутом transform: растр и вектор считаются
-// отсюда оба и разойтись не могут.
-func shieldTransform() (tx, ty, scale float64) {
-	minX, minY, maxX, maxY := bbox(shieldOutline())
-	scale = shieldHeight / (maxY - minY)
-	// центрируем габарит контура в плашке
-	tx = (unit-(maxX-minX)*scale)/2 - minX*scale
-	ty = (unit-(maxY-minY)*scale)/2 - minY*scale + shieldNudgeY
-	return tx, ty, scale
-}
-
-// shieldPlaced — контур, уже поставленный на плашку.
-func shieldPlaced() []pt {
-	tx, ty, k := shieldTransform()
-	p := shieldOutline()
-	out := make([]pt, len(p))
-	for i, q := range p {
-		out[i] = pt{x: q.x*k + tx, y: q.y*k + ty}
+	var logo struct {
+		Paths []struct {
+			D string `xml:"d,attr"`
+		} `xml:"path"`
 	}
-	return out
+	if err := xml.Unmarshal(raw, &logo); err != nil {
+		panic(err)
+	}
+	if len(logo.Paths) != 2 {
+		panic("ожидались контуры знака и названия Rasadix")
+	}
+	return logo.Paths[0].D
 }
 
-func bbox(p []pt) (minX, minY, maxX, maxY float64) {
-	minX, minY, maxX, maxY = p[0].x, p[0].y, p[0].x, p[0].y
-	for _, q := range p {
-		minX, maxX = min(minX, q.x), max(maxX, q.x)
-		minY, maxY = min(minY, q.y), max(maxY, q.y)
+// Поддерживаем только абсолютные команды из исходного знака.
+// Квадратичные кривые разбиваем на отрезки для растровых граней ICO.
+func outlines(path string) [][]pt {
+	r := strings.NewReader(path)
+	coord := func() float64 {
+		var v float64
+		if _, err := fmt.Fscan(r, &v); err != nil {
+			panic(err)
+		}
+		return inset + scale*v
 	}
-	return minX, minY, maxX, maxY
+	point := func() pt { return pt{coord(), coord()} }
+	var polygons [][]pt
+	var line []pt
+	for r.Len() > 0 {
+		op, _ := r.ReadByte()
+		switch op {
+		case 'M', 'L':
+			line = append(line, point())
+		case 'H':
+			line = append(line, pt{coord(), line[len(line)-1].y})
+		case 'Q':
+			a, b, c := line[len(line)-1], point(), point()
+			for i := 1; i <= 24; i++ {
+				t := float64(i) / 24
+				u := 1 - t
+				line = append(line, pt{u*u*a.x + 2*t*u*b.x + t*t*c.x, u*u*a.y + 2*t*u*b.y + t*t*c.y})
+			}
+		case 'Z':
+			polygons = append(polygons, line)
+			line = nil
+		default:
+			panic(fmt.Sprintf("неизвестная команда SVG %q", op))
+		}
+	}
+	if len(line) != 0 || len(polygons) == 0 {
+		panic("незамкнутый или пустой контур")
+	}
+	return polygons
 }
 
 // ===== Растеризация =====
@@ -146,10 +115,8 @@ func bbox(p []pt) (minX, minY, maxX, maxY float64) {
 // пиксель разбиваем на ss×ss проб и усредняем. Каждая проба либо целиком
 // закрашена, либо целиком пуста, так что цвет — обычное среднее по закрашенным,
 // а прозрачность — их доля.
-func render(size int) *image.NRGBA {
+func render(size int, polygons [][]pt) *image.NRGBA {
 	const ss = 4 // проб на сторону пикселя
-	poly := shieldPlaced()
-	minX, minY, maxX, maxY := bbox(poly)
 
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	n := float64(size * ss)
@@ -164,8 +131,11 @@ func render(size int) *image.NRGBA {
 						continue
 					}
 					c := plaqueColor
-					if u >= minX && u <= maxX && v >= minY && v <= maxY && inPolygon(poly, u, v) {
-						c = shieldColor
+					for _, poly := range polygons {
+						if inPolygon(poly, u, v) {
+							c = markColor
+							break
+						}
 					}
 					covered++
 					r, g, b = r+float64(c.R), g+float64(c.G), b+float64(c.B)
@@ -295,13 +265,13 @@ func writeICO(entries []icoEntry) []byte {
 // 16 в панели задач, 32 в списке «Проводника», 48 на рабочем столе, 256 в
 // режиме крупных значков, остальные — под масштабирование экрана (125%, 150%,
 // 200%).
-func appIcon() []byte {
+func appIcon(polygons [][]pt) []byte {
 	var out []icoEntry
 	for _, s := range []int{16, 20, 24, 32, 40, 48} {
-		out = append(out, icoEntry{size: s, data: encodeDIB(render(s))})
+		out = append(out, icoEntry{size: s, data: encodeDIB(render(s, polygons))})
 	}
 	for _, s := range []int{64, 96, 128, 256} {
-		out = append(out, icoEntry{size: s, data: encodePNG(render(s))})
+		out = append(out, icoEntry{size: s, data: encodePNG(render(s, polygons))})
 	}
 	return writeICO(out)
 }
@@ -309,38 +279,20 @@ func appIcon() []byte {
 // webIcon — запасной значок вкладки для браузеров, которые не берут SVG.
 // Три грани и все в PNG: файл уходит по сети, и весить он должен килобайт,
 // а не тридцать.
-func webIcon() []byte {
+func webIcon(polygons [][]pt) []byte {
 	var out []icoEntry
 	for _, s := range []int{16, 32, 48} {
-		out = append(out, icoEntry{size: s, data: encodePNG(render(s))})
+		out = append(out, icoEntry{size: s, data: encodePNG(render(s, polygons))})
 	}
 	return writeICO(out)
 }
 
-// webSVG — основной значок вкладки: он один остаётся резким на любом масштабе
-// и весит меньше самой мелкой грани растра.
-//
-// Путь щита вписан той же строкой, что лежит в спрайте, а вся подгонка вынесена
-// в transform — тогда файл можно сверить с layout.html глазами, а тест сверяет
-// его сам.
-func webSVG() []byte {
-	tx, ty, k := shieldTransform()
-	return []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <rect width="24" height="24" rx="` + num(plaqueRadius) + `" fill="#2f4a7a"/>
-  <path transform="translate(` + num(tx) + ` ` + num(ty) + `) scale(` + num(k) + `)"
-        d="` + shieldPathD + `" fill="#ffffff"/>
+func webSVG(path string) []byte {
+	return []byte(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="%g" fill="#%02x%02x%02x"/>
+  <path transform="translate(%g %g) scale(%g)" fill="#%02x%02x%02x" d="%s"/>
 </svg>
-`)
-}
-
-// num — короткая запись числа для SVG: без хвостовых нулей.
-func num(v float64) string {
-	s := strconv.FormatFloat(v, 'f', 4, 64)
-	if strings.Contains(s, ".") {
-		s = strings.TrimRight(s, "0")
-		s = strings.TrimSuffix(s, ".")
-	}
-	return s
+`, plaqueRadius, plaqueColor.R, plaqueColor.G, plaqueColor.B, inset, inset, scale, markColor.R, markColor.G, markColor.B, path))
 }
 
 func main() {
@@ -351,13 +303,28 @@ func main() {
 		os.Exit(1)
 	}
 
+	pngDir := flag.String("png-dir", "", "дополнительно сохранить PNG для трея и ярлыков")
+	flag.Parse()
+	path := markPath()
+	polygons := outlines(path)
+	if *pngDir != "" {
+		if err := os.MkdirAll(*pngDir, 0755); err != nil {
+			panic(err)
+		}
+		for _, size := range []int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256, 512} {
+			name := filepath.Join(*pngDir, fmt.Sprintf("Rasadix-%d.png", size))
+			if err := os.WriteFile(name, encodePNG(render(size, polygons)), 0644); err != nil {
+				panic(err)
+			}
+		}
+	}
 	files := []struct {
 		path string
 		data []byte
 	}{
-		{filepath.Join("cmd", "rasadix", "rasadix.ico"), appIcon()},
-		{filepath.Join("internal", "web", "static", "favicon.ico"), webIcon()},
-		{filepath.Join("internal", "web", "static", "favicon.svg"), webSVG()},
+		{filepath.Join("cmd", "rasadix", "rasadix.ico"), appIcon(polygons)},
+		{filepath.Join("internal", "web", "static", "favicon.ico"), webIcon(polygons)},
+		{filepath.Join("internal", "web", "static", "favicon.svg"), webSVG(path)},
 	}
 	for _, f := range files {
 		if err := os.WriteFile(f.path, f.data, 0o644); err != nil {

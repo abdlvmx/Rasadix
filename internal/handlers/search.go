@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"rasadix/internal/auth"
+	"rasadix/internal/edition"
 )
 
 // searchItem — одна строка результата поиска.
@@ -39,7 +40,8 @@ const searchLimit = 6
 // для латиницы, поэтому «смирнова» не нашла бы «Смирнова» — в русском интерфейсе
 // это половина запросов.
 func (a *App) Search(w http.ResponseWriter, r *http.Request) {
-	if auth.CurrentUser(a.DB, r) == nil {
+	user := auth.CurrentUser(a.DB, r)
+	if user == nil {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -55,6 +57,10 @@ func (a *App) Search(w http.ResponseWriter, r *http.Request) {
 		if len(items) > 0 {
 			groups = append(groups, searchGroup{Title: title, Items: items})
 		}
+	}
+	if edition.Enabled() && user.CanAnalyzeEvents() {
+		w.Header().Set("Cache-Control", "no-store")
+		add("Инциденты", a.searchCases(r, user.IsAdmin(), q))
 	}
 	add("Устройства", a.searchDevices(q))
 	if a.scope == nil {
@@ -178,7 +184,7 @@ func (a *App) searchSoftware(q string) []searchItem {
 func (a *App) searchTickets(q string) []searchItem {
 	rows, err := a.DB.Query(`SELECT id, COALESCE(code,''), COALESCE(title,''),
 		COALESCE(reporter_name,''), COALESCE(status,'')
-		FROM tickets ORDER BY created_at DESC`)
+		FROM tickets WHERE ? OR coalesce(code,'') NOT LIKE 'EV-%' ORDER BY created_at DESC`, edition.Enabled())
 	if err != nil {
 		log.Printf("поиск (заявки): %v", err)
 		return nil

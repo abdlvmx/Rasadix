@@ -8,15 +8,30 @@
 {{define "incident-center"}}
 {{$c := .Center}}
 <div class="ic">
+  <section class="card siem-overview" aria-label="Состояние безопасности за 7 дней">
+    <div><h2 class="card-title">Очередь за 7 дней</h2><a href="/events/cases?filter=open">Открыть расследования →</a></div>
+    <a href="/events/cases?filter=open"><strong>{{$c.Queue.Open}}</strong> Открыто</a>
+    <a href="/events/cases?filter=high"><strong {{if $c.Queue.High}}class="ic-danger"{{end}}>{{$c.Queue.High}}</strong> Высокий приоритет</a>
+    <a href="/events/cases?filter=free"><strong>{{$c.Queue.Unassigned}}</strong> Без ответственного</a>
+    <a href="/events/cases?filter=late"><strong {{if $c.Queue.Overdue}}class="ic-danger"{{end}}>{{$c.Queue.Overdue}}</strong> Просрочено</a>
+    {{if .User.IsAdmin}}<a href="/events?tab=collection"><strong>{{len .DeliveryProblems}}</strong> Проблемы сбора</a>
+    {{if $c.Queue.External}}<a href="/events?tab=sources"><strong>{{$c.Queue.Reporting}} / {{$c.Queue.External}}</strong> Источники за сутки</a>{{end}}{{end}}
+  </section>
   <div class="ic-tools">
+    <h2 class="card-title">Обнаружения на устройствах</h2>
     <nav aria-label="Период сводки">
       <a href="{{$c.DayLink}}" {{if eq $c.Period "24h"}}aria-current="true"{{end}}>24 часа</a>
       <a href="{{$c.WeekLink}}" {{if eq $c.Period "7d"}}aria-current="true"{{end}}>7 дней</a>
     </nav>
     <form method="get" action="/events">
       <input type="hidden" name="tab" value="center"><input type="hidden" name="period" value="{{$c.Period}}">
+      <select aria-label="Операционная система" name="platform">
+        <option value="">Все ОС</option>
+        <option value="windows" {{if eq $c.Platform "windows"}}selected{{end}}>Windows</option>
+        <option value="linux" {{if eq $c.Platform "linux"}}selected{{end}}>Linux</option>
+      </select>
       <select aria-label="Устройство" name="device"><option value="0">Все устройства</option>
-      {{range .Devices}}<option value="{{.ID}}" {{if eq .ID $.DeviceID}}selected{{end}}>{{.Hostname}}</option>{{end}}
+      {{range .Devices}}<option value="{{.ID}}" {{if eq .ID $.DeviceID}}selected{{end}}>{{.Hostname}} · {{if .Linux}}Linux{{else}}Windows{{end}}</option>{{end}}
       </select>
       <button class="btn btn-ghost btn-sm" type="submit">Показать</button>
     </form>
@@ -24,7 +39,7 @@
   {{if not $c.Enabled}}<div class="banner">Для выбранных устройств сбор сейчас выключен. {{if .User.IsAdmin}}<a href="{{.Navigation.Collection}}">Настроить сбор</a>{{end}}</div>{{end}}
   <section class="card ic-summary" aria-label="Сводка инцидентов">
     <div class="ic-risk ic-{{$c.Tone}}">
-      <span>Уровень угрозы</span>
+      <span>Угроза на устройствах</span>
       <strong><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>{{$c.Risk}}</strong>
     </div>
     <a href="{{$c.DayLink}}"><span>За 24 часа</span><strong>{{$c.Day}}</strong></a>
@@ -34,7 +49,7 @@
   </section>
   <figure data-picture class="card ic-chart" aria-labelledby="activity-title">
     <figcaption class="ic-heading">
-      <h2 class="card-title" id="activity-title">Активность инцидентов · {{$c.Total}}</h2>
+      <h2 class="card-title" id="activity-title">Активность обнаружений · {{$c.Total}}</h2>
       {{if $c.Peak}}<span>{{$c.Peak}}</span>{{end}}
     </figcaption>
     {{if $c.Total}}
@@ -63,16 +78,31 @@
       {{if $c.Sources}}{{template "incident-ranking" $c.Sources}}{{else}}<p>В карточках SSH и Windows за период нет IP источников.</p>{{end}}
     </section>
   </div>
+  {{if $c.Chains}}
+  <section class="card">
+    <h2 class="card-title">Корреляция</h2>
+    <p>До 20 последних цепочек за период. Время в UTC. Блокировки связаны только по IP.</p>
+    {{range $c.Chains}}
+    <details id="chain-{{.RuleID}}-{{.ID}}-{{.Version}}">
+      <summary>{{.RuleName}} · № C{{.RuleID}}-{{.ID}} · {{.Severity}}{{if .Host}} · {{.Host}}{{end}}{{if .User}} · {{.User}}{{end}}{{if .IP}} · {{.IP}}{{end}} · событий {{len .Steps}}</summary>
+      <a href="/events/cases?id={{.CaseID}}">Инцидент №{{.CaseID}} · версия правила {{.Version}}</a>
+      <ol>{{range .Steps}}
+        <li><time>{{.Time}}</time> · {{.Source}} #{{.Seq}} · <strong>{{.Kind}}</strong> · {{.Label}}</li>
+      {{end}}</ol>
+    </details>
+    {{end}}
+  </section>
+  {{end}}
   <section class="card ic-list" id="incident-list">
     <div class="ic-heading"><h2 class="card-title">Инциденты{{if $c.Filter}} · {{$c.Filter}}{{end}}</h2>
       {{if $c.Filter}}<a href="{{$c.ResetLink}}">Сбросить фильтр</a>{{end}}
     </div>
     {{if $c.Rows}}
-    <div class="ic-row ic-head"><span>Срабатывание</span><span>Устройство</span><span>IP источника</span><span>Важность</span><span>Состояние</span></div>
+    <div class="ic-row ic-head"><span>Срабатывание</span><span>Устройство</span><span>Объект или IP</span><span>Важность</span><span>Состояние</span></div>
     {{range $c.Rows}}
     <a class="ic-row ic-entry" href="/events/findings/{{.ID}}">
       <span><b>{{.Title}}</b><small>№{{.ID}} · {{dateTime .ObservedAt}}</small></span>
-      <span>{{.Host}}</span><span>{{if .Source}}{{.Source}}{{else}}—{{end}}</span>
+      <span>{{.Host}}</span><span>{{if .Source}}{{.Source}}{{else if .Detail}}{{.Detail}}{{else}}—{{end}}</span>
       <span><span class="badge {{if eq .Severity "high"}}badge-red{{else if eq .Severity "medium"}}badge-amber{{else}}badge-gray{{end}}">{{.Importance}}</span></span>
       <span>{{.State}}</span>
     </a>

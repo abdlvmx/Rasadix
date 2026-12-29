@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package handlers
 
@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -398,5 +400,81 @@ func TestLinuxServerEventsConsentAndIsolation(t *testing.T) {
 		} else {
 			send(200)
 		}
+	}
+}
+
+func TestExtendedLinuxPolicyAndWatchdog(t *testing.T) {
+	a := newTestApp(t)
+	eventsConfigureTLS(t)
+	path := filepath.Join(config.DataDir(), "security-events.db")
+	var err error
+	a.Events, err = securityevents.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Events.Close()
+	cookie := sessionFor(t, a, "extended", "admin")
+	id := eventsTestPC(t, a, "token")
+	if _, err = a.DB.Exec(`UPDATE devices SET device_type='Сервер',os_type='Linux',agent_capabilities='["linux_events_v1"]' WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	form := url.Values{"enabled": {"1"}, "consent": {"1"}, "security_privacy": {"1"}, "profile": {"linux_extended"}}
+	save := func(want int) {
+		t.Helper()
+		if w := eventsPolicyCall(t, a, id, cookie, form, true); w.Code != want {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	save(409)
+	caps := []string{securityevents.LinuxCapability, securityevents.LinuxIntegrityCapability}
+	poll := func(status securityevents.Status) {
+		t.Helper()
+		w := eventsSignedCall(t, a, id, "token", "/api/agent-events/poll", map[string]any{"capabilities": caps, "status": status}, true)
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	poll(securityevents.Status{})
+	form.Del("security_privacy")
+	save(400)
+	form.Set("security_privacy", "1")
+	save(303)
+	ctx := context.Background()
+	p, err := a.Events.Policy(ctx, id, "token")
+	if err != nil || !p.Enabled || p.Profile != "linux_extended" {
+		t.Fatal(p, err)
+	}
+	poll(securityevents.Status{Generation: p.Generation, State: "collecting"})
+	for _, tab := range []string{"collection", "rules", "logs"} {
+		w := mfaRequest(a, "GET", "/events?tab="+tab, nil, cookie)
+		html := w.Body.String()
+		if w.Code != 200 || strings.Contains(html, "template error") || !strings.Contains(html, map[string]string{"collection": `value="linux_extended" selected`, "rules": "Порог отсутствия связи", "logs": `value="SystemFiles"`}[tab]) {
+			t.Fatal(tab, w.Code)
+		}
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`UPDATE events_delivery SET last_poll=? WHERE device_id=?`, time.Now().Add(-4*time.Minute).UnixMilli(), id)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err = a.checkEventsAgents(ctx, time.Now().Add(-time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := mfaRequest(a, "GET", "/events?tab=center&focus=high", nil, cookie)
+	if w.Code != 200 || strings.Count(w.Body.String(), "Пропала связь с агентом Events") != 1 {
+		t.Fatal("missing or duplicate lost-contact card", w.Code)
+	}
+	if err = a.processIncidentActions(ctx, func(string) { t.Fatal("email should be opt-in") }); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err = a.DB.QueryRow(`SELECT COUNT(*) FROM tickets WHERE priority='high'`).Scan(&n); err != nil || n != 1 {
+		t.Fatal(n, err)
 	}
 }

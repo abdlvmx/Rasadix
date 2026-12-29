@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -26,6 +26,10 @@ func deliveryTime(ms int64) time.Time {
 func (s *Store) initDelivery() error {
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS events_delivery(device_id INTEGER PRIMARY KEY, generation TEXT NOT NULL, policy_at INTEGER NOT NULL, last_poll INTEGER NOT NULL DEFAULT 0, queue_since INTEGER NOT NULL DEFAULT 0, loss_at INTEGER NOT NULL DEFAULT 0)`)
 	if err != nil {
+		return err
+	}
+	if _, err = s.db.Exec(`CREATE TABLE IF NOT EXISTS events_agent_outages(device_id INTEGER PRIMARY KEY,generation TEXT NOT NULL);
+ CREATE TRIGGER IF NOT EXISTS events_outage_cleanup AFTER DELETE ON events_delivery BEGIN DELETE FROM events_agent_outages WHERE device_id=old.device_id; END`); err != nil {
 		return err
 	}
 	// Give existing enabled devices a grace interval after this migration.
@@ -83,6 +87,9 @@ func AssessDelivery(p Policy, s DeviceStatus, now time.Time) DeliveryHealth {
 			level = "warning"
 		}
 		return DeliveryHealth{Code: "pending", Level: level, Title: "Агент применяет настройки", Detail: "Связь есть, но работа с текущей политикой ещё не подтверждена.", NextStep: "Если ожидание продолжается, проверьте агент и его журналы.", Since: base}
+	}
+	if s.State == "stopping" {
+		return DeliveryHealth{Code: "stopping", Level: "warning", Title: "Агент сообщил об остановке", Detail: "Получено сообщение о завершении работы агента Events.", NextStep: "Проверьте плановые работы и состояние службы агента.", Since: contact}
 	}
 	if s.State == "error" {
 		return DeliveryHealth{Code: "collector_error", Level: "error", Title: "Ошибка чтения или очереди", Detail: "Агент сообщил об ошибке сбора. Подробности по каналам указаны ниже.", NextStep: "Проверьте доступ к выбранным журналам и свободное место на ПК.", Since: contact}

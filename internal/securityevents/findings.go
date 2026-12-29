@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -28,13 +28,24 @@ type Rule struct {
 }
 
 var builtinRules = []Rule{
+	{ID: "linux_user_created", Title: "Linux · Создан локальный пользователь", Explanation: "Новое имя в /etc/passwd. Учитываются также служебные учётные записи.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "linux_group_added", Title: "Linux · Расширены права пользователя", Explanation: "Новый участник основной или дополнительной группы root, sudo, wheel, admin, docker, lxd, disk или libvirt.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "linux_ssh_config", Title: "Linux · Изменена конфигурация SSH", Explanation: "Создание, изменение или удаление sshd_config и файлов sshd_config.d/*.conf.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "linux_system_file", Title: "Linux · Изменён системный файл", Explanation: "Изменения выбранных файлов sudo, PAM, cron, hosts и ld.so.preload. Содержимое остаётся на устройстве.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "linux_agent", Title: "Linux · Остановка агента или потеря связи", Explanation: "Сигнал при сообщении об остановке или по истечении времени без подписанных запросов Events. Потеря связи возможна и при сбое сети.", Enabled: true, Threshold: 1, WindowMinutes: 3, Revision: 1, AutoTicket: true},
 	{ID: "linux_ssh_failures", Title: "Linux · Серия отказов SSH", Explanation: "Отказы SSH для одного имени и IP на одном сервере.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1, AutoTicket: true},
 	{ID: "linux_ssh_success", Title: "Linux · Вход по SSH после отказов", Explanation: "Успешный вход после серии отказов для того же имени и IP на сервере. Порог задаёт число отказов с последнего входа.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1, AutoTicket: true},
 	{ID: "linux_sudo", Title: "Linux · Повторные отказы sudo", Explanation: "Ошибки аутентификации и запреты sudo для одного пользователя на сервере.", Enabled: true, Threshold: 3, WindowMinutes: 5, Revision: 1, AutoTicket: true},
 	{ID: "linux_service", Title: "Linux · Сбой или неожиданная остановка службы", Explanation: "Сбой systemd или остановка без сообщения о начале остановки за предыдущие две минуты. Проверьте плановые работы.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, Units: "ssh.service sshd.service nginx.service postgresql.service docker.service", AutoTicket: true},
-	{ID: "failed_logons", Title: "Серия неудачных входов", Explanation: "Неудачные входы на одном ПК с одинаковыми учётной записью и IP за выбранный интервал.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1},
-	{ID: "log_cleared", Title: "Очищен журнал Windows", Explanation: "Событие очистки журнала. Повторы для одного канала объединяются за выбранный интервал.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1},
-	{ID: "service_installed", Title: "Установлена служба", Explanation: "Установка службы. Повторы с одинаковым именем службы объединяются за выбранный интервал.", Enabled: true, Threshold: 1, WindowMinutes: 30, Revision: 1},
+	{ID: "failed_logons", Title: "Windows · Серия неудачных входов", Explanation: "Неудачные входы на одном ПК с одинаковыми учётной записью и IP за выбранный интервал.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1, AutoTicket: true},
+	{ID: "log_cleared", Title: "Windows · Очищен журнал", Explanation: "Событие очистки журнала. Повторы для одного канала объединяются за выбранный интервал.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "service_installed", Title: "Windows · Установлена служба", Explanation: "Установка службы. Повторы с одинаковым именем службы объединяются за выбранный интервал.", Enabled: true, Threshold: 1, WindowMinutes: 30, Revision: 1, AutoTicket: true},
+	{ID: "windows_logon_success", Title: "Windows · Вход после серии отказов", Explanation: "Профиль «Расширенный Windows». Сетевой вход или RDP после отказов с теми же учётной записью и IP на устройстве. Порог задаёт число отказов с предыдущего входа.", Enabled: true, Threshold: 5, WindowMinutes: 5, Revision: 1, AutoTicket: true},
+	{ID: "windows_user_created", Title: "Windows · Создана учётная запись", Explanation: "Профиль «Расширенный Windows». Новая локальная или доменная учётная запись по событию Security 4720.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "windows_group_added", Title: "Windows · Добавлен участник привилегированной группы", Explanation: "Профиль «Расширенный Windows». Встроенные администраторы, администраторы домена, схемы и предприятия. Группа определяется по SID.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "windows_locked", Title: "Windows · Заблокирована учётная запись", Explanation: "Профиль «Расширенный Windows». Блокировка учётной записи по событию Security 4740.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "windows_shutdown", Title: "Windows · Неожиданное выключение", Explanation: "Событие System 6008 о предыдущем аварийном завершении работы. Проверьте питание и журнал системы.", Enabled: true, Threshold: 1, WindowMinutes: 10, Revision: 1, AutoTicket: true},
+	{ID: "windows_agent", Title: "Windows · Остановка агента или потеря связи", Explanation: "Профиль «Расширенный Windows». Сигнал при остановке агента или отсутствии подписанных запросов Events. Учитывайте сон и плановое выключение ПК.", Enabled: true, Threshold: 1, WindowMinutes: 3, Revision: 1, AutoTicket: true},
 }
 
 func ruleDefinition(id string) (Rule, bool) {
@@ -68,7 +79,6 @@ type FindingFilter struct {
 	DeviceID       int64
 	RuleID, Status string
 	Limit          int
-	LinuxOnly      bool
 }
 type Exception struct {
 	ID, DeviceID                 int64
@@ -100,10 +110,9 @@ func (s *Store) initFindings() error {
 		}
 	}
 	for _, r := range builtinRules {
-		if r.Linux() {
-			if _, err := s.db.Exec(`INSERT OR IGNORE INTO events_linux_options VALUES(?,?,?,?)`, r.ID, r.Units, r.AutoTicket, r.Email); err != nil {
-				return err
-			}
+		// Keep the historical table name to preserve settings and old backups.
+		if _, err := s.db.Exec(`INSERT OR IGNORE INTO events_linux_options VALUES(?,?,?,?)`, r.ID, r.Units, r.AutoTicket, r.Email); err != nil {
+			return err
 		}
 		if _, err := s.db.Exec(`INSERT OR IGNORE INTO events_rules(id,enabled,threshold,window_minutes,revision)VALUES(?,?,?,?,?)`, r.ID, r.Enabled, r.Threshold, r.WindowMinutes, r.Revision); err != nil {
 			return err
@@ -162,21 +171,19 @@ func (s *Store) SetRule(ctx context.Context, r Rule) error {
 	if old.Revision != r.Revision {
 		return ErrFindingConflict
 	}
-	if r.Linux() {
-		if err = tx.QueryRowContext(ctx, `SELECT units,ticket,email FROM events_linux_options WHERE rule_id=?`, r.ID).Scan(&old.Units, &old.AutoTicket, &old.Email); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT units,ticket,email FROM events_linux_options WHERE rule_id=?`, r.ID).Scan(&old.Units, &old.AutoTicket, &old.Email); err != nil {
+		return err
+	}
+	if r.ID == "linux_service" {
+		r.Units, err = normalizeUnits(r.Units)
+		if err != nil {
 			return err
 		}
-		if r.ID == "linux_service" {
-			r.Units, err = normalizeUnits(r.Units)
-			if err != nil {
-				return err
-			}
-		} else if r.Units != "" {
-			return ErrInvalid
-		}
-		if _, err = tx.ExecContext(ctx, `UPDATE events_linux_options SET units=?,ticket=?,email=? WHERE rule_id=?`, r.Units, r.AutoTicket, r.Email, r.ID); err != nil {
-			return err
-		}
+	} else if r.Units != "" {
+		return ErrInvalid
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE events_linux_options SET units=?,ticket=?,email=? WHERE rule_id=?`, r.Units, r.AutoTicket, r.Email, r.ID); err != nil {
+		return err
 	}
 	if old.Units == r.Units && old.AutoTicket == r.AutoTicket && old.Email == r.Email && old.Enabled == r.Enabled && old.Threshold == r.Threshold && old.WindowMinutes == r.WindowMinutes {
 		return nil
@@ -217,10 +224,32 @@ func (s *Store) Exceptions(ctx context.Context) ([]Exception, error) {
 	return readExceptions(ctx, tx, s.now())
 }
 func (s *Store) AddException(ctx context.Context, e Exception) error {
-	validScope := (e.RuleID == "linux_sudo" && e.Scope == "account") || (e.RuleID == "linux_service" && e.Scope == "service") || (e.RuleID == "linux_ssh_failures" || e.RuleID == "linux_ssh_success" || e.RuleID == "failed_logons") && (e.Scope == "account" || e.Scope == "ip") || e.RuleID == "service_installed" && e.Scope == "service" || e.RuleID == "log_cleared" && e.Scope == "channel"
+	validScope := false
+	switch e.RuleID {
+	case "linux_group_added":
+		validScope = e.Scope == "group" || e.Scope == "account"
+	case "windows_group_added":
+		validScope = e.Scope == "member_sid" || e.Scope == "group_sid"
+	case "linux_user_created", "linux_sudo", "windows_user_created", "windows_locked":
+		validScope = e.Scope == "account"
+	case "windows_shutdown":
+		validScope = e.Scope == "device" && e.DeviceID > 0
+		e.Value = "System 6008"
+	case "linux_agent", "windows_agent":
+		validScope = e.Scope == "device" && e.DeviceID > 0
+		e.Value = "rasadix-agent"
+	case "linux_ssh_config", "linux_system_file":
+		validScope = e.Scope == "path"
+	case "linux_service", "service_installed":
+		validScope = e.Scope == "service"
+	case "linux_ssh_failures", "linux_ssh_success", "failed_logons", "windows_logon_success":
+		validScope = e.Scope == "account" || e.Scope == "ip"
+	case "log_cleared":
+		validScope = e.Scope == "channel"
+	}
 	e.Value = strings.TrimSpace(e.Value)
-	if strings.HasPrefix(e.RuleID, "linux_") && e.Scope == "ip" {
-		e.Value = linuxIP(e.Value)
+	if e.Scope == "ip" && (strings.HasPrefix(e.RuleID, "linux_") || e.RuleID == "windows_logon_success") {
+		e.Value = normalizedIP(e.Value)
 	}
 	e.Reason = strings.TrimSpace(e.Reason)
 	if !validScope || e.DeviceID < 0 || e.Value == "" || !boundedText(e.Value, 2048, false) || utf8.RuneCountInString(e.Value) > 512 || e.Reason == "" || !boundedText(e.Reason, 2000, true) || utf8.RuneCountInString(e.Reason) > 500 || !e.ExpiresAt.After(s.now()) || e.ExpiresAt.After(s.now().Add(7*24*time.Hour)) {
@@ -271,39 +300,22 @@ type ruleGroup struct {
 	anchor, earliest       int64
 }
 
-func ruleEvent(e Event) (id, key, summary, severity string) {
-	account := AccountName(e)
-	switch {
-	case e.Channel == "Security" && e.EventID == 4625:
-		id = "failed_logons"
-		key = account + "\x00" + e.Fields["IpAddress"]
-		summary = "Учётная запись: " + displayValue(account) + "; IP: " + displayValue(e.Fields["IpAddress"])
-		severity = "medium"
-	case e.EventID == 1102 && e.Channel == "Security" || e.EventID == 104 && e.Channel == "System":
-		id = "log_cleared"
-		key = ClearedChannel(e)
-		summary = "Очищен канал: " + key
-		severity = "high"
-	case e.EventID == 7045 && e.Channel == "System":
-		id = "service_installed"
-		key = e.Fields["ServiceName"]
-		summary = "Служба: " + displayValue(key)
-		severity = "info"
-	}
-	key = tokenHash(strings.ToLower(key))
-	return
-}
-
 func matchesException(ex Exception, device int64, e Event, rule string) bool {
 	if ex.RuleID != rule || ex.DeviceID != 0 && ex.DeviceID != device {
 		return false
 	}
 	if strings.HasPrefix(rule, "linux_") {
 		switch ex.Scope {
+		case "group":
+			return e.Fields["Group"] == ex.Value
+		case "path":
+			return e.Fields["Path"] == ex.Value
+		case "device":
+			return ex.DeviceID > 0 && ex.DeviceID == device
 		case "account":
 			return e.Fields["User"] == ex.Value
 		case "ip":
-			return linuxIP(e.Fields["IpAddress"]) == ex.Value
+			return normalizedIP(e.Fields["IpAddress"]) == ex.Value
 		case "service":
 			return e.Fields["Unit"] == ex.Value
 		}
@@ -311,10 +323,19 @@ func matchesException(ex Exception, device int64, e Event, rule string) bool {
 	}
 	value := ""
 	switch ex.Scope {
+	case "device":
+		return ex.DeviceID > 0 && ex.DeviceID == device
+	case "member_sid":
+		value = e.Fields["MemberSid"]
+	case "group_sid":
+		value = e.Fields["TargetSid"]
 	case "account":
 		value = AccountName(e)
 	case "ip":
 		value = e.Fields["IpAddress"]
+		if rule == "windows_logon_success" {
+			value = normalizedIP(value)
+		}
 	case "service":
 		value = e.Fields["ServiceName"]
 	case "channel":
@@ -325,7 +346,7 @@ func matchesException(ex Exception, device int64, e Event, rule string) bool {
 
 // Events, rule samples, findings and evidence commit together. A lost ACK or a
 // duplicate event therefore cannot increment a finding or rerun correlation.
-func detectFindings(ctx context.Context, tx *sql.Tx, device int64, fresh []observedEvent, now time.Time) error {
+func detectFindings(ctx context.Context, tx *sql.Tx, device int64, profile string, fresh []observedEvent, now time.Time) error {
 	if len(fresh) == 0 {
 		return nil
 	}
@@ -343,7 +364,7 @@ func detectFindings(ctx context.Context, tx *sql.Tx, device int64, fresh []obser
 	}
 	groups := map[string]ruleGroup{}
 	for _, item := range fresh {
-		for _, m := range eventMatches(item.event, byID) {
+		for _, m := range eventMatches(item.event, byID, profile) {
 			id, key, summary, severity := m.id, m.key, m.summary, m.severity
 			r, ok := byID[id]
 			if !ok || !r.Enabled {
@@ -400,21 +421,13 @@ func correlateGroup(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, 
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(last_seq),0) FROM events_findings WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=? AND status IN('closed','false_positive')`, device, g.rule.ID, g.rule.Revision, g.key).Scan(&cutoff); err != nil {
 		return err
 	}
-	if g.rule.Linux() {
-		return correlateLinux(ctx, tx, device, g, now, cutoff)
-	}
-	// Include out-of-order deliveries in the same durable event-time window.
-	if err := tx.QueryRowContext(ctx, `SELECT MAX(event_time) FROM events_rule_samples WHERE device_id=? AND rule_id=? AND rule_revision=? AND group_key=?`, device, g.rule.ID, g.rule.Revision, g.key).Scan(&g.anchor); err != nil {
-		return err
-	}
-	from := g.anchor - int64(g.rule.WindowMinutes)*int64(time.Minute/time.Millisecond)
-	return saveWindow(ctx, tx, device, g, now, cutoff, from)
+	return correlateEventWindows(ctx, tx, device, g, now, cutoff)
 }
 
 func saveWindow(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, now time.Time, cutoff, from int64) error {
 	args := []any{device, g.rule.ID, g.rule.Revision, g.key, from, g.anchor, cutoff}
 	where := ` FROM events_rule_samples s WHERE s.device_id=? AND s.rule_id=? AND s.rule_revision=? AND s.group_key=? AND s.event_time>=? AND s.event_time<=? AND s.event_seq>?` + sampleCondition(g.rule.ID)
-	if g.rule.ID == "linux_ssh_success" {
+	if g.rule.LoginSuccess() {
 		// Include only preceding failures and the login which ended this window.
 		where += ` AND ((s.kind=0 AND s.event_time<?) OR (s.kind=1 AND s.event_time=?))`
 		args = append(args, g.anchor, g.anchor)
@@ -425,7 +438,7 @@ func saveWindow(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, now 
 		return err
 	}
 	required := g.rule.Threshold
-	if g.rule.ID == "linux_ssh_success" {
+	if g.rule.LoginSuccess() {
 		required++
 	}
 	if count < required {
@@ -442,7 +455,7 @@ func saveWindow(ctx context.Context, tx *sql.Tx, device int64, g ruleGroup, now 
 			return insertErr
 		}
 		f.ID, err = result.LastInsertId()
-		if err == nil && g.rule.Linux() && (g.rule.AutoTicket || g.rule.Email) {
+		if err == nil && (g.rule.AutoTicket || g.rule.Email) {
 			err = queueAction(ctx, tx, f.ID, g.rule)
 		}
 		if err != nil {
@@ -519,9 +532,6 @@ func (s *Store) Findings(ctx context.Context, filter FindingFilter) ([]Finding, 
 	}
 	query := `SELECT ` + findingColumns + ` FROM events_findings WHERE observed_at>=?`
 	args := []any{s.now().Add(-RetentionDays * 24 * time.Hour).UnixMilli()}
-	if filter.LinuxOnly {
-		query += ` AND rule_id GLOB 'linux_*'`
-	}
 	if filter.DeviceID > 0 {
 		query += ` AND device_id=?`
 		args = append(args, filter.DeviceID)
@@ -544,11 +554,7 @@ func (s *Store) Findings(ctx context.Context, filter FindingFilter) ([]Finding, 
 	if limit <= 0 {
 		limit = 100
 	}
-	if filter.LinuxOnly {
-		limit = min(limit, maxFindings)
-	} else {
-		limit = min(limit, 100)
-	}
+	limit = min(limit, maxFindings)
 	query += ` ORDER BY observed_at DESC,id DESC LIMIT ?`
 	args = append(args, limit)
 	rows, err := s.db.QueryContext(ctx, query, args...)

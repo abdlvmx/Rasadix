@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -261,6 +261,20 @@ func prepareRestore(ctx context.Context, path string) error {
 		return err
 	}
 	defer tx.Rollback()
+	// Restoring a snapshot must never replay external actions.
+	if _, err = tx.ExecContext(ctx, "DROP TABLE IF EXISTS automation_policy; DROP TABLE IF EXISTS automation_delivery; DROP TRIGGER IF EXISTS expire_delivery; DROP TABLE IF EXISTS feed_status"); err != nil {
+		return err
+	}
+	// Older snapshots have no external sources.
+	var hasSources bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='external_sources')`).Scan(&hasSources); err != nil {
+		return err
+	}
+	if hasSources {
+		if _, err = tx.ExecContext(ctx, `UPDATE external_sources SET key_hash=NULL,revision=revision+1`); err != nil {
+			return err
+		}
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT device_id FROM events_policies`)
 	if err != nil {
 		return err

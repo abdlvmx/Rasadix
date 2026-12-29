@@ -16,7 +16,7 @@ func TestFaviconServedWithoutSession(t *testing.T) {
 	app := newTestApp(t)
 	srv := app.Routes()
 
-	for _, path := range []string{"/favicon.ico", "/static/favicon.svg"} {
+	for _, path := range []string{"/favicon.ico", "/static/favicon.svg", "/static/rasadix-light.svg", "/static/rasadix-dark.svg"} {
 		req := httptest.NewRequest("GET", path, nil)
 		req.RemoteAddr = "192.168.1.10:1234" // запрос из локальной сети
 		rec := httptest.NewRecorder()

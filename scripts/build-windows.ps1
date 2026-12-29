@@ -5,7 +5,7 @@ param(
     [string] $Version,
 
     [ValidateSet('standard', 'events', 'all')]
-    [string] $Edition = 'standard',
+    [string] $Edition = 'events',
 
     [string] $DistDir = (Join-Path $PSScriptRoot '..\dist')
 )
@@ -56,7 +56,7 @@ try {
         foreach ($currentEdition in $editions) {
             $editionStage = Join-Path $stagePath $currentEdition
             New-Item -ItemType Directory -Path $editionStage | Out-Null
-            $buildTags = if ($currentEdition -eq 'events') { 'securityevents' } else { '' }
+            $buildTags = if ($currentEdition -eq 'events') { 'securityevents' } else { 'standard' }
             $agentPath = Join-Path $editionStage 'agent.exe'
             $serverPath = Join-Path $editionStage 'rasadix.exe'
             Write-Host "Building Rasadix $currentEdition $Version (Windows x64)"

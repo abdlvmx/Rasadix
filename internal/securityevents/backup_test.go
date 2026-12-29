@@ -1,4 +1,4 @@
-//go:build securityevents
+//go:build !standard
 
 package securityevents
 
@@ -27,6 +27,21 @@ func TestEventsBackupRoundTripPreservesInvestigationAndDisablesConsent(t *testin
 		t.Fatal(err)
 	}
 	dir := filepath.Join(t.TempDir(), "copies")
+	source, err := s.CreateSource(ctx, "Test source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := s.ChangeSourceKey(ctx, source, 1, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := ExternalEvent{ID: "1", Type: "test", Severity: "info", Message: "example"}
+	if _, err = s.AcceptExternal(ctx, key, event); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ConfigureActions(ctx, 1, "critical", "high"); err != nil {
+		t.Fatal(err)
+	}
 	copy, err := s.CreateBackup(ctx, dir, 7)
 	if err != nil {
 		t.Fatal(err)
@@ -77,6 +92,16 @@ func TestEventsBackupRoundTripPreservesInvestigationAndDisablesConsent(t *testin
 		t.Fatal(err)
 	}
 	defer recovered.Close()
+	if a, err := recovered.Automation(ctx); err != nil || a.Ticket != "off" || a.Webhook != "off" {
+		t.Fatal(a, err)
+	}
+	if _, err = recovered.AcceptExternal(ctx, key, event); err != ErrSourceKey {
+		t.Fatal("restored key accepted", err)
+	}
+	sources, events, err := recovered.Sources(ctx)
+	if err != nil || len(sources) != 1 || sources[0].Enabled || len(events) != 1 {
+		t.Fatal("sources restore", err)
+	}
 	if tableCount(t, recovered, "events_records") != 1 {
 		t.Fatal("records not restored")
 	}

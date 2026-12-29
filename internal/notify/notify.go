@@ -12,10 +12,13 @@ import (
 	"rasadix/internal/config"
 )
 
-// Message шлёт произвольное уведомление на email (асинхронно).
-// Если SMTP не настроен — тихо ничего не делает.
+// Message отправляет общее уведомление по настроенным каналам.
 func Message(text string) {
-	sendAsync("Rasadix — уведомление", text)
+	sendAsync("general", "Rasadix — уведомление", text)
+}
+
+func Incident(text string) {
+	sendAsync("incident", "Rasadix — уведомление", text)
 }
 
 // CriticalEvent шлёт уведомление о критическом событии/инциденте.
@@ -24,7 +27,7 @@ func CriticalEvent(hostname, message string) {
 	if host == "" {
 		host = "—"
 	}
-	sendAsync("Rasadix — важное событие: "+host, "Хост: "+host+"\n\n"+message)
+	sendAsync("critical", "Rasadix — важное событие: "+host, "Хост: "+host+"\n\n"+message)
 }
 
 // Email шлёт письмо конкретному адресату (например, заявителю helpdesk), асинхронно.
@@ -52,8 +55,9 @@ func SendTest() error {
 	return sendMail(cfg, "Rasadix — тестовое уведомление", "Канал email-уведомлений работает.")
 }
 
-func sendAsync(subject, body string) {
+func sendAsync(kind, subject, body string) {
 	cfg := config.Load()
+	enqueue(cfg, kind, body)
 	if !smtpConfigured(cfg) {
 		return
 	}

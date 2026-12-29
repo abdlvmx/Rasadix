@@ -1,4 +1,4 @@
-//go:build securityevents && windows
+//go:build !standard && windows
 
 package main
 
@@ -40,7 +40,7 @@ func eventSignedReply(w http.ResponseWriter, value any) {
 func TestEventsDisabledNeverReadsOrCreatesQueue(t *testing.T) {
 	eventTestIdentity(t)
 	var reads atomic.Int32
-	readEventLog = func(context.Context, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
+	readEventLog = func(context.Context, string, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
 		reads.Add(1)
 		return eventlog.ReadResult{}, nil
 	}
@@ -67,7 +67,7 @@ func TestEventsHTTPNeverReadsOrCreatesQueue(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests.Add(1) }))
 	defer s.Close()
 	serverURL = s.URL
-	readEventLog = func(context.Context, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
+	readEventLog = func(context.Context, string, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
 		reads.Add(1)
 		return eventlog.ReadResult{}, nil
 	}
@@ -118,7 +118,7 @@ func TestEventsLostAcknowledgementRetriesSameBatchAfterRestart(t *testing.T) {
 	defer s.Close()
 	serverURL = s.URL
 	httpClient = s.Client()
-	readEventLog = func(_ context.Context, channel string, c eventlog.Cursor, _ int) (eventlog.ReadResult, error) {
+	readEventLog = func(_ context.Context, _ string, channel string, c eventlog.Cursor, _ int) (eventlog.ReadResult, error) {
 		reads.Add(1)
 		if c.Bookmark == "" {
 			return eventlog.ReadResult{Cursor: eventlog.Cursor{Bookmark: "tail", StreamID: generation}}, nil
@@ -182,7 +182,7 @@ func TestEventsCommitFailureDoesNotAdvanceInMemoryCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	worker := &eventsWorker{path: p, queue: q, state: state}
-	readEventLog = func(_ context.Context, _ string, c eventlog.Cursor, _ int) (eventlog.ReadResult, error) {
+	readEventLog = func(_ context.Context, _ string, _ string, c eventlog.Cursor, _ int) (eventlog.ReadResult, error) {
 		q.Close() // Storage fails after reading, before the atomic commit.
 		return eventlog.ReadResult{Cursor: eventlog.Cursor{Bookmark: "new", StreamID: c.StreamID}}, nil
 	}
@@ -237,7 +237,7 @@ func TestEventsDisabledAfterRestartPurgesExistingQueueWithoutReading(t *testing.
 	}
 	q.Close()
 	var reads atomic.Int32
-	readEventLog = func(context.Context, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
+	readEventLog = func(context.Context, string, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
 		reads.Add(1)
 		return eventlog.ReadResult{}, nil
 	}
@@ -273,12 +273,12 @@ func TestEventsReadFailurePreservesLastSuccessfulCollection(t *testing.T) {
 			worker.queue.Close()
 		}
 	}()
-	readEventLog = func(_ context.Context, _ string, c eventlog.Cursor, _ int) (eventlog.ReadResult, error) {
+	readEventLog = func(_ context.Context, _ string, _ string, c eventlog.Cursor, _ int) (eventlog.ReadResult, error) {
 		return eventlog.ReadResult{Cursor: c}, nil
 	}
 	worker.step(context.Background())
 	last := worker.status.LastCollected
-	readEventLog = func(context.Context, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
+	readEventLog = func(context.Context, string, string, eventlog.Cursor, int) (eventlog.ReadResult, error) {
 		return eventlog.ReadResult{}, errors.New(strings.Repeat("Ошибка ", 100))
 	}
 	worker.step(context.Background())

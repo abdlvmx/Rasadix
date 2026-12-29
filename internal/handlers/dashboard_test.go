@@ -17,6 +17,7 @@ func TestDashboardRenders(t *testing.T) {
 	data := dashData{
 		User:          &auth.User{ID: 1, Username: "admin", Role: "admin"},
 		Active:        "dashboard",
+		TopDevices:    []deviceLoad{{ID: 73, Hostname: "office-pc", IP: "192.0.2.73", CPU: 62}},
 		LastHeartbeat: "только что",
 	}
 	web.RenderPage(rec, "dashboard", data)
@@ -25,7 +26,7 @@ func TestDashboardRenders(t *testing.T) {
 	if strings.Contains(body, "template error") {
 		t.Fatalf("ошибка выполнения шаблона: %s", body)
 	}
-	for _, want := range []string{"Дашборд", "Статус устройств"} {
+	for _, want := range []string{"Дашборд", "Статус устройств", "/static/theme.css", `id="theme-toggle"`, `href="/devices/73"`, "office-pc", "192.0.2.73", "62%"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("в выводе нет %q", want)
 		}
@@ -235,5 +236,55 @@ func TestDiskIssuesUsesSameVerdict(t *testing.T) {
 	}
 	if got["Диски: ожидается отказ"] != 1 || got["Диски с предупреждением SMART"] != 1 {
 		t.Fatalf("получено %+v, ожидалось по одному в каждой группе", got)
+	}
+}
+
+func TestScopedDashboardNavigation(t *testing.T) {
+	rec := httptest.NewRecorder()
+	web.RenderPage(rec, "scoped_dashboard", map[string]any{
+		"User":   &auth.User{Username: "viewer", Role: "viewer", DeviceRestricted: true},
+		"Active": "dashboard",
+		"Total":  0, "Online": 0, "Alerts": 0, "Devices": []deviceRow{},
+	})
+	body := rec.Body.String()
+	for _, want := range []string{"Мои устройства", `href="/devices"`, `href="/jobs"`, `href="/disk-health"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("отсутствует %q", want)
+		}
+	}
+	for _, hidden := range []string{`href="/tickets"`, `href="/discovery"`, `data-section="inventory"`, `data-section="admin"`} {
+		if strings.Contains(body, hidden) {
+			t.Errorf("в меню ограниченного пользователя есть %q", hidden)
+		}
+	}
+	if strings.Count(body, "<details ") != strings.Count(body, "</details>") {
+		t.Error("нарушена разметка разделов меню")
+	}
+}
+
+func TestFleetOverviewData(t *testing.T) {
+	a := newTestApp(t)
+	if a.fleetOverview().Availability != "" {
+		t.Fatal("нет измерений, процент не определён")
+	}
+	id := deviceWithAgent(t, a, "office-pc", "office-agent")
+	if _, err := a.DB.Exec(`UPDATE devices SET status='online',last_seen=datetime('now') WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(`INSERT INTO tickets(status,priority) VALUES('new','high'),('in_progress','normal'),('closed','high');
+ INSERT INTO service_checks(id,name) VALUES(121,'Office');
+ INSERT INTO service_check_history(check_id,up,ts) VALUES(121,1,datetime('now')),(121,0,datetime('now','-4 hours')),(121,1,datetime('now','-2 days'))`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.Exec(`INSERT INTO metrics_history(device_id,cpu_usage,ts) VALUES(?,45,datetime('now','-1 minute')),(?,82,datetime('now'))`, id, id); err != nil {
+		t.Fatal(err)
+	}
+	f := a.fleetOverview()
+	if f.Tickets != 2 || f.Urgent != 1 || f.Reporting != 1 || f.Availability != "50,0%" || f.Trend == "" {
+		t.Fatalf("сводка: %+v", f)
+	}
+	devices := a.topDevices()
+	if len(devices) != 1 || fmt.Sprint(devices[0].Samples) != "[45 82]" {
+		t.Fatalf("история нагрузки: %+v", devices)
 	}
 }

@@ -34,13 +34,13 @@ sh scripts/compose-update.sh --ghcr
 образов доступны следующие значения.
 
 ```dotenv
-RASADIX_EDITION=standard
+RASADIX_EDITION=events
 RASADIX_TAG=dev
 RASADIX_BIND=127.0.0.1
 RASADIX_PORT=8765
 ```
 
-Для Events выберите `RASADIX_EDITION=events`. При обновлении сохраняйте
+Для образа только с Standard выберите `RASADIX_EDITION=standard`. Основной образ `events` позволяет менять режим в панели. При обновлении сохраняйте
 прежнюю редакцию. При первом запуске канал определяется комплектом,
 если переменная `RASADIX_TAG` отсутствует.
 
