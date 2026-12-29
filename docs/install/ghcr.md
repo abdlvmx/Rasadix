@@ -17,7 +17,7 @@ sh scripts/compose-update.sh --ghcr
 На удалённом сервере используйте туннель. Выполните на рабочем компьютере
 `ssh -N -L 18765:127.0.0.1:8765 admin@server.example.org`, заменив логин и хост.
 Откройте http://127.0.0.1:18765 на рабочем компьютере. Для подключения агентов
-по сети настройте HTTPS и адрес интерфейса в `.env` по [инструкции](https://github.com/abdlvmx/Rasadix/blob/rasadix/start/docs/docker.md#подключение-агентов-по-https).
+по сети настройте HTTPS и адрес интерфейса в `.env` по [инструкции](https://github.com/abdlvmx/Rasadix/blob/main/docs/install/docker.md#подключение-агентов-по-https).
 В командах для управления контейнером добавляйте `-f compose.ghcr.yaml` сразу
 после `docker compose`.
 
@@ -73,6 +73,6 @@ docker compose -f compose.ghcr.yaml exec -T server rasadix -version
 docker compose -f compose.ghcr.yaml logs --tail 100 server
 ```
 
-Для восстановления в новом проекте следуйте [инструкции по восстановлению](https://github.com/abdlvmx/Rasadix/blob/rasadix/start/docs/docker.md#восстановление-в-новый-том).
+Для восстановления в новом проекте следуйте [инструкции по восстановлению](https://github.com/abdlvmx/Rasadix/blob/main/docs/install/docker.md#восстановление-в-новый-том).
 Укажите версию на момент создания копии, добавляйте `-f compose.ghcr.yaml`
 к вызовам Compose и вместо `build server` используйте `pull server`.

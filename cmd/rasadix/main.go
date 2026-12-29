@@ -431,6 +431,11 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 		return winsvc.Permanent(fmt.Errorf("хранилище Events: %w", err))
 	}
 	defer closeEvents()
+	if demoMode {
+		if err := app.SeedDemoEvents(); err != nil {
+			return fmt.Errorf("демо SIEM: %w", err)
+		}
+	}
 
 	// Фоновая работа. В демо она вся отключена, а вместо неё вымышленный парк
 	// держится «живым»: тот, кто просто смотрит продукт, не должен получить от

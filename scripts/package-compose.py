@@ -19,7 +19,7 @@ def main():
     files = {"Dockerfile", ".dockerignore", ".env.example", "compose.yaml", "go.mod", "go.sum",
              "LICENSE", "scripts/compose-update.sh", "cmd/rasadix/welcome.html",
              "cmd/agent/rsrc_windows_amd64.syso", "internal/agentbin/bin/PLACEHOLDER",
-             "internal/netscan/oui.csv", "docs/docker.md"}
+             "internal/netscan/oui.csv", "docs/install/docker.md"}
     tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "cmd/agent", "cmd/rasadix",
                                        "internal"], cwd=ROOT, text=True)
     for name in tracked.split("\0"):
@@ -33,10 +33,10 @@ def main():
         channel = "latest"
     elif version.endswith("-rasadix.dev"):
         channel = "dev"
-    files.update({"compose.ghcr.yaml", "docs/ghcr.md"})
+    files.update({"compose.ghcr.yaml", "docs/install/ghcr.md"})
     pack("Rasadix-Compose", files, version, channel)
     pack("Rasadix-GHCR", {"compose.ghcr.yaml", "scripts/compose-update.sh",
-                          "docs/ghcr.md", ".env.example", "LICENSE"}, version, channel)
+                          "docs/install/ghcr.md", ".env.example", "LICENSE"}, version, channel)
 
 
 def pack(bundle, files, version, channel):
@@ -54,7 +54,7 @@ def pack(bundle, files, version, channel):
                     raise ValueError("Missing version default in compose.yaml")
             if name == "compose.ghcr.yaml":
                 data = data.replace(b"RASADIX_TAG:-dev", b"RASADIX_TAG:-" + channel.encode())
-            readme = "docs/docker.md" if bundle == "Rasadix-Compose" else "docs/ghcr.md"
+            readme = "docs/install/docker.md" if bundle == "Rasadix-Compose" else "docs/install/ghcr.md"
             output = "README.md" if name == readme else name
             info = tarfile.TarInfo(f"{bundle}/{output}")
             info.mode = 0o755 if name.endswith(".sh") else 0o644

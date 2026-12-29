@@ -3,6 +3,13 @@ name: release
 # Готовые .exe для тех, у кого не установлен Go. Собирается по тегу вида v1.0.0:
 #   git tag v1.0.0 && git push origin v1.0.0
 on:
+  workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: macOS build host for a retry on an existing version tag
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        required: true
   push:
     tags:
       - "v*"
@@ -12,6 +19,7 @@ permissions:
 
 jobs:
   platforms:
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: read
     strategy:
@@ -20,7 +28,7 @@ jobs:
         include:
           - os: ubuntu-latest
             target: linux
-          - os: macos-latest
+          - os: ${{ inputs.macos_runner || 'macos-15-intel' }}
             target: darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -128,7 +136,7 @@ jobs:
 
           Перед обновлением сделайте резервную копию. Для перехода с отдельной
           сборки Standard на Events замените также агенты.
-          [Переход с NetAdmin](https://github.com/abdlvmx/Rasadix/blob/main/docs/rasadix.md)
+          [Переход с NetAdmin](https://github.com/abdlvmx/Rasadix/blob/main/docs/install/rasadix.md)
 
           ## Docker Compose на Linux
 
@@ -166,7 +174,7 @@ jobs:
           В Events сбор Windows выключен по умолчанию. Перед включением для
           выбранных ПК настройте HTTPS. Сервер и агент должны быть одной редакции.
           Для смены редакции агента нужна переустановка; самообновление сохраняет
-          редакцию. Ограничения описаны в [документации Events](https://github.com/abdlvmx/Rasadix/blob/main/docs/events.md).
+          редакцию. Ограничения описаны в [документации Events](https://github.com/abdlvmx/Rasadix/blob/main/docs/guides/events.md).
 
           Контрольные суммы ZIP — в отдельном `SHA256SUMS.txt`, EXE — внутри ZIP.
           Данные установленного сервера сохраняются при обновлении.

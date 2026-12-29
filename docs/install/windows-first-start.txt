@@ -69,9 +69,9 @@ rasadix.exe. Выберите настройку сервера и «Устан�
 может скачать архив диагностики и приложить его к сообщению об ошибке.
 Перед отправкой откройте архив и проверьте содержимое.
 
-Первый запуск: https://github.com/abdlvmx/NetAdmin/blob/main/docs/first-start.md
-Развёртывание: https://github.com/abdlvmx/NetAdmin/blob/main/docs/deploy.md
-HTTPS и сертификаты: https://github.com/abdlvmx/NetAdmin/blob/main/docs/https.md
-Удалённые задачи: https://github.com/abdlvmx/NetAdmin/blob/main/docs/agent-tasks.md
-Сообщить об ошибке: https://github.com/abdlvmx/NetAdmin/issues
+Первый запуск: https://github.com/abdlvmx/Rasadix/blob/main/docs/install/first-start.md
+Развёртывание: https://github.com/abdlvmx/Rasadix/blob/main/docs/install/deploy.md
+HTTPS и сертификаты: https://github.com/abdlvmx/Rasadix/blob/main/docs/install/https.md
+Удалённые задачи: https://github.com/abdlvmx/Rasadix/blob/main/docs/guides/agent-tasks.md
+Сообщить об ошибке: https://github.com/abdlvmx/Rasadix/issues
 Укажите версию программы и текст ошибки. Не прикладывайте пароли и коды.

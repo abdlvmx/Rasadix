@@ -8,7 +8,7 @@ param(
     [string] $Edition = 'events',
 
     [string] $DistDir = (Join-Path $PSScriptRoot '..\dist'),
-    [string] $InstructionPath = (Join-Path $PSScriptRoot '..\docs\windows-first-start.txt')
+    [string] $InstructionPath = (Join-Path $PSScriptRoot '..\docs\install\windows-first-start.txt')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -135,7 +135,7 @@ Rasadix SIEM — безопасность и управление сетью
 по тому же расписанию. Создание, проверка и восстановление доступны в
 «Настройки» → «Резервные копии» внутри Events. После восстановления перезапустите сервер и включите сбор
 для нужных ПК заново; прежняя база сохраняется рядом для отката.
-Описание и ограничения: https://github.com/abdlvmx/NetAdmin/blob/main/docs/events.md
+Описание и ограничения: https://github.com/abdlvmx/Rasadix/blob/main/docs/guides/events.md
 
 '@
         $startText = $eventsIntro + "`r`n" + $startText

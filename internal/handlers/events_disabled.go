@@ -19,3 +19,5 @@ func (a *App) switchMode(string) error                                       { r
 func (a *App) disabledRoute(http.ResponseWriter, *http.Request, string) bool { return false }
 
 func (a *App) searchCases(*http.Request, bool, string) []searchItem { return nil }
+
+func (a *App) SeedDemoEvents() error { return nil }

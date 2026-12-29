@@ -1,18 +1,20 @@
 # Rasadix
 
+[English](README.en.md) · [Документация](docs/README.md) · [История версий](CHANGELOG.md)
+
 [![Скачать](https://img.shields.io/github/v/release/abdlvmx/Rasadix?label=Release)](https://github.com/abdlvmx/Rasadix/releases/latest)
 [![CI](https://github.com/abdlvmx/Rasadix/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/abdlvmx/Rasadix/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Rasadix помогает администратору следить за компьютерами, разбирать инциденты безопасности и вести заявки в одной веб-панели. Сервер и агенты работают на Windows, Linux и macOS. Можно объединить разные ОС в одной сети без домена и отдельного сервера баз данных.
 
-**[Скачать готовую сборку](https://github.com/abdlvmx/Rasadix/releases/latest)** · [Первый запуск](docs/first-start.md) · [Linux и macOS](docs/platforms.md) · [Docker](docs/docker.md) · [Расследования](docs/events.md)
+**[Скачать готовую сборку](https://github.com/abdlvmx/Rasadix/releases/latest)** · [Первый запуск](docs/install/first-start.md) · [Linux и macOS](docs/install/platforms.md) · [Docker](docs/install/docker.md) · [Расследования](docs/guides/events.md)
 
 ![Обзор инфраструктуры с доступностью устройств, заявками и графиком нагрузки](docs/screenshots/dashboard.png)
 
 ## Попробовать за несколько минут
 
-1. В разделе **Assets** на странице выпуска скачайте для Windows x64 файл `Rasadix-Events-Windows-x64.zip`. Для Linux и macOS выберите [архив под свою архитектуру](docs/platforms.md).
+1. В разделе **Assets** на странице выпуска скачайте для Windows x64 файл `Rasadix-Events-Windows-x64.zip`. Для Linux и macOS выберите [архив под свою архитектуру](docs/install/platforms.md).
 2. Распакуйте архив. В Windows откройте `rasadix.exe` и выберите **Посмотреть демо**. В Linux и macOS выполните `./rasadix -demo`.
 3. Войдите в локальную панель с демонстрационными данными `admin` / `Parol12345`. Откройте **Обзор**, затем **Производительность**, чтобы сравнить нагрузку на компьютеры.
 
@@ -27,7 +29,7 @@ Rasadix помогает администратору следить за ком
 
 Устанавливайте сервер и агенты из одной редакции. В комплекте Events администратор выбирает режим для всего сервера в **Настройки → Режим работы**. В демо режим фиксирован.
 
-**Обновление с NetAdmin.** До v1.3.0 включительно проект выходил под именем NetAdmin. Перед обновлением сделайте резервную копию. Существующий сервер с пользователями без базы событий сохранит Standard. Для перехода на Events замените также агенты. [Подробности переключения и судьба очередей](docs/events.md).
+**Обновление с NetAdmin.** До v1.3.0 включительно проект выходил под именем NetAdmin. Перед обновлением сделайте резервную копию. Существующий сервер с пользователями без базы событий сохранит Standard. Для перехода на Events замените также агенты. [Подробности переключения и судьба очередей](docs/guides/events.md).
 
 ## Что видно в панели
 
@@ -52,15 +54,19 @@ Rasadix помогает администратору следить за ком
 
 ### События безопасности
 
-Настройте [HTTPS](docs/https.md), затем разрешите сбор журналов на выбранных устройствах [Windows](docs/windows-events.md) и [Linux](docs/linux-events.md). По умолчанию сбор выключен.
+Настройте [HTTPS](docs/install/https.md), затем разрешите сбор журналов на выбранных устройствах [Windows](docs/guides/windows-events.md) и [Linux](docs/guides/linux-events.md). По умолчанию сбор выключен.
 
-В [центре инцидентов](docs/events.md) можно объединить связанные обнаружения в расследование, назначить ответственного и срок, добавить комментарии и сохранить отчёт в PDF.
+В [центре инцидентов](docs/guides/events.md) можно объединить связанные обнаружения в расследование, назначить ответственного и срок, добавить комментарии и сохранить отчёт в PDF.
+
+В демо откройте **Центр инцидентов** и выберите BUH-01. После серии неудачных попыток входа на этом компьютере произошёл успешный вход. Сравните его с двумя другими устройствами.
+
+![Четыре обнаружения на трёх компьютерах в демо SIEM](docs/screenshots/incidents.png)
 
 ## Развернуть сервер
 
-- **Windows** — откройте `rasadix.exe`, выберите **Настроить сервер** и следуйте [мастеру установки](docs/first-start.md).
-- **Linux и macOS** — используйте [инструкции для сервера и агента](docs/platforms.md).
-- **Docker на Linux x64 или ARM64** — распакуйте `Rasadix-GHCR.tar.gz` и выполните в каталоге комплекта команду ниже. [Готовые образы](docs/ghcr.md) · [Сборка из исходников](docs/docker.md).
+- **Windows** — откройте `rasadix.exe`, выберите **Настроить сервер** и следуйте [мастеру установки](docs/install/first-start.md).
+- **Linux и macOS** — используйте [инструкции для сервера и агента](docs/install/platforms.md).
+- **Docker на Linux x64 или ARM64** — распакуйте `Rasadix-GHCR.tar.gz` и выполните в каталоге комплекта команду ниже. [Готовые образы](docs/install/ghcr.md) · [Сборка из исходников](docs/install/docker.md).
 
 ```sh
 sh scripts/compose-update.sh --ghcr
@@ -70,6 +76,6 @@ sh scripts/compose-update.sh --ghcr
 
 ## Документация
 
-- [Безопасность](docs/security.md) · [Эксплуатация](docs/operations.md) · [Развёртывание](docs/deploy.md)
-- [Группы устройств](docs/device-groups.md) · [Центр задач](docs/task-center.md) · [Задачи агента](docs/agent-tasks.md)
-- [Сборки Events](docs/events-builds.md) · [Переход с NetAdmin](docs/rasadix.md) · [Лицензия MIT](LICENSE)
+- [Безопасность](docs/guides/security.md) · [Эксплуатация](docs/guides/operations.md) · [Развёртывание](docs/install/deploy.md)
+- [Группы устройств](docs/guides/device-groups.md) · [Центр задач](docs/guides/task-center.md) · [Задачи агента](docs/guides/agent-tasks.md)
+- [Сборки Events](docs/development/events-builds.md) · [Переход с NetAdmin](docs/install/rasadix.md) · [Лицензия MIT](LICENSE)

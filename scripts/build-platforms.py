@@ -66,21 +66,22 @@ def bundle(stage, target, version, edition):
             if subprocess.check_output([str(path), flag], text=True).strip() != expected:
                 raise RuntimeError(f"Incorrect {flag} for {path}")
     if edition == "events":
-        shutil.copy2(ROOT / "docs/windows-events.md", dest / "windows-events.md")
+        shutil.copy2(ROOT / "docs/guides/windows-events.md", dest / "windows-events.md")
     if windows:
-        shutil.copy2(ROOT / "docs/windows-first-start.txt", dest / "START-HERE.txt")
+        shutil.copy2(ROOT / "docs/install/windows-first-start.txt", dest / "START-HERE.txt")
     else:
-        docs_url = "https://github.com/abdlvmx/Rasadix/blob/rasadix/start/docs/"
-        guide = (ROOT / "docs/platforms.md").read_text(encoding="utf-8")
-        guide = guide.replace("](docker.md)", f"]({docs_url}docker.md)")
+        docs_url = "https://github.com/abdlvmx/Rasadix/blob/main/docs/"
+        guide = (ROOT / "docs/install/platforms.md").read_text(encoding="utf-8")
+        guide = guide.replace("](docker.md)", f"]({docs_url}install/docker.md)")
         if edition == "events" and target.startswith("linux-"):
-            events = (ROOT / "docs/linux-events.md").read_text(encoding="utf-8")
-            events = events.replace("](platforms.md#", "](START-HERE.md#")
-            for page in ("https.md", "events.md", "ghcr.md"):
-                events = events.replace(f"]({page}", f"]({docs_url}{page}")
+            guide = guide.replace("](../guides/linux-events.md)", "](linux-events.md)")
+            events = (ROOT / "docs/guides/linux-events.md").read_text(encoding="utf-8")
+            events = events.replace("](../install/platforms.md#", "](START-HERE.md#")
+            for page in ("../install/https.md", "events.md", "../install/ghcr.md"):
+                events = events.replace(f"]({page}", f"]({docs_url}{page[3:] if page.startswith('../') else 'guides/' + page}")
             (dest / "linux-events.md").write_text(events, encoding="utf-8")
         else:
-            guide = guide.replace("](linux-events.md)", f"]({docs_url}linux-events.md)")
+            guide = guide.replace("](../guides/linux-events.md)", f"]({docs_url}guides/linux-events.md)")
         (dest / "START-HERE.md").write_text(guide, encoding="utf-8")
     (dest / "SHA256SUMS.txt").write_text("".join(
         f"{checksum(p)}  {p.name}\n" for p in (server, agent)), encoding="ascii")
