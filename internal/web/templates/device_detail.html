@@ -32,7 +32,7 @@
   .tabs2 button { border: none; background: none; padding: 10px 14px; font-size: var(--fs-md); font-weight: 500;
     color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .12s; }
   .tabs2 button:hover { color: var(--text); }
-  .tabs2 button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .tabs2 button[aria-pressed=true] { color: var(--accent); border-bottom-color: var(--accent); }
   .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 30px; }
   .info-item .k { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
   .info-item .v { font-size: 14px; font-weight: 600; word-break: break-word; }
@@ -47,7 +47,7 @@
   .dd-overview { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr); gap:16px; }
   .dd-overview .stats-grid, .dd-hardware { grid-column:1/-1; margin:0; }
   .dd-overview .stats-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .dd-overview:has(#pane-overview[hidden]) :is(.stats-grid,.dd-hardware) { display:none; }
+  .dd-overview:has(#pane-overview[hidden]) .stats-grid { display:none; }
   .dd-overview:has(#pane-overview[hidden]) #pane-metrics { grid-column:1/-1; }
   .dd-overview .tab-pane > .card { height:100%; }
   .dd-hardware .sec-title:first-child { margin-top:0; }
@@ -60,6 +60,39 @@
   }
   .chart-legend { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:10px; font-size:var(--fs-sm); }
   .chart-legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; }
+
+  .dd-overview .stat-label {display:flex;justify-content:space-between;font-size:13px}
+  .dd-overview .bar-track {margin-top:11px;width:100%;height:5px}
+  .dd-overview .bar-fill:not(.warn,.crit) {background:var(--series)}
+  .chart-legend {align-items:center;gap:8px;min-height:32px}
+  .chart-legend button {font:inherit;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;cursor:pointer;padding:5px 8px}
+  .chart-legend button[aria-pressed=false] {color:var(--muted);background:none;text-decoration:line-through}
+  .chart-legend output {margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  #dd-canvas {cursor:crosshair}
+
+  #dd-tabs {gap:3px;flex-wrap:wrap;border:0;margin-bottom:var(--section-gap)}
+  #dd-tabs button {display:inline-flex;align-items:center;gap:6px;border:0;border-radius:var(--radius-sm);padding:9px 10px;font-size:var(--fs-sm);margin:0}
+  #dd-tabs button:is(:hover,[aria-pressed=true]) {color:var(--accent);background:var(--accent-soft)}
+  #dd-tabs button[aria-pressed=true] {box-shadow:inset 0 -2px var(--accent)}
+  .dd-topbar h1 {display:flex;align-items:center;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere}
+  #dd-status .badge:before {content:"";height:7px;width:7px;border-radius:50%;background:currentColor;display:inline-block;margin-right:5px}
+  .dd-overview {gap:var(--grid-gap)}
+  .dd-overview .stat-label .ico {color:var(--accent)}
+  .dd-overview .bar-track {border-radius:8px;overflow:hidden}
+  #pane-overview .info-grid {gap:0}
+  #pane-overview .info-item {padding:8px 0;border-bottom:1px solid var(--border);align-items:baseline}
+  #pane-overview .info-item:last-child {border-bottom:0}
+  #pane-overview .info-item .v {text-align:right}
+  .dd-hardware[hidden] {display:none}
+  .dd-hardware .info-item,#pane-network .info-item {padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);min-width:0}
+  .info-item .v {overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  #pane-disks {margin-top:var(--section-gap)}
+  @media(max-width:680px){
+    #dd-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    #dd-tabs button {font-size:12px;padding:9px 5px}
+    .dd-topbar .hdr-actions {width:100%}
+    .dd-overview .stat-value {font-size:20px}
+  }
 </style>
 {{end}}
 
@@ -117,36 +150,51 @@
 </div>
 
 <div class="content">
-  <div class="tabs2" id="dd-tabs">
-    <button data-tab="overview" class="on">Обзор</button>
-    <button data-tab="metrics">Нагрузка</button>
-    <button data-tab="disks">Диски</button>
-    <button data-tab="software">ПО</button>
-    <button data-tab="services">Службы</button>
-    <button data-tab="autoruns">Автозагрузка</button>
-    <button data-tab="schtasks">Задачи</button>
-    <button data-tab="history">История</button>
-    <button data-tab="tasks">Действия</button>
+  <div class="tabs2" id="dd-tabs" role="group" aria-label="Разделы устройства">
+    <button type="button" data-tab="overview" aria-pressed="true" aria-controls="pane-overview"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-dashboard"/></svg>Обзор</button>
+    <button type="button" data-tab="disks" aria-pressed="false" aria-controls="pane-disks"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-server"/></svg>Оборудование</button>
+    <button type="button" data-tab="software" aria-pressed="false" aria-controls="pane-software"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-package"/></svg>ПО</button>
+    <button type="button" data-tab="network" aria-pressed="false" aria-controls="pane-network"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-map"/></svg>Сеть</button>
+    <button type="button" data-tab="metrics" aria-pressed="false" aria-controls="pane-metrics"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-activity"/></svg>Нагрузка</button>
+    <button type="button" data-tab="services" aria-pressed="false" aria-controls="pane-services"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-settings"/></svg>Службы</button>
+    <button type="button" data-tab="autoruns" aria-pressed="false" aria-controls="pane-autoruns"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-power"/></svg>Автозагрузка</button>
+    <button type="button" data-tab="schtasks" aria-pressed="false" aria-controls="pane-schtasks"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-calendar"/></svg>Планировщик</button>
+    <button type="button" data-tab="history" aria-pressed="false" aria-controls="pane-history"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-changes"/></svg>История</button>
+    <button type="button" data-tab="tasks" aria-pressed="false" aria-controls="pane-tasks"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-terminal"/></svg>Управление</button>
   </div>
 
   <div class="dd-overview">
     <div class="stats-grid">
-      <div class="stat-card"><div class="stat-label">Процессор</div><div class="stat-value" id="last-cpu">—</div></div>
-      <div class="stat-card"><div class="stat-label">Память</div><div class="stat-value" id="last-ram">—</div></div>
-      <div class="stat-card"><div class="stat-label">Диск</div><div class="stat-value" id="last-disk">—</div></div>
-      <div class="stat-card"><div class="stat-label">Агент</div><div class="card-title">{{if .Device.HasToken}}Установлен{{else}}Нет токена{{end}}</div></div>
+      <div class="stat-card"><div class="stat-label">Процессор<svg class="ico"><use href="#i-activity"/></svg></div><div class="stat-value" id="last-cpu">—</div><div class="bar-track" hidden><div class="bar-fill" id="track-cpu" style="--series:var(--accent)"></div></div></div>
+      <div class="stat-card"><div class="stat-label">Память<svg class="ico"><use href="#i-server"/></svg></div><div class="stat-value" id="last-ram">—</div><div class="bar-track" hidden><div class="bar-fill" id="track-ram" style="--series:var(--secondary)"></div></div></div>
+      <div class="stat-card"><div class="stat-label">Диск<svg class="ico"><use href="#i-disk"/></svg></div><div class="stat-value" id="last-disk">—</div><div class="bar-track" hidden><div class="bar-fill" id="track-disk" style="--series:var(--muted)"></div></div></div>
+      <div class="stat-card"><div class="stat-label">Агент<svg class="ico"><use href="#i-shield"/></svg></div><div class="card-title">{{if .Device.HasToken}}Установлен{{else}}Нет токена{{end}}</div></div>
     </div>
+  <details class="rd-checks">
+    <summary>Связь с агентом · {{if not .Device.HasToken}}нет регистрации{{else if not .Device.LastSeen}}ожидается первый отчёт{{else}}последняя связь {{.Device.LastSeen}}{{end}}</summary>
+    {{if not .Device.HasToken}}
+    <p>У устройства нет токена. Проверьте установку агента, адрес сервера и срок действия кода регистрации.</p>
+    {{if and .User.IsAdmin (not .User.DeviceRestricted)}}<a href="/settings#settings-agents">Перейти к установке агента →</a>{{end}}
+    {{else}}
+    <p>Токен выдан. Доступность узла по сети сама по себе не подтверждает доставку отчётов.</p>
+    <ol><li>Проверьте, работает ли служба агента на устройстве.</li><li>Сверьте адрес, порт и время на устройстве. Для HTTPS проверьте имя и доверие к сертификату.</li><li>Запустите агент с параметром <code>-check</code> на устройстве и проверьте результат.</li></ol>
+    {{if .User.CanWrite}}<footer><button type="button" class="btn btn-ghost btn-sm" data-act="selfcheck">Запросить самодиагностику</button> Агент получит задание при следующем подключении.</footer>{{end}}
+    {{end}}
+  </details>
   <!-- НАГРУЗКА -->
   <div class="tab-pane" id="pane-metrics">
     <div class="card">
       <div class="pane-head">
-        <span class="card-title">Нагрузка CPU / RAM / Disk</span>
+        <span class="card-title">Нагрузка на устройство</span>
         <div class="range" id="dd-range" style="margin-left:auto">
-          <button data-h="6">6ч</button><button data-h="24" class="on">24ч</button><button data-h="168">7д</button><button data-h="720">30д</button>
+          <button data-h="1">1 ч</button><button data-h="6">6 ч</button><button data-h="24" class="on">24ч</button><button data-h="168">7д</button><button data-h="720">30д</button>
         </div>
       </div>
-      <div class="chart-legend">
-        <span><i style="background:var(--accent)"></i>CPU</span><span><i style="background:var(--violet)"></i>RAM</span><span><i style="background:var(--amber)"></i>Диск</span>
+      <div class="chart-legend" aria-label="Видимые показатели">
+        <button type="button" aria-pressed="true" data-series="cpu"><i style="background:var(--accent)"></i>CPU</button>
+        <button type="button" aria-pressed="true" data-series="ram"><i style="background:var(--secondary)"></i>Память</button>
+        <button type="button" aria-pressed="true" data-series="disk"><i style="background:var(--muted)"></i>Диск</button>
+        <output id="dd-sample"></output>
       </div>
       <canvas id="dd-canvas" class="chart-canvas"></canvas>
       <div id="dd-canvas-empty" class="empty" style="display:none">Нет данных о нагрузке за период. Появятся после heartbeat агента.</div>
@@ -165,7 +213,7 @@
         <div class="info-item"><div class="k">Владелец</div><div class="v">{{if .Device.EmployeeName}}{{.Device.EmployeeName}}{{else if .Device.OwnerName}}{{.Device.OwnerName}}{{else}}—{{end}}</div></div>
         <div class="info-item"><div class="k">Расположение</div><div class="v">{{if .Device.Location}}{{.Device.Location}}{{else}}—{{end}}</div></div>
         <div class="info-item"><div class="k">Агент</div><div class="v">{{if .Device.HasToken}}<span class="badge badge-green">✓ установлен</span>{{else}}<span class="text-muted">—</span>{{end}}</div></div>
-        <div class="info-item"><div class="k">Последний онлайн</div><div class="v" id="dd-seen">{{if .Device.LastSeen}}{{.Device.LastSeen}}{{else}}—{{end}}</div></div>
+        <div class="info-item"><div class="k">Последняя связь</div><div class="v" id="dd-seen">{{if .Device.LastSeen}}{{.Device.LastSeen}}{{else}}—{{end}}</div></div>
       </div>
 
     </div>
@@ -181,11 +229,6 @@
         <div class="info-item"><div class="k">Серийный №</div><div class="v">{{if .Device.SerialNumber}}{{.Device.SerialNumber}}{{else}}—{{end}}</div></div>
       </div>
 
-      {{if .Device.OpenPorts}}
-      <div class="sec-title">Открытые порты</div>
-      <div>{{range .Device.OpenPorts}}{{if or (eq . 23) (eq . 445)}}<span class="badge badge-red" title="небезопасный порт">{{.}}</span>{{else}}<span class="badge badge-gray">{{.}}</span>{{end}} {{end}}</div>
-      {{end}}
-
       {{if .Device.Notes}}
       <div class="sec-title">Заметки</div>
       <div style="white-space:pre-wrap">{{.Device.Notes}}</div>
@@ -193,6 +236,24 @@
     </div>
   </div>
 
+  <div class="tab-pane" id="pane-network" hidden>
+    <div class="card">
+      <div class="pane-head"><h2 class="card-title">Сетевые параметры</h2>
+        {{if not .User.DeviceRestricted}}<a href="/network-map">Карта сети →</a>{{end}}
+      </div>
+      <div class="info-grid">
+        <div class="info-item"><div class="k">Имя хоста</div><div class="v">{{.Device.Hostname}}</div></div>
+        <div class="info-item"><div class="k">IP-адрес</div><div class="v">{{or .Device.IP "—"}}</div></div>
+        <div class="info-item"><div class="k">MAC-адрес</div><div class="v">{{or .Device.MAC "—"}}</div></div>
+        <div class="info-item"><div class="k">Последняя связь</div><div class="v">{{or .Device.LastSeen "—"}}</div></div>
+      </div>
+      {{if .Device.OpenPorts}}
+      <div class="sec-title">Открытые порты</div>
+      <div>{{range .Device.OpenPorts}}{{if or (eq . 23) (eq . 445)}}<span class="badge badge-red" title="небезопасный порт">{{.}}</span>{{else}}<span class="badge badge-gray">{{.}}</span>{{end}} {{end}}</div>
+      {{else}}<p class="text-muted">Нет данных об открытых портах.</p>{{end}}
+
+    </div>
+  </div>
   <!-- ДИСКИ -->
   <div class="tab-pane" id="pane-disks" hidden>
     <div class="card">

@@ -3,33 +3,34 @@
 {{define "content"}}
 <div class="topbar">
   <div>
-    <h1>Заявки (HelpDesk)</h1>
-    <div class="sub">Обращения сотрудников через портал <a href="/help" target="_blank" style="color:var(--accent)">/help</a></div>
+    <h1>Заявки</h1>
+    <div class="sub">Обращения сотрудников и назначение исполнителей</div>
   </div>
-  <div class="datechip"><svg class="ico ico-sm"><use href="#i-calendar"/></svg> {{today}}</div>
+  <a class="btn btn-ghost" href="/help" target="_blank"><svg class="ico"><use href="#i-ticket"/></svg> Портал сотрудников ↗</a>
 </div>
 
-<div class="content">
-  <div class="summary-grid">
-    <div class="summary-card"><div class="lbl">Новые</div><div class="num {{if .New}}text-amber{{end}}">{{.New}}</div></div>
-    <div class="summary-card"><div class="lbl">В работе</div><div class="num">{{.InProgress}}</div></div>
-    <div class="summary-card"><div class="lbl">Открытые</div><div class="num {{if .Open}}text-red{{end}}">{{.Open}}</div></div>
-    <div class="summary-card"><div class="lbl">Всего</div><div class="num">{{.Total}}</div></div>
+<div class="content ops" data-table="#tk-body">
+<div class="summary-grid ops-stats">
+    <button class="summary-card" type="button" data-choice="all" aria-pressed="true"><span class="lbl">Всего заявок<svg class="ico"><use href="#i-ticket"/></svg></span><span class="num">{{.Total}}</span></button>
+    <button class="summary-card" type="button" data-choice="open" aria-pressed="false"><span class="lbl">Открытые<svg class="ico"><use href="#i-list"/></svg></span><span class="num">{{.Open}}</span></button>
+    <button class="summary-card" type="button" data-choice="new" aria-pressed="false"><span class="lbl">Новые<svg class="ico"><use href="#i-antenna"/></svg></span><span class="num">{{.New}}</span></button>
+    <button class="summary-card" type="button" data-choice="in_progress" aria-pressed="false"><span class="lbl">В работе<svg class="ico"><use href="#i-activity"/></svg></span><span class="num">{{.InProgress}}</span></button>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">Список заявок</span>
-      <div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap">
-        <select data-filter-target="#tk-body" data-col="status" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:13px">
-          <option value="all">Все статусы</option>
-          <option value="new">Новые</option>
-          <option value="in_progress">В работе</option>
-          <option value="resolved">Решённые</option>
-          <option value="closed">Закрытые</option>
-        </select>
-        <input type="search" data-filter-target="#tk-body" placeholder="Поиск…" style="min-width:200px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:13px">
-      </div>
+  <div class="card ops-table">
+    <div class="ops-title"><h2 class="card-title">Очередь заявок</h2><span class="text-muted" role="status" data-shown></span><button class="btn btn-ghost btn-sm" type="button" data-clear>Сбросить фильтры</button></div>
+    <div class="ops-filters">
+      <input type="search" data-filter-target="#tk-body" aria-label="Поиск заявок" placeholder="Код, тема или заявитель…">
+      <select aria-label="Статус заявки" data-filter-target="#tk-body" data-col="status" data-choice-select>
+        <option value="all">Все статусы</option><option value="open">Открытые</option><option value="new">Новые</option>
+        <option value="in_progress">В работе</option><option value="resolved">Решённые</option><option value="closed">Закрытые</option>
+      </select>
+      <select aria-label="Приоритет" data-filter-target="#tk-body" data-col="priority">
+        <option value="all">Все приоритеты</option><option value="high">Высокий</option><option value="normal">Обычный</option><option value="low">Низкий</option>
+      </select>
+      <select aria-label="Назначение" data-filter-target="#tk-body" data-col="assigned">
+        <option value="all">Все исполнители</option><option value="no">Без исполнителя</option><option value="yes">Назначены</option>
+      </select>
     </div>
     <div class="table-wrap">
       <table>
@@ -40,31 +41,31 @@
           <th data-sort style="width:100px">Приоритет</th>
           <th data-sort style="width:150px">Категория</th>
           <th data-sort>Заявитель</th>
-          <th data-sort style="width:120px">Кабинет</th>
+
           <th data-sort style="width:150px">Исполнитель</th>
           <th data-sort style="width:140px">Создана</th>
         </tr></thead>
         <tbody id="tk-body">
           {{range .Rows}}
-          <tr data-status="{{.Status}}" data-href="/tickets/{{.ID}}" style="cursor:pointer">
+          <tr data-status="{{.Status}}" data-open="{{if or (eq .Status "new") (eq .Status "in_progress")}}open{{end}}" data-assigned="{{if .Assignee}}yes{{else}}no{{end}}" data-priority="{{.Priority}}" data-href="/tickets/{{.ID}}" style="cursor:pointer">
             <td><b style="display:inline-block;max-width:16ch;white-space:normal;overflow-wrap:anywhere">{{.Code}}</b></td>
-            <td>{{.Title}}</td>
+            <td><a class="tk-subject" href="/tickets/{{.ID}}">{{.Title}}</a></td>
             <td><span class="badge {{statusBadge .Status}}">{{statusRu .Status}}</span></td>
             <td>{{if eq .Priority "high"}}<span class="badge badge-red">Высокий</span>{{else if eq .Priority "low"}}<span class="text-muted">Низкий</span>{{else}}<span class="text-muted">Обычный</span>{{end}}</td>
             <td class="text-muted">{{if .Category}}{{.Category}}{{else}}—{{end}}</td>
-            <td>{{.Reporter}}</td>
-            <td class="text-muted">{{if .Location}}{{.Location}}{{else}}—{{end}}</td>
-            <td class="text-muted">{{if .Assignee}}{{.Assignee}}{{else}}—{{end}}</td>
+            <td>{{.Reporter}}{{if .Location}}<small>{{.Location}}</small>{{end}}</td>
+            <td class="text-muted">{{if .Assignee}}{{.Assignee}}{{else}}Не назначен{{end}}</td>
             <td class="text-muted" style="white-space:nowrap">{{.Created}}</td>
           </tr>
           {{else}}
-          <tr><td colspan="9" class="empty">Заявок пока нет. Сотрудники могут оставить заявку на портале <a href="/help">/help</a>.</td></tr>
+          <tr data-filter-empty><td colspan="8" class="empty">Заявок пока нет. Сотрудники могут оставить заявку на портале <a href="/help">/help</a>.</td></tr>
           {{end}}
         </tbody>
       </table>
     </div>
+    <div class="empty" data-no-match hidden>Заявок с такими параметрами нет.</div>
   </div>
 </div>
 {{end}}
 
-{{define "scripts"}}{{end}}
+{{define "scripts"}}<script src="/static/queue-view.js" defer></script>{{end}}

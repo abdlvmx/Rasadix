@@ -2,6 +2,8 @@ package config
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -74,5 +76,33 @@ func TestExternalEditIsPickedUp(t *testing.T) {
 	got := Load()
 	if got.OrganizationName != "Правка снаружи" || got.AgentToken != "EXTERNALTOKEN" {
 		t.Fatalf("изменение файла должно подхватываться, получено %+v", got)
+	}
+}
+
+func TestProtectedConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("NETADMIN_DATA_DIR", dir)
+	c := Load()
+	c.TelegramToken = "bot-secret"
+	c.Directory.Password = "ldap-secret"
+	c.SMTPPass = "smtp-secret"
+	if err := Save(c); err != nil {
+		t.Fatal(err)
+	}
+	b, e := os.ReadFile(ConfigPath())
+	if e != nil || strings.Contains(string(b), "-secret") {
+		t.Fatal(e)
+	}
+	cacheMu.Lock()
+	cachedOK = false
+	cacheMu.Unlock()
+	if got := Load(); got.TelegramToken != c.TelegramToken || got.Directory.Password != c.Directory.Password || got.SMTPPass != c.SMTPPass {
+		t.Fatal("secret roundtrip")
+	}
+	if e = os.Remove(filepath.Join(dir, "config-secrets.key")); e != nil {
+		t.Fatal(e)
+	}
+	if ValidateFile() == nil || Save(c) == nil {
+		t.Fatal("missing key silently replaced")
 	}
 }

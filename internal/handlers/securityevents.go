@@ -22,6 +22,7 @@ func (a *App) registerEventsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /events/searches", a.deviceScoped((*App).saveExplorer))
 	mux.HandleFunc("POST /events/chains", a.deviceScoped((*App).changeChainRule))
 	mux.HandleFunc("POST /events/sources", a.deviceScoped((*App).changeSource))
+	mux.HandleFunc("GET /events/api/v1/{resource}", a.deviceScoped((*App).siemAPI))
 	mux.HandleFunc("GET /events/operations", a.deviceScoped((*App).operations))
 	mux.HandleFunc("POST /events/operations", a.deviceScoped((*App).operations))
 	mux.HandleFunc("POST /events/assistant", a.deviceScoped((*App).assistant))

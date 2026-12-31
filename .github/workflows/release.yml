@@ -15,7 +15,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write # нужно для создания релиза
+  contents: read
 
 jobs:
   platforms:
@@ -33,11 +33,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Проверка и сборка Linux и macOS
@@ -52,12 +54,12 @@ jobs:
             python3 scripts/package-compose.py --version "${RELEASE_TAG#v}"
             mv dist/Rasadix-Compose.tar.gz dist/Rasadix-GHCR.tar.gz dist/platforms/
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: unix-${{ matrix.target }}
           path: dist/platforms/*.tar.gz
           if-no-files-found: error
-  release:
+  windows:
     needs: platforms
     # Сборка идёт на Windows намеренно, хотя кросс-компиляция из Linux дешевле:
     # половина кода агента лежит в файлах _windows.go, и на Linux их тесты
@@ -65,9 +67,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
           cache: true
@@ -98,7 +102,7 @@ jobs:
           }
           ./scripts/build-windows.ps1 -Version $ver -Edition all
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: unix-*
           merge-multiple: true
@@ -118,6 +122,8 @@ jobs:
             throw "Неполный комплект Linux/macOS/Compose"
           }
           $archivePaths += $unixArchives.FullName
+          python scripts/check_release.py @archivePaths
+          if ($LASTEXITCODE -ne 0) { throw "Неверный состав релизных архивов" }
           $checksumLines = foreach ($archivePath in $archivePaths) {
             $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $([System.IO.Path]::GetFileName($archivePath))"
@@ -128,7 +134,14 @@ jobs:
         shell: pwsh
         run: |
           @'
-          ## Rasadix после NetAdmin
+          ## Rasadix 2.0
+
+          В этом выпуске появились локальное зеркало NVD, приоритеты KEV и EPSS,
+          очередь исправлений, граф связей инцидентов и сценарии SOAR.
+          Обновлены карта сети, мониторинг и рабочее пространство.
+
+          **Перед обновлением остановите сервер и сохраните весь каталог данных с ключами.**
+          [Обновление с 1.x и откат](https://github.com/abdlvmx/Rasadix/blob/v2.0.0/docs/install/upgrade-2.0.md)
 
           В основном комплекте Events доступны SIEM и Standard. В панели можно
           расследовать связанные обнаружения, назначать ответственных и сроки,
@@ -142,7 +155,7 @@ jobs:
 
           Для запуска готового образа распакуйте **Rasadix-GHCR.tar.gz**.
           Выполните `sh scripts/compose-update.sh --ghcr` из папки Rasadix-GHCR.
-          Образы появятся после завершения этапа images в GitHub Actions.
+          Архив закрепляет версию образа за этим выпуском.
 
           Для сборки из исходников распакуйте **Rasadix-Compose.tar.gz**. Из папки Rasadix-Compose
           выполните `docker compose up -d --build --wait`. Панель доступна на
@@ -176,19 +189,49 @@ jobs:
           Для смены редакции агента нужна переустановка; самообновление сохраняет
           редакцию. Ограничения описаны в [документации Events](https://github.com/abdlvmx/Rasadix/blob/main/docs/guides/events.md).
 
-          Контрольные суммы ZIP — в отдельном `SHA256SUMS.txt`, EXE — внутри ZIP.
+          Контрольные суммы всех архивов — в отдельном `SHA256SUMS.txt`, EXE — внутри ZIP.
           Данные установленного сервера сохраняются при обновлении.
           '@ | Out-File -FilePath notes.md -Encoding utf8
 
-      - name: Публикация
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-bundle
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            notes.md
+            dist/SHA256SUMS.txt
+            dist/standard/Rasadix-Windows-x64.zip
+            dist/events/Rasadix-Events-Windows-x64.zip
+            dist/platforms/*.tar.gz
+
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundle
+      - name: Проверка комплекта и контрольных сумм
+        run: |
+          set -euo pipefail
+          mkdir assets
+          cp dist/standard/Rasadix-Windows-x64.zip dist/events/Rasadix-Events-Windows-x64.zip dist/platforms/*.tar.gz assets/
+          cd assets
+          files=(*.tar.gz)
+          test "${#files[@]}" -eq 10
+          sha256sum -- *.tar.gz *.zip | LC_ALL=C sort > ../actual.txt
+          tr -d '\r' < ../dist/SHA256SUMS.txt | LC_ALL=C sort | diff - ../actual.txt
+      - name: Сохранение черновика выпуска
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        shell: pwsh
         run: |
-          $unixFiles = @(Get-ChildItem dist/platforms/*.tar.gz -Name | ForEach-Object { "dist/platforms/$_" })
-          gh release create $env:RELEASE_TAG @unixFiles dist/standard/Rasadix-Windows-x64.zip dist/events/Rasadix-Events-Windows-x64.zip dist/SHA256SUMS.txt --title "Rasadix $env:RELEASE_TAG" --notes-file notes.md
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release create "$RELEASE_TAG" assets/* dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "Rasadix $RELEASE_TAG" --notes-file notes.md --draft
 
   images:
     needs: release
@@ -196,3 +239,19 @@ jobs:
       contents: read
       packages: write
     uses: ./.github/workflows/images.yml
+
+  publish:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Опубликовать выпуск после проверки образов
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false "${flags[@]}"

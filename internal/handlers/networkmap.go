@@ -22,12 +22,15 @@ func (a *App) NetworkMapPage(w http.ResponseWriter, r *http.Request) {
 
 // NetworkMapAPI — GET /api/network-map : узлы для карты (тип, статус, важность).
 func (a *App) NetworkMapAPI(w http.ResponseWriter, r *http.Request) {
-	if auth.CurrentUser(a.DB, r) == nil {
+	user := auth.CurrentUser(a.DB, r)
+	if user == nil {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 
+	signals := a.mapSignals(r, user)
 	type node struct {
+		Signals  *[3]int  `json:"signals,omitempty"`
 		ID       int64    `json:"id"`
 		Hostname string   `json:"hostname"`
 		IP       string   `json:"ip"`
@@ -69,6 +72,10 @@ func (a *App) NetworkMapAPI(w http.ResponseWriter, r *http.Request) {
 			n.SeenRaw = lastRaw
 			n.LastSeen = tz.DateTime(lastRaw)
 			n.Subnet = subnetOf(n.IP)
+			if signals != nil {
+				v := signals[n.ID]
+				n.Signals = &v
+			}
 			nodes = append(nodes, n)
 		}
 		if err := rows.Err(); err != nil {

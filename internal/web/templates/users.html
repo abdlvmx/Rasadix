@@ -3,71 +3,96 @@
 {{define "content"}}
 <div class="topbar">
   <div>
-    <h1>Пользователи</h1>
-    <div class="sub">Локальные учётные записи системы</div>
+    <h1>Учётные записи и доступ</h1>
+    <div class="sub">Пользователи · {{len .AllUsers}}　 Активные сессии · {{len .Sessions}}</div>
   </div>
   {{if eq .User.Role "admin"}}
   <button class="btn btn-primary" data-modal-open="modal-add">+ Пользователь</button>
   {{end}}
 </div>
 
-<div class="content">
+<div class="content accounts">
+  {{template "preferencesNav" "users"}}
+  <div class="account-roles" role="group" aria-label="Фильтр по роли">
+    <button type="button" data-account-role="admin" aria-pressed="false"><svg class="ico"><use href="#i-shield"/></svg><strong>Администраторы</strong><b></b><small>Все устройства, пользователи и настройки</small></button>
+    <button type="button" data-account-role="user" aria-pressed="false"><svg class="ico"><use href="#i-devices"/></svg><strong>Операторы</strong><b></b><small>Работа с доступными устройствами и задачами</small></button>
+    <button type="button" data-account-role="viewer" aria-pressed="false"><svg class="ico"><use href="#i-list"/></svg><strong>Наблюдатели</strong><b></b><small>Просмотр доступных устройств и показателей</small></button>
+{{if eventsEnabled}}    <button type="button" data-account-role="analyst" aria-pressed="false"><svg class="ico"><use href="#i-pulse"/></svg><strong>Аналитики SIEM</strong><b></b><small>Анализ событий и расследование инцидентов</small></button>
+{{end}}
+  </div>
+  <div class="account-heading"><h2>Пользователи</h2><a href="#sessions">К активным сессиям ↓</a></div>
   <div class="toolbar">
-    <input type="text" placeholder="Поиск: логин, имя, email…" data-filter-target="#users-body">
-    <select data-filter-target="#users-body" data-col="role">
+    <input type="search" aria-label="Поиск пользователей" placeholder="Поиск: логин, имя, email…" data-filter-target="#users-body">
+    <select aria-label="Роль" data-filter-target="#users-body" data-col="role">
       <option value="all">Все роли</option>
       <option value="admin">Администраторы</option>
       <option value="user">Операторы</option>
       <option value="viewer">Наблюдатели</option>
-      {{if eventsEnabled}}<option value="analyst">Аналитики Events</option>{{end}}
+      {{if eventsEnabled}}<option value="analyst">Аналитики SIEM</option>{{end}}
     </select>
+    <select aria-label="Статус" data-filter-target="#users-body" data-col="state">
+      <option value="all">Все статусы</option><option value="active">Активные</option><option value="off">Отключённые</option>
+      <option value="locked">Отключены в каталоге</option><option value="password">Нужен пароль</option>
+    </select>
+    <output id="account-result"></output>
   </div>
   <div class="card">
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th data-sort>Логин</th><th data-sort>Имя</th><th>Email</th><th data-sort>Роль</th><th data-sort>Статус</th><th data-sort>Создан</th><th></th></tr>
+          <tr><th data-sort>Пользователь</th><th data-sort>Роль</th><th data-sort>Устройства</th><th data-sort>Статус</th><th data-sort>Создан</th><th>Действия</th></tr>
         </thead>
         <tbody id="users-body">
           {{range .AllUsers}}
-          <tr data-role="{{.Role}}">
-            <td style="font-weight:600">{{.Username}} {{if .Directory}}<span class="badge badge-gray">LDAP</span>{{end}}</td>
-            <td class="text-muted">{{if .FullName}}{{.FullName}}{{else}}—{{end}}</td>
-            <td class="text-muted">{{if .Email}}{{.Email}}{{else}}—{{end}}</td>
-            <td>
-              {{if eq .Role "admin"}}<span class="badge badge-accent">администратор</span>
-              {{else if eq .Role "viewer"}}<span class="badge badge-gray">наблюдатель</span>
-              {{else if eq .Role "analyst"}}<span class="badge badge-accent">аналитик Events</span>
-              {{else}}<span class="badge badge-gray">оператор</span>{{end}}
-              {{if ne .Role "admin"}}<div class="text-muted" style="font-size:11px">{{if eq .DeviceScope "groups"}}назначенные группы{{else}}весь парк{{end}}</div>{{end}}
-            </td>
-            <td>{{if .IsActive}}<span class="badge badge-green">активен</span>{{else}}<span class="badge badge-gray">отключён</span>{{end}}</td>
-            <td class="text-muted" style="white-space:nowrap">{{.CreatedAt}}</td>
+          <tr data-role="{{.Role}}" data-state="{{if .Locked}}locked{{else if .NeedsPassword}}password{{else if .IsActive}}active{{else}}off{{end}}">
+            <td><strong>{{.Username}}</strong> {{if eq .ID $.User.ID}}<span class="badge badge-accent">Вы</span>{{end}}
+              <small>{{.FullName}}</small><small>{{.Email}}</small></td>
+            <td>{{if eq .Role "admin"}}Администратор{{else if eq .Role "viewer"}}Наблюдатель{{else if eq .Role "analyst"}}Аналитик SIEM{{else}}Оператор{{end}}
+              <small>{{if .Directory}}AD / LDAP{{else}}Локальная запись{{end}}</small></td>
+            <td><a href="/users/{{.ID}}/access" aria-label="Доступ к ПК · {{.Username}}">{{if and (ne .Role "admin") (eq .DeviceScope "groups")}}По группам{{else}}Весь парк{{end}} →</a></td>
+            <td>{{if .Locked}}<span class="badge badge-gray">Отключён в каталоге</span>{{else if .NeedsPassword}}<span class="badge badge-accent">Нужен пароль</span>{{else if .IsActive}}<span class="badge badge-green">Активен</span>{{else}}<span class="badge badge-gray">Отключён</span>{{end}}</td>
+            <td class="text-muted">{{.CreatedAt}}</td>
             <td>
               {{if eq $.User.Role "admin"}}
-              <div class="row-actions">
-                <a class="btn btn-ghost btn-sm" href="/users/{{.ID}}/access">Доступ к ПК</a>
+              <details class="account-actions"><summary>Управление</summary>
+                <a href="/audit?actor={{.Username}}">Журнал действий →</a>
                 <form method="post" action="/users/{{.ID}}/toggle">
                   {{if .Locked}}Отключён в каталоге{{else}}
                   {{if .NeedsPassword}}<input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Локальный пароль" aria-label="Локальный пароль для {{.Username}}">{{end}}
                   <button class="btn btn-ghost btn-sm">{{if .IsActive}}Отключить{{else}}Включить{{end}}</button>{{end}}
                 </form>
                 {{if ne .ID $.User.ID}}
+                {{if and (not .Directory) (ne .Role "admin")}}
+                <form method="post" action="/users/{{.ID}}/manage" data-confirm="Изменить роль и завершить все сессии пользователя?">
+                  <input type="hidden" name="previous" value="{{.Role}}">
+                  <select name="role" aria-label="Роль {{.Username}}" required><option value="">Новая роль</option>
+                    {{if ne .Role "viewer"}}<option value="viewer">Наблюдатель</option>{{end}}
+                    {{if ne .Role "user"}}<option value="user">Оператор</option>{{end}}
+                    {{if and (eventsEnabled) (ne .Role "analyst")}}<option value="analyst">Аналитик</option>{{end}}
+                  </select><button class="btn btn-ghost btn-sm" name="action" value="role">Применить</button>
+                </form>{{end}}
                 <form method="post" action="/users/{{.ID}}/delete" data-confirm="Удалить {{.Username}}?">
                   <button class="btn btn-ghost btn-sm" style="color:var(--red)">Удалить</button>
                 </form>
                 {{end}}
-              </div>
+              </details>
               {{end}}
             </td>
           </tr>
           {{else}}
-          <tr><td colspan="7" class="empty">Пользователей нет.</td></tr>
+          <tr><td colspan="6" class="empty">Пользователей нет.</td></tr>
           {{end}}
         </tbody>
       </table>
     </div>
   </div>
+<section class="card" id="sessions">
+  <h2 class="card-title">Активные сессии · {{len .Sessions}}</h2>
+  <div class="table-wrap"><table><thead><tr><th>Логин</th><th>Активность</th><th>Истекает</th><th>Действие</th></tr></thead>
+  <tbody>{{range .Sessions}}<tr><td>{{.Username}}</td><td>{{.Last}}</td><td>{{.Expires}}</td>
+  <td>{{if .Current}}Текущая{{else}}<form method="post" action="/users/{{.ID}}/manage" data-confirm="Завершить сессию {{.Username}}?">
+  <input type="hidden" name="session_id" value="{{.Selector}}"><button class="btn btn-ghost btn-sm" name="action" value="revoke">Завершить</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
+</section>
 </div>
 
 <div class="modal-overlay" id="modal-add" data-modal-overlay="modal-add">

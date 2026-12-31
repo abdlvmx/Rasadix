@@ -94,16 +94,12 @@ func printDemoBanner(port string) {
 	fmt.Println()
 }
 
-// printServerBanner — что видит человек, запустивший сервер по-настоящему,
+// printServerBannerForURL — что видит человек, запустивший сервер по-настоящему,
 // но из консоли, а не службой.
 //
 // Раньше здесь печатались строки журнала с отметками времени: работающий
 // сервер выглядел как отладочный вывод, и было неочевидно даже то, что окно
 // закрывать нельзя.
-func printServerBanner(port string, allow netaccess.List, allowSource string) {
-	printServerBannerForURL(port, allow, allowSource, "http://127.0.0.1:"+port, false)
-}
-
 func printServerBannerForURL(port string, allow netaccess.List, allowSource, panelURL string, encrypted bool) {
 	fmt.Println()
 	bannerRule()

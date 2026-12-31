@@ -8,20 +8,24 @@ import (
 	"strings"
 
 	"rasadix/internal/auth"
+	"rasadix/internal/config"
+	"rasadix/internal/directory"
 	"rasadix/internal/web"
 )
 
 type empRow struct {
-	ID             int64  `json:"id"`
-	FullName       string `json:"full_name"`
-	Position       string `json:"position"`
-	Email          string `json:"email"`
-	Phone          string `json:"phone"`
-	Notes          string `json:"notes"`
-	DepartmentID   int64  `json:"department_id"`
-	DepartmentName string `json:"-"`
-	IsActive       int    `json:"-"`
-	DevicesCount   int    `json:"-"`
+	Devices         json.RawMessage `json:"devices"`
+	DirectoryStatus string          `json:"directory"`
+	ID              int64           `json:"id"`
+	FullName        string          `json:"full_name"`
+	Position        string          `json:"position"`
+	Email           string          `json:"email"`
+	Phone           string          `json:"phone"`
+	Notes           string          `json:"notes"`
+	DepartmentID    int64           `json:"department_id"`
+	DepartmentName  string          `json:"department"`
+	IsActive        int             `json:"active"`
+	DevicesCount    int             `json:"-"`
 }
 
 type deptRow struct {
@@ -30,10 +34,12 @@ type deptRow struct {
 }
 
 type employeesData struct {
-	User        *auth.User
-	Active      string
-	Employees   []empRow
-	Departments []deptRow
+	ActiveCount, LinkedCount, DeviceTotal int
+	DirectoryReady                        bool
+	User                                  *auth.User
+	Active                                string
+	Employees                             []empRow
+	Departments                           []deptRow
 	// EmployeesJSON — справочник для формы редактирования. Обычная строка:
 	// значение уезжает в data-атрибут и разбирается через JSON.parse, а не
 	// вставляется в тело скрипта. Прежний template.JS отключал экранирование
@@ -51,23 +57,37 @@ func (a *App) EmployeesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	emps := a.listEmployeesFull()
 	raw, _ := json.Marshal(emps)
-	web.RenderPage(w, "employees", employeesData{
+	data := employeesData{
 		User:          user,
 		Active:        "employees",
 		Employees:     emps,
 		Departments:   a.listDepartments(),
 		EmployeesJSON: string(raw),
-	})
+	}
+	if user.IsAdmin() && !user.DeviceRestricted {
+		data.DirectoryReady = directory.Valid(config.Load().Directory)
+	}
+	for _, e := range emps {
+		data.ActiveCount += e.IsActive
+		data.DeviceTotal += e.DevicesCount
+		if e.DirectoryStatus != "" {
+			data.LinkedCount++
+		}
+	}
+	web.RenderPage(w, "employees", data)
 }
 
 func (a *App) listEmployeesFull() []empRow {
 	rows, err := a.DB.Query(`
 		SELECT e.id, e.full_name, COALESCE(e.position,''), COALESCE(e.email,''),
 		       COALESCE(e.phone,''), COALESCE(e.notes,''), COALESCE(e.department_id,0),
-		       COALESCE(d.name,''), e.is_active, COUNT(dev.id)
+		       COALESCE(d.name,''), e.is_active, COUNT(dev.id),
+               CASE WHEN l.employee_id IS NULL THEN '' WHEN l.disabled THEN 'Отключена' ELSE 'Связана' END,
+               json_group_array(json_object('id',dev.id,'name',dev.hostname,'ip',dev.ip_address)) FILTER (WHERE dev.id IS NOT NULL)
 		FROM employees e
 		LEFT JOIN departments d ON e.department_id=d.id
-		LEFT JOIN devices dev ON dev.employee_id=e.id
+		LEFT JOIN directory_links l ON l.employee_id=e.id
+        LEFT JOIN devices dev ON dev.employee_id=e.id
 		GROUP BY e.id
 		ORDER BY e.is_active DESC, e.full_name`)
 	if err != nil {
@@ -77,8 +97,10 @@ func (a *App) listEmployeesFull() []empRow {
 	var out []empRow
 	for rows.Next() {
 		var e empRow
+		var devices string
 		if rows.Scan(&e.ID, &e.FullName, &e.Position, &e.Email, &e.Phone, &e.Notes,
-			&e.DepartmentID, &e.DepartmentName, &e.IsActive, &e.DevicesCount) == nil {
+			&e.DepartmentID, &e.DepartmentName, &e.IsActive, &e.DevicesCount, &e.DirectoryStatus, &devices) == nil {
+			e.Devices = json.RawMessage(devices)
 			out = append(out, e)
 		}
 	}

@@ -1,5 +1,5 @@
 {{define "title"}}Инциденты{{end}}
-{{define "extra_head"}}<link rel="stylesheet" href="/static/investigations.css">{{end}}
+{{define "extra_head"}}<link rel="stylesheet" href="/static/siem.css"><link rel="stylesheet" href="/static/investigations.css">{{end}}
 {{define "content"}}
 <div class="topbar"><div><h1>{{if .Report}}Отчёт о расследовании{{else}}Инциденты{{end}}</h1>
 <div class="sub">Срабатывания правил и связанные обнаружения · 7 дней</div></div>
@@ -18,29 +18,38 @@
 {{range .Rows}}
 <a class="case-link" href="/events/cases?id={{.ID}}&amp;filter={{$.Filter}}&amp;page={{$.Page}}#detail" {{if and $.Selected (eq $.Selected.ID .ID)}}aria-current="true"{{end}}>
 <small>INC-{{.ID}} · {{dateTime .At}}</small><strong>{{.Title}}</strong>
-<span>{{.Importance}} · {{.Label}} · {{or (index $.Owners .Owner) "Не назначен"}}</span>
+<div class="case-meta"><span class="severity" data-level="{{.Severity}}">{{.Importance}}</span><span>{{.Label}} · {{or (index $.Owners .Owner) "Не назначен"}}</span></div>
 </a>{{else}}<p>В этой очереди нет инцидентов.</p><a href="/events?tab=explorer">Проверить события</a>{{end}}
 <nav class="case-tabs">{{if .Prev}}<a href="?filter={{.Filter}}&amp;page={{.Prev}}">← Назад</a>{{end}}{{if .Next}}<a href="?filter={{.Filter}}&amp;page={{.Next}}">Далее →</a>{{end}}</nav>
 </section>{{end}}
 {{with .Selected}}
 <article class="card case-detail" id="detail">
-<div class="case-head"><span class="badge badge-gray">INC-{{.ID}} · {{.Importance}}</span>
+<div class="case-head"><div class="case-meta"><b>INC-{{.ID}}</b><span class="severity" data-level="{{.Severity}}">{{.Importance}}</span></div>
 {{if $.Report}}<a href="?id={{.ID}}">К расследованию</a>{{else}}<a href="?id={{.ID}}&amp;report=1">Открыть отчёт ↗</a>{{end}}</div>
 <h2>{{.Title}}</h2>
-<p>{{.Label}} · {{or (index $.Owners .Owner) "Не назначен"}}{{if .Deadline}} · срок {{.Deadline}} UTC{{end}}</p>
+<dl class="case-facts">
+<div><dt>Состояние</dt><dd>{{.Label}}</dd></div>
+<div><dt>Ответственный</dt><dd>{{or (index $.Owners .Owner) "Не назначен"}}</dd></div>
+{{if .Deadline}}<div><dt>Срок</dt><dd>{{.Deadline}} UTC</dd></div>{{end}}
+<div><dt>Записей в доказательствах</dt><dd>{{$.EvidenceCount}}</dd></div>
+</dl>
+{{if $.Nodes}}<details class="case-source" {{if $.Report}}open{{end}}><summary>Связи инцидента · {{len $.Nodes}}</summary>
+<div class="incident-graph">{{range $.Nodes}}<div><b>{{or .IP "IP не указан"}}</b><span aria-hidden="true">→</span><span>{{or .User "Без учётной записи"}}</span><span aria-hidden="true">→</span>{{if .Device}}<a href="/events/operations?view=asset&amp;device={{.Device}}">{{.Host}}</a>{{else}}<b>{{or .Host "Узел не указан"}}</b>{{end}}<a href="{{.Search}}">Поиск ↗</a>{{if gt (index $.Links .) 1}}<small>× {{index $.Links .}}</small>{{end}}</div>{{end}}</div></details>{{end}}
+{{if $.Matrix}}<details class="case-source" {{if $.Report}}open{{end}}><summary>Матрица MITRE ATT&amp;CK</summary><p>Возможные техники по правилам обнаружения. Требуется проверка по событиям.</p><div class="matrix">{{range $name,$items:=$.Matrix}}<div><strong>{{$name}}</strong>{{range $items}}<a href="{{.Link}}" rel="noreferrer">{{.ID}} · {{.Name}}</a>{{end}}</div>{{end}}</div></details>{{end}}
 {{if .Result}}<p>Результат · {{.Result}}</p>{{end}}
 {{with .Chain}}<p>Правило №{{.RuleID}} · версия {{.Version}} · {{.Host}} {{.IP}} {{.User}}</p>{{end}}
 {{if not $.Report}}
 {{if $.ModelEnabled}}<details class="case-source"><summary>Локальный ИИ-помощник</summary>
 <form method="post" id="incident-chat" action="/events/assistant">
 <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}">
-<p>Модель получает сводные данные инцидента и последние реплики. Проверяйте выводы по хронологии. Не вводите секреты.</p>
+<p>Модель работает на сервере Rasadix. В контекст входят до 12 обнаружений и две последние реплики. Последние шесть ответов доступны в текущей сессии для этой версии дела. Проверяйте выводы по хронологии. Не вводите секреты.</p>
 <div role="log" aria-live="polite"></div>
 <button type="button" class="btn" data-prompt="Объясни причины срабатывания и что ещё нужно проверить.">Объяснить</button>
 <button type="button" class="btn" data-prompt="Составь пошаговый план проверки ложного срабатывания.">План проверки</button>
 <button type="button" class="btn" data-prompt="Подготовь краткий отчёт для руководителя смены.">Отчёт</button>
+{{if .Device}}<button type="button" class="btn" data-patch data-prompt="Разбери приоритеты обновления ПО по переданным совпадениям CVE. Для каждого укажи проверку применимости, безопасное исправление и способ проверить результат. Если совпадений нет, сообщи об этом.">Исправление уязвимостей</button>{{end}}
 <textarea name="question" aria-label="Вопрос об инциденте" rows="3" maxlength="1000" required placeholder="Спросите об этом инциденте"></textarea>
-<button class="btn btn-primary">Спросить</button> <button type="button" class="btn" data-stop>Остановить</button> <button type="button" class="btn" data-clear>Очистить</button>
+<button type="submit" class="btn btn-primary">Спросить</button> <button type="button" class="btn" data-stop disabled>Остановить</button> <button type="button" class="btn" data-clear>Очистить</button>
 <div role="status"></div></form></details>{{end}}
 <details class="case-source"><summary>Сводка и рекомендации · {{$.EvidenceCount}} записей</summary>
 <p>INC-{{.ID}} · {{.Title}} · {{.Importance}}. {{if .Chain}}Шагов цепочки — {{$.EvidenceCount}}{{else}}Обнаружений — {{len $.Members}}, записей в доказательствах — {{$.EvidenceCount}}{{end}}.</p>
@@ -79,7 +88,8 @@
 <p><label><input required type="checkbox" name="confirm" value="yes"> Разрешаю передать номер INC-{{.ID}} и ссылку на карточку</label></p>
 <button class="btn">Создать заявку</button></form></details>{{end}}{{end}}
 <h3>Хронология</h3>
+{{if and $.Timeline (not $.Report)}}<div class="ops-line"><input type="search" id="timeline-search" aria-label="Поиск по хронологии" placeholder="Событие, автор или дата"><button id="timeline-sort" type="button" class="btn">Сначала новые</button><small id="timeline-count" role="status"></small></div>{{end}}
 <ol class="case-time">{{range $.Timeline}}<li><small>{{dateTime .At}} · {{.Author}}</small><div>{{.Body}}</div></li>{{else}}<li>Нет записей за срок хранения.</li>{{end}}</ol>
 </article>{{end}}
 </div>{{end}}
-{{define "scripts"}}{{if and .ModelEnabled (not .Report)}}<script defer src="/static/assistant.js"></script>{{end}}{{end}}
+{{define "scripts"}}{{if not .Report}}<script src="/static/siem-workspace.js" defer></script>{{end}}{{if and .ModelEnabled (not .Report)}}<script defer src="/static/assistant.js"></script>{{end}}{{end}}

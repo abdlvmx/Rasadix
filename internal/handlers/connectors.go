@@ -19,11 +19,14 @@ import (
 	"sync"
 	"time"
 
+	"rasadix/internal/auth"
 	"rasadix/internal/config"
 	"rasadix/internal/securityevents"
 )
 
 type connectors struct {
+	Priorities                                         bool
+	Mirror                                             bool
 	Webhook, WebhookToken, Feed                        string
 	Model, Port, Watch, NVDKey                         string
 	JiraSite, JiraEmail, Project, IssueType, JiraToken string
@@ -36,13 +39,20 @@ var projectName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,39}$`)
 var botKey = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
 
 func integrationPath() string { return filepath.Join(config.DataDir(), "siem-connectors.json") }
+
+const sealedConnectors = config.ConnectorHeader
+
+func connectorKey() string { return filepath.Join(config.DataDir(), "siem-connectors.key") }
 func loadConnectors() (connectors, error) {
 	c := connectors{Port: "8081", Model: os.Getenv(modelEnv)}
-	data, err := os.ReadFile(integrationPath())
-	if os.IsNotExist(err) {
+	data, err := config.ReadConnectorData(config.DataDir())
+	if err != nil {
+		return connectors{}, err
+	}
+	if data == nil {
 		return c, nil
 	}
-	if err != nil || json.Unmarshal(data, &c) != nil || !validModelPort(c.Port) {
+	if json.Unmarshal(data, &c) != nil || !validModelPort(c.Port) {
 		return connectors{}, securityevents.ErrInvalid
 	}
 	return c, nil
@@ -64,6 +74,17 @@ func (a *App) saveConnectors(r *http.Request) error {
 	section := field("section")
 	clear := field("clear") == "yes"
 	switch section {
+	case "priorities":
+		c.Priorities = field("enabled") == "yes"
+	case "mirror":
+		switch field("mode") {
+		case "enable":
+			c.Mirror = true
+		case "disable":
+			c.Mirror = false
+		default:
+			return securityevents.ErrInvalid
+		}
 	case "hook", "feed":
 		endpoint := field("endpoint")
 		if !clear {
@@ -172,16 +193,44 @@ func (a *App) saveConnectors(r *http.Request) error {
 	default:
 		return securityevents.ErrInvalid
 	}
+	return writeConnectors(c)
+}
+
+func migrateConnectors() error {
+	integrationsMu.Lock()
+	defer integrationsMu.Unlock()
+	data, err := os.ReadFile(integrationPath())
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	c, err := loadConnectors()
+	if err != nil || bytes.HasPrefix(data, []byte(sealedConnectors)) {
+		return err
+	}
+	return writeConnectors(c)
+}
+func writeConnectors(c connectors) error {
 	data, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
+	box, err := auth.ConnectorCipher(connectorKey(), true)
+	if err != nil {
+		return err
+	}
+	data = box.Seal([]byte(sealedConnectors), nil, data, []byte(sealedConnectors))
 	tmp, err := os.CreateTemp(config.DataDir(), ".siem-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
 	_, err = tmp.Write(data)
+	if err == nil {
+		err = tmp.Sync()
+	}
 	closeErr := tmp.Close()
 	if err != nil {
 		return err

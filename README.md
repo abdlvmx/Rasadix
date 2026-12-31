@@ -1,4 +1,4 @@
-# Rasadix
+# Rasadix 2.0
 
 [English](README.en.md) · [Документация](docs/README.md) · [История версий](CHANGELOG.md)
 
@@ -12,6 +12,28 @@ Rasadix помогает администратору следить за ком
 
 ![Обзор инфраструктуры с доступностью устройств, заявками и графиком нагрузки](docs/screenshots/dashboard.png)
 
+## Скачать Rasadix 2.0.0
+
+Для первого знакомства выберите **Events**. В одном комплекте есть сервер, агент и два режима работы. Если нужен только учёт и мониторинг без сборщика событий, выберите **Standard**.
+
+| Платформа | Events · SIEM и Standard | Только Standard |
+|---|---|---|
+| Windows x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-Windows-x64.zip) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Windows-x64.zip) |
+| Linux x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-amd64.tar.gz) |
+| Linux ARM64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-arm64.tar.gz) |
+| macOS Apple Silicon | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-arm64.tar.gz) |
+| macOS Intel | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-amd64.tar.gz) |
+
+[Docker Compose](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Compose.tar.gz) · [GHCR](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-GHCR.tar.gz) · [SHA256SUMS.txt](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/SHA256SUMS.txt)
+
+**Обновляетесь с 1.x?** Остановите сервер и сохраните весь каталог данных, включая конфигурацию и ключи. [Порядок обновления и отката](docs/install/upgrade-2.0.md).
+
+## Что нового в 2.0
+
+- **Уязвимости ПО.** Сопоставляйте инвентаризацию с локальной копией NVD, проверяйте условия совпадения, учитывайте KEV и EPSS при выборе приоритета. Назначайте ответственного и срок исправления.
+- **Расследования.** Изучайте связи между событиями, сравнивайте входы с обычным поведением пользователей и настраивайте сценарии SOAR. [Руководство по SIEM](docs/guides/events.md).
+- **Рабочее пространство.** Настраивайте виджеты, сохраняйте представления и находите действия через Ctrl+K. [Руководство по интерфейсу](docs/guides/workspace.md).
+
 ## Попробовать за несколько минут
 
 1. В разделе **Assets** на странице выпуска скачайте для Windows x64 файл `Rasadix-Events-Windows-x64.zip`. Для Linux и macOS выберите [архив под свою архитектуру](docs/install/platforms.md).
@@ -19,13 +41,6 @@ Rasadix помогает администратору следить за ком
 3. Войдите в локальную панель с демонстрационными данными `admin` / `Parol12345`. Откройте **Обзор**, затем **Производительность**, чтобы сравнить нагрузку на компьютеры.
 
 Демо работает на локальном компьютере, использует временную базу и не сканирует сеть. Все снимки ниже сделаны в этом режиме.
-
-## Какую сборку выбрать
-
-| Задача | Комплект | Что доступно |
-| --- | --- | --- |
-| Управлять устройствами и расследовать инциденты | `Rasadix-Events-…` | SIEM по умолчанию. Можно переключиться на Standard и обратно |
-| Только управлять инфраструктурой | `Rasadix-…` без Events | Только Standard, без сборщика событий |
 
 Устанавливайте сервер и агенты из одной редакции. В комплекте Events администратор выбирает режим для всего сервера в **Настройки → Режим работы**. В демо режим фиксирован.
 

@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     user_id    INTEGER NOT NULL,
     expires_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE TABLE IF NOT EXISTS mfa_accounts (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     enabled INTEGER NOT NULL DEFAULT 0,
@@ -179,6 +180,7 @@ CREATE TABLE IF NOT EXISTS software (
     install_date TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_software_device ON software(device_id);
+CREATE INDEX IF NOT EXISTS idx_software_name_device ON software(name,device_id);
 CREATE TABLE IF NOT EXISTS device_changes (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     device_id INTEGER NOT NULL,

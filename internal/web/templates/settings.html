@@ -115,9 +115,9 @@
   </div>
   {{end}}
 
-  <nav class="rd-tabs"><a href="/settings" aria-current="{{not .Integrations}}">Общие</a><a href="/settings?tab=integrations" aria-current="{{.Integrations}}">Интеграции</a><a href="/settings#settings-notifications">Уведомления</a><a href="/settings#settings-agents">Агенты</a><a href="/settings#settings-backup">Хранение и копии</a><a href="/users">Доступ</a></nav>
   {{if .Integrations}}
-  <div class="rd rd-settings">
+  {{template "preferencesNav" "integrations"}}
+  <div class="rd rd-settings prefs-services">
     <section class="rd-menu">
       <h2>Каналы связи</h2>
       <a href="#channels">Telegram и Webhook</a><a href="#delivery">Журнал доставки</a>
@@ -197,29 +197,36 @@
     </div>
   </div>
   {{else}}
-  <div class="settings-intro">
-    <p>Для начала укажите организацию, подключите компьютеры и настройте резервные копии.</p>
-    <p class="text-muted">Остальные параметры открываются по названию раздела. Каждый раздел сохраняется своей кнопкой.</p>
-    <nav class="settings-links" aria-label="Разделы настроек">
-      <a href="#settings-organization">Организация</a>
-      <a href="#settings-agents">Подключение компьютеров</a>
-      <a href="#settings-backup">Резервные копии</a>
-      <a href="#settings-additional">Дополнительные</a>
-      <a href="/settings/diagnostics">Проверить работу сервера</a>
+  {{template "preferencesNav" "general"}}
+  <div class="prefs-work">
+    <nav class="prefs-menu" aria-label="Разделы настроек">
+      <h2>Организация и доступ</h2>
+      <a href="#settings-organization"><svg class="ico"><use href="#i-people"/></svg>Организация</a>
+      <a href="#settings-notifications"><svg class="ico"><use href="#i-receipt"/></svg>Уведомления</a>
+      <a href="#settings-helpdesk"><svg class="ico"><use href="#i-ticket"/></svg>Портал заявок</a>
+      <h2>Инфраструктура</h2>
+      <a href="#settings-agents"><svg class="ico"><use href="#i-devices"/></svg>Агенты</a>
+      <a href="#settings-token"><svg class="ico"><use href="#i-key"/></svg>Токен агента</a>
+      <a href="#settings-scan"><svg class="ico"><use href="#i-antenna"/></svg>Поиск устройств</a>
+      <a href="#settings-network"><svg class="ico"><use href="#i-map"/></svg>Сеть и доступ</a>
+      <h2>Сервер</h2>
+      <a href="#settings-backup"><svg class="ico"><use href="#i-disk"/></svg>Резервные копии</a>
+      <a href="#settings-maintenance"><svg class="ico"><use href="#i-server"/></svg>Обслуживание</a>
+      <a href="/settings/diagnostics"><svg class="ico"><use href="#i-pulse"/></svg>Диагностика</a>
     </nav>
-  </div>
-
+    <div class="prefs-main">
   {{if and (modeAvailable) (not (demo))}}
   <section class="card" id="server-mode">
     <div class="card-header"><h2 class="card-title">Режим работы · {{if eventsEnabled}}SIEM{{else}}Standard{{end}}</h2></div>
     <p>{{if eventsEnabled}}В Standard остановятся сбор, приём событий, корреляция и задания SIEM. Агенты получат команду при следующей связи. История и настройки сохранятся.{{else}}В SIEM станут доступны расследования и анализ событий. Ранее настроенные источники и разрешённые политики сбора возобновят работу.{{end}}</p>
+    <p class="text-muted"><b>Перед переключением дождитесь доставки очередей агентов.</b> Непринятые события из прежней очереди будут потеряны.</p>
     <form method="post" action="/settings/mode" class="mode-controls">
       <label><input type="checkbox" name="confirm" value="1" required> Подтверждаю смену режима для всего сервера</label>
       <button class="btn btn-ghost" name="mode" value="{{if eventsEnabled}}standard{{else}}siem{{end}}">Перейти в {{if eventsEnabled}}Standard{{else}}SIEM{{end}}</button>
     </form>
   </section>{{end}}
   <div class="settings-grid" id="settings-page" data-user-id="{{.User.ID}}" data-feedback="{{if or .Message .Error}}1{{end}}">
-    <h2 class="settings-heading">Основные настройки</h2>
+
     <div class="card" id="settings-organization">
       <div class="card-header"><span class="card-title">Организация</span></div>
       <form method="post" action="/settings/organization">
@@ -243,8 +250,15 @@
     </div>
 
     <div class="card" id="settings-agents">
-      <div class="card-header"><span class="card-title">Установка агента</span></div>
+      <div class="card-header"><span class="card-title">Установка агента</span><a class="prefs-tag" href="/devices">Зарегистрировано · {{.AgentsTotal}} →</a></div>
 
+      <details class="rd-checks">
+        <summary>Проверить подключение</summary>
+        <ol><li>{{if .HTTPS}}Проверьте доступность адреса HTTPS с устройства и доверие к сертификату.{{else}}HTTPS отключён. Настройте защищённый адрес перед подключением через недоверенную сеть.{{end}}</li>
+        <li>{{if .EnrollCodes}}Проверьте срок и лимит использований выбранного кода.{{else}}Нет действующего кода. Для новой регистрации создайте код установки.{{end}}</li>
+        <li>Запустите агент с параметром <code>-check</code> на устройстве. Если служба уже работает, проверьте последнее подключение в карточке устройства.</li></ol>
+        <footer><button type="button" id="check-registration" class="btn btn-ghost btn-sm">Проверить регистрацию</button><span id="registration-result" role="status"></span></footer>
+      </details>
       {{if .AgentBuildStale}}
       <div class="banner err" style="margin-bottom:12px">
         <b>Встроенная сборка агента устарела.</b> Она собрана из ревизии
@@ -434,6 +448,41 @@
       </details>
     </div>
 
+    <section class="card" id="settings-maintenance">
+      <div class="card-header"><h2 class="card-title">Обслуживание сервера · {{.Version}}</h2></div>
+      {{with .Maintenance}}
+      <p>{{.System}}</p>
+      {{if .Low}}<p role="alert">Проверьте диск. Для фоновых операций нужен резерв 512 МиБ сверх объёма данных.</p>{{end}}
+      <p class="text-muted">Снимок создаётся до открытия баз при следующем запуске. В него входят базы, конфигурация, ключи и пакеты. Храните отдельную копию каталога server-snapshots вне сервера.</p>
+      {{if .Pending}}
+      <p role="status">При перезапуске · {{if eq .Pending "snapshot"}}создание снимка{{else if eq .Pending "update"}}установка обновления{{else if eq .Pending "rollback"}}возврат предыдущей версии и данных{{else}}восстановление {{.Pending}}{{end}}</p>
+      <form method="post" action="/settings/maintenance"><input type="hidden" name="confirm" value="yes"><button class="btn btn-ghost" name="operation" value="cancel">Отменить операцию</button></form>
+      {{if $.CanRestart}}<a href="#settings-network">К перезапуску службы</a>{{else}}<p>Перезапустите сервер штатным способом.</p>{{end}}
+      {{else}}
+      <form method="post" action="/settings/maintenance"><input type="hidden" name="confirm" value="yes"><button class="btn" name="operation" value="snapshot">Снять копию при перезапуске</button></form>
+      {{if and .Snapshots (not .Active)}}
+      <form method="post" action="/settings/maintenance">
+        <label>Снимок сервера<select name="name" required>{{range .Snapshots}}<option>{{.}}</option>{{end}}</select></label>
+        <button class="btn btn-ghost" name="operation" value="verify" formnovalidate formaction="/settings/maintenance#settings-maintenance">Проверить целостность</button>
+        <label><input type="checkbox" name="confirm" value="yes" required> Заменить данные и завершить все сессии. Текущее состояние сохранится отдельно.</label>
+        <button class="btn btn-ghost" name="operation" value="restore">Восстановить при перезапуске</button>
+      </form>{{end}}
+      <hr>
+      <form method="post" action="/settings/maintenance#settings-maintenance">
+        <button class="btn btn-ghost" name="operation" value="latest">Проверить обновления на GitHub</button>
+        {{if and .Configured (not .Active)}}<button class="btn" name="operation" value="inspect">Проверить подготовленный сервер</button>{{end}}
+      </form>
+      {{if .Note}}<p role="status">{{.Note}}</p>{{end}}
+      {{if .Candidate}}<form method="post" action="/settings/maintenance">
+        <input type="hidden" name="name" value="{{.Candidate}}">
+        <label><input type="checkbox" name="confirm" value="yes" required> Сохранить снимок и установить {{.Candidate}} при перезапуске</label>
+        <button class="btn btn-primary" name="operation" value="update">Назначить обновление</button>
+      </form>{{else if .Active}}<form method="post" action="/settings/maintenance">
+        <label><input type="checkbox" name="confirm" value="yes" required> Вернуть предыдущую версию и данные до обновления. Последующие изменения останутся только в отдельном снимке.</label>
+        <button class="btn btn-ghost" name="operation" value="rollback">Откатить при перезапуске</button>
+      </form>{{else if not .Configured}}<p class="text-muted">Обновление через панель требует подготовленного файла на Linux или macOS. Для Windows используйте установщик, для Docker — compose-update.sh.</p>{{end}}
+      {{end}}{{end}}
+    </section>
     <div class="card" id="settings-backup">
       <div class="card-header"><span class="card-title">Резервные копии базы</span></div>
       {{if eventsEnabled}}<p class="text-muted">Это расписание действует и для отдельной базы Events. Создать, проверить и восстановить её копию можно в <a href="/events?tab=backups">разделе Events</a>. Кнопки ниже работают с основной базой учёта.</p>{{end}}
@@ -529,6 +578,7 @@
       <p class="text-muted" style="font-size:12px;margin-bottom:10px">
         Письма о важных событиях. Укажите SMTP-сервер (корпоративный или Яндекс/Mail с паролем
         приложения). Порт <b>587</b> — STARTTLS, <b>465</b> — SSL/TLS. Пусто — уведомления отключены.</p>
+      <div class="prefs-links"><a href="/settings?tab=integrations#channels">Telegram и Webhook ↗</a><a href="/settings?tab=integrations#delivery">Журнал доставки ↗</a></div>
       <form method="post" action="/settings/notifications">
         <div class="form-row cols-2">
           <div class="form-group"><label for="smtp-host">SMTP-сервер</label>
@@ -697,6 +747,8 @@
         сообщению об ошибке: по ней видно, о какой именно сборке речь. То же
         показывают <code>rasadix.exe -version</code> и первая строка журнала
         службы.</p>
+    </div>
+  </div>
     </div>
   </div>
 {{end}}

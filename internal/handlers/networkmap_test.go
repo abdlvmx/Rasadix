@@ -22,7 +22,7 @@ func TestNetworkMapRenders(t *testing.T) {
 	// Адрес API больше не встречается в разметке: скрипт вынесен в /static
 	// ради политики безопасности, поэтому страница ссылается на файл, а сам
 	// запрос проверяем в нём.
-	for _, want := range []string{"Карта сети", "map-search", "pp-list", "/static/network_map.js"} {
+	for _, want := range []string{"Карта сети", "map-search", "pp-list", "map-detail", "map-close", "map-full", "map-mini", "mini-frame", "map-expand", "map-ports", "map-route", "map-neighbors", "/static/network_map.js"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("в выводе карты нет %q", want)
 		}

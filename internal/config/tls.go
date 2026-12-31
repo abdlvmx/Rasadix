@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,7 +14,13 @@ import (
 	"time"
 )
 
+type HSTSPolicy struct {
+	Host  string
+	Value string
+}
+
 type TLSSettings struct {
+	HSTS      HSTSPolicy
 	CertFile  string
 	KeyFile   string
 	PublicURL string
@@ -24,7 +31,7 @@ func (s TLSSettings) Enabled() bool { return s.CertFile != "" || s.KeyFile != ""
 // TLSSettingsAt uses the data directory, never the SCM working directory.
 // Install probes deliberately ignore the installer's shell environment.
 func (c Config) TLSSettingsAt(dir string, useEnv bool) (TLSSettings, error) {
-	s := TLSSettings{strings.TrimSpace(c.TLSCertFile), strings.TrimSpace(c.TLSKeyFile), strings.TrimSpace(c.PublicURL)}
+	s := TLSSettings{CertFile: strings.TrimSpace(c.TLSCertFile), KeyFile: strings.TrimSpace(c.TLSKeyFile), PublicURL: strings.TrimSpace(c.PublicURL)}
 	if useEnv {
 		for name, target := range map[string]*string{"NETADMIN_TLS_CERT": &s.CertFile, "NETADMIN_TLS_KEY": &s.KeyFile, "NETADMIN_PUBLIC_URL": &s.PublicURL} {
 			if v := strings.TrimSpace(os.Getenv(name)); v != "" {
@@ -33,6 +40,9 @@ func (c Config) TLSSettingsAt(dir string, useEnv bool) (TLSSettings, error) {
 		}
 	}
 	if !s.Enabled() {
+		if c.RequireHTTPS || c.HSTSMaxAgeSeconds != nil {
+			return s, errors.New("для require_https или hsts_max_age_seconds настройте HTTPS с сертификатом, ключом и public_url")
+		}
 		if s.PublicURL != "" {
 			return s, errors.New("public_url задаётся вместе с сертификатом и ключом HTTPS")
 		}
@@ -53,6 +63,13 @@ func (c Config) TLSSettingsAt(dir string, useEnv bool) (TLSSettings, error) {
 		if err != nil || n < 1 || n > 65535 {
 			return s, errors.New("порт public_url должен быть в диапазоне 1–65535")
 		}
+	}
+	if age := c.HSTSMaxAgeSeconds; age != nil {
+		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+		if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(host) != nil || strings.Contains(host, ":") {
+			return s, errors.New("для HSTS укажите DNS-имя сервера в public_url вместо IP или localhost")
+		}
+		s.HSTS = HSTSPolicy{Host: host, Value: fmt.Sprintf("max-age=%d", *age)}
 	}
 	s.PublicURL = strings.TrimRight(s.PublicURL, "/")
 	if !filepath.IsAbs(s.CertFile) {

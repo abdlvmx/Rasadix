@@ -48,3 +48,10 @@ server_install_guard.json
 
 # Локальный индекс Graphify
 /graphify-out/
+
+# Local design drafts and internal planning notes
+/design/concepts/
+/PERFORMANCE-PLAN.md
+/SECURITY-PLAN.md
+__pycache__/
+*.pyc

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -18,7 +19,9 @@ import (
 	"rasadix/internal/config"
 	"rasadix/internal/deviceaccess"
 	"rasadix/internal/edition"
+	"rasadix/internal/maintenance"
 	"rasadix/internal/tz"
+	"rasadix/internal/version"
 	"rasadix/internal/web"
 )
 
@@ -46,8 +49,10 @@ func kindByExt(name string) string {
 		return "msi"
 	case ".ps1", ".bat", ".cmd":
 		return "script"
-	default:
+	case ".exe", "": // Legacy uploads without an extension still require a PE image.
 		return "exe"
+	default:
+		return ""
 	}
 }
 
@@ -71,8 +76,9 @@ type deployRow struct {
 
 // verRow — сколько машин на какой версии агента.
 type verRow struct {
-	Version string
-	Count   int
+	Compatibility string
+	Version       string
+	Count         int
 }
 
 type packagesData struct {
@@ -171,10 +177,15 @@ func (a *App) UploadPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	args := strings.TrimSpace(r.FormValue("install_args"))
 	kind := kindByExt(header.Filename)
+	if len(r.MultipartForm.File) != 1 || len(r.MultipartForm.File["file"]) != 1 ||
+		strings.ContainsAny(header.Filename, ":\\") || !validPackageFormat(file, header.Size, kind) {
+		http.Redirect(w, r, "/packages?error="+url.QueryEscape("Выберите один непустой файл EXE, MSI, PS1, BAT или CMD. Проверьте формат и содержимое."), http.StatusSeeOther)
+		return
+	}
 
 	stored := randToken() + filepath.Ext(header.Filename)
 	path := filepath.Join(packagesDir(), stored)
-	dst, err := os.Create(path)
+	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		http.Redirect(w, r, "/packages?error=Ошибка+сохранения", http.StatusSeeOther)
 		return
@@ -193,9 +204,15 @@ func (a *App) UploadPackage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/packages?error=Ошибка+записи", http.StatusSeeOther)
 		return
 	}
-	a.DB.Exec(`INSERT INTO packages (name, filename, original_name, kind, size, sha256, install_args, created_by)
+	_, err = a.DB.Exec(`INSERT INTO packages (name, filename, original_name, kind, size, sha256, install_args, created_by)
 		VALUES (?,?,?,?,?,?,?,?)`,
 		name, stored, header.Filename, kind, size, hex.EncodeToString(h.Sum(nil)), args, user.ID)
+	if err != nil {
+		_ = os.Remove(path)
+		log.Printf("сохранение записи дистрибутива: %v", err)
+		http.Redirect(w, r, "/packages?error=Ошибка+сохранения", http.StatusSeeOther)
+		return
+	}
 	auth.LogAction(a.DB, user.ID, "package_upload", name, kind)
 	http.Redirect(w, r, "/packages?message=Дистрибутив+загружен", http.StatusSeeOther)
 }
@@ -296,6 +313,17 @@ func (a *App) DeployAgentUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	targets := a.compatibleAgentIDs(false)
+	if r.PostFormValue("rollout") == "pilot" {
+		id, err := strconv.ParseInt(r.PostFormValue("pilot_id"), 10, 64)
+		if err != nil || !slices.Contains(targets, id) {
+			http.Error(w, "Выберите доступный ПК с агентом Windows", 400)
+			return
+		}
+		targets = []int64{id}
+	} else if r.PostFormValue("rollout") != "" && r.PostFormValue("rollout") != "all" {
+		http.Error(w, "Проверьте выбор устройств", 400)
+		return
+	}
 	if len(targets) == 0 {
 		http.Redirect(w, r, "/packages?error=Нет+устройств+с+агентом", http.StatusSeeOther)
 		return
@@ -324,6 +352,17 @@ func (a *App) agentVersions() []verRow {
 	for rows.Next() {
 		var v verRow
 		if rows.Scan(&v.Version, &v.Count) == nil {
+			n, ok := maintenance.Compare(v.Version, version.Value)
+			switch {
+			case !ok:
+				v.Compatibility = "проверьте версию вручную"
+			case n == 0:
+				v.Compatibility = "совпадает с сервером"
+			case n > 0:
+				v.Compatibility = "новее сервера, проверьте совместимость"
+			default:
+				v.Compatibility = "старее сервера, начните с одного ПК"
+			}
 			out = append(out, v)
 		}
 	}
@@ -339,7 +378,12 @@ func (a *App) AgentPackageDownload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id, _ := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
+	raw, unique := singleQuery(r, "id")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if !unique || err != nil || id <= 0 {
+		http.Error(w, "invalid package id", http.StatusBadRequest)
+		return
+	}
 	// Агент вправе скачать только тот дистрибутив, который ему назначен, и
 	// только пока задача не завершена. Иначе любой агент выкачивал бы весь
 	// каталог ПО по перебору идентификаторов.

@@ -3,7 +3,10 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
+	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -446,30 +449,66 @@ func (a *App) RevokeAgentToken(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, redirectAfter(r, "/devices"), http.StatusSeeOther)
 }
 
+// pingAddress accepts the UI JSON object and legacy forms. Only one address
+// is allowed. Decode exactly one object, including the end of the body.
+func pingAddress(r *http.Request) (string, bool) {
+	var ip string
+	typ, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil && r.Header.Get("Content-Type") != "" {
+		return "", false
+	}
+	switch typ {
+	case "application/x-www-form-urlencoded":
+		if r.ParseForm() != nil || len(r.PostForm["ip"]) != 1 {
+			return "", false
+		}
+		ip = r.PostForm.Get("ip")
+	case "application/json", "":
+		d := json.NewDecoder(r.Body)
+		start, err := d.Token()
+		if err != nil || start != json.Delim('{') {
+			return "", false
+		}
+		key, err := d.Token()
+		if err != nil || key != "ip" || d.Decode(&ip) != nil || d.More() {
+			return "", false
+		}
+		end, err := d.Token()
+		if err != nil || end != json.Delim('}') || d.Decode(new(any)) != io.EOF {
+			return "", false
+		}
+	default:
+		return "", false
+	}
+	ip = strings.TrimSpace(ip)
+	return ip, net.ParseIP(ip) != nil
+}
+
 // Ping — POST /api/ping {ip} : пингует и обновляет статус.
 func (a *App) Ping(w http.ResponseWriter, r *http.Request) {
 	if u := auth.CurrentUser(a.DB, r); u == nil || !u.CanWrite() {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	var body struct {
-		IP string `json:"ip"`
+	ip, ok := pingAddress(r)
+	if !ok {
+		http.Error(w, "invalid ping address", http.StatusBadRequest)
+		return
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
 	if a.scope != nil {
 		var count int
-		if err := a.DB.QueryRow("SELECT COUNT(*) FROM devices WHERE ip_address=? AND "+a.deviceScopeSQL("devices.id"), body.IP).Scan(&count); err != nil || count == 0 {
+		if err := a.DB.QueryRow("SELECT COUNT(*) FROM devices WHERE ip_address=? AND "+a.deviceScopeSQL("devices.id"), ip).Scan(&count); err != nil || count == 0 {
 			http.Error(w, "Адрес недоступен для диагностики", 403)
 			return
 		}
 	}
 	status := "offline"
-	if netscan.PingHost(body.IP) {
+	if netscan.PingHost(ip) {
 		status = "online"
 	}
 	_, _ = a.DB.Exec("UPDATE devices SET status=?, last_seen=datetime('now') WHERE ip_address=? AND "+a.deviceScopeSQL("devices.id"),
-		status, body.IP)
-	writeJSON(w, map[string]any{"ip": body.IP, "status": status})
+		status, ip)
+	writeJSON(w, map[string]any{"ip": ip, "status": status})
 }
 
 // DeviceMetrics — GET /api/devices/{id}/metrics?hours=N : история нагрузки устройства.
@@ -483,7 +522,11 @@ func (a *App) DeviceMetrics(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad id", http.StatusBadRequest)
 		return
 	}
-	hours := parseHours(r)
+	hours, ok := parseHours(r)
+	if !ok {
+		http.Error(w, "invalid hours", http.StatusBadRequest)
+		return
+	}
 	points := a.metricSeries(id, hours, metricsBucketSeconds(hours))
 	writeJSON(w, map[string]any{"hours": hours, "points": points})
 }

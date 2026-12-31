@@ -30,10 +30,21 @@ type routeDecl struct {
 // вызовами mux.HandleFunc("<METHOD> <path>", a.Handler).
 func routesFromSource(t *testing.T) []routeDecl {
 	t.Helper()
+	out := routesFromFile(t, "app.go")
+	// Страховка от молчаливой поломки разбора: если формат регистрации
+	// маршрутов изменится, тест обязан упасть, а не «пройти» на пустом списке.
+	if len(out) < 80 {
+		t.Fatalf("из app.go разобрано только %d маршрутов — похоже, разбор сломался", len(out))
+	}
+	return out
+}
+
+func routesFromFile(t *testing.T, file string) []routeDecl {
+	t.Helper()
 	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "app.go", nil, 0)
+	f, err := parser.ParseFile(fset, file, nil, 0)
 	if err != nil {
-		t.Fatalf("разбор app.go: %v", err)
+		t.Fatalf("разбор %s: %v", file, err)
 	}
 
 	var out []routeDecl
@@ -66,11 +77,6 @@ func routesFromSource(t *testing.T) []routeDecl {
 		return true
 	})
 
-	// Страховка от молчаливой поломки разбора: если формат регистрации
-	// маршрутов изменится, тест обязан упасть, а не «пройти» на пустом списке.
-	if len(out) < 80 {
-		t.Fatalf("из app.go разобрано только %d маршрутов — похоже, разбор сломался", len(out))
-	}
 	return out
 }
 

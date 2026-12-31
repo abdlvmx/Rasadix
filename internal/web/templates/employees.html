@@ -37,52 +37,69 @@
   {{end}}
 </div>
 
-<div class="content">
-  <div class="toolbar">
-    <input type="text" placeholder="Поиск: ФИО, должность, контакты…" data-filter-target="#emp-body">
-    <select data-filter-target="#emp-body" data-col="dept">
-      <option value="all">Все отделы</option>
-      {{range .Departments}}<option value="{{.Name}}">{{.Name}}</option>{{end}}
-    </select>
-    <a href="/employees/export" class="btn btn-ghost">Экспорт CSV</a>
+<div class="content rd staff">
+  <div class="rd-four">
+    <section>Сотрудники <svg class="ico"><use href="#i-people"/></svg><strong>{{len .Employees}}</strong>Активных · {{.ActiveCount}}</section>
+    <section>Подразделения <svg class="ico"><use href="#i-map"/></svg><strong>{{len .Departments}}</strong>В справочнике</section>
+    <section>Устройства <svg class="ico"><use href="#i-devices"/></svg><strong>{{.DeviceTotal}}</strong>Закреплено за сотрудниками</section>
+    <section>AD / LDAP <svg class="ico"><use href="#i-link"/></svg><strong>{{.LinkedCount}}</strong>Связанных записей</section>
   </div>
-  <div class="card">
-    <div class="table-wrap">
+  <div class="staff-grid">
+    <section class="staff-side">
+      <h2>Подразделения</h2>
+      <div id="staff-depts">
+        <button data-unit="" aria-pressed="true">Все сотрудники</button>
+        {{range .Departments}}<button data-unit="{{.ID}}" aria-pressed="false">{{.Name}}</button>{{end}}
+        <button data-unit="0" aria-pressed="false">Без отдела</button>
+      </div>
+      {{if and .User.IsAdmin (not .User.DeviceRestricted)}}
+      <a class="staff-sync" href="/settings/directory">Active Directory / LDAP ↗<small>{{if .DirectoryReady}}Подключение настроено{{else}}Не настроено{{end}}</small></a>
+      {{end}}
+    </section>
+    <div class="card staff-list">
+      <div class="toolbar">
+        <input id="staff-query" type="search" aria-label="Поиск сотрудников" placeholder="ФИО, должность, контакт, устройство…">
+        <select id="staff-state" aria-label="Статус сотрудника">
+          <option value="">Все статусы</option><option value="active">Активные</option><option value="off">Отключённые</option>
+          <option value="linked">Связаны с AD / LDAP</option><option value="disabled">Отключены в каталоге</option><option value="local">Локальные</option>
+        </select>
+        <a href="/employees/export" class="btn btn-ghost">Экспорт CSV</a>
+      </div>
+      <div class="table-wrap">
       <table>
-        <thead>
-          <tr><th data-sort>ФИО</th><th data-sort>Должность</th><th data-sort>Отдел</th><th>Контакты</th><th data-sort>Устройства</th><th data-sort>Статус</th><th></th></tr>
-        </thead>
+        <thead><tr><th data-sort>Сотрудник</th><th data-sort>Отдел</th><th>Контакты</th><th data-sort>Устройства</th><th data-sort>Статус</th><th data-sort>AD / LDAP</th>{{if .User.IsAdmin}}<th>Действия</th>{{end}}</tr></thead>
         <tbody id="emp-body">
           {{range .Employees}}
-          <tr data-dept="{{.DepartmentName}}">
-            <td style="font-weight:600">{{.FullName}}</td>
-            <td class="text-muted">{{if .Position}}{{.Position}}{{else}}—{{end}}</td>
-            <td>{{if .DepartmentName}}{{.DepartmentName}}{{else}}—{{end}}</td>
-            <td class="text-muted" style="font-size:12px">
-              {{if .Email}}{{.Email}}{{end}}{{if .Phone}}{{if .Email}}<br>{{end}}{{.Phone}}{{end}}{{if and (not .Email) (not .Phone)}}—{{end}}
-            </td>
-            <td>{{.DevicesCount}}</td>
-            <td>{{if .IsActive}}<span class="badge badge-green">активен</span>{{else}}<span class="badge badge-gray">отключён</span>{{end}}</td>
-            <td>
-              {{if eq $.User.Role "admin"}}
+          <tr data-person="{{.ID}}">
+            <td data-sort-val="{{.FullName}}"><button class="staff-name" aria-haspopup="dialog">{{.FullName}}</button><small>{{.Position}}</small></td>
+            <td>{{or .DepartmentName "—"}}</td>
+            <td>{{or .Email .Phone "—"}}{{if .Email}}<small>{{.Phone}}</small>{{end}}</td>
+            <td><span class="staff-count"><svg class="ico"><use href="#i-devices"/></svg> {{.DevicesCount}}</span></td>
+            <td>{{if .IsActive}}<span class="badge badge-green">Активен</span>{{else}}<span class="badge badge-gray">Отключён</span>{{end}}</td>
+            <td class="{{if eq .DirectoryStatus "Связана"}}staff-linked{{else if .DirectoryStatus}}staff-disabled{{else}}text-muted{{end}}">{{or .DirectoryStatus "Локальная"}}</td>
+            {{if $.User.IsAdmin}}<td>
               <div class="row-actions">
                 <button class="btn btn-ghost btn-sm" data-act="editEmp" data-id="{{.ID}}">Изменить</button>
                 <form method="post" action="/employees/{{.ID}}/toggle">
                   <button class="btn btn-ghost btn-sm">{{if .IsActive}}Отключить{{else}}Включить{{end}}</button>
                 </form>
               </div>
-              {{end}}
-            </td>
+            </td>{{end}}
           </tr>
-          {{else}}
-          <tr><td colspan="7" class="empty">Сотрудников нет.</td></tr>
+
           {{end}}
         </tbody>
       </table>
+      </div>
+      <div id="staff-result" role="status"></div>
     </div>
   </div>
 </div>
 
+<dialog class="notice-panel staff-detail" aria-labelledby="staff-title">
+  <header><h2 id="staff-title">Карточка сотрудника</h2><button class="icon-btn" aria-label="Закрыть">×</button></header>
+  <div class="notice-body"></div>
+</dialog>
 <div class="modal-overlay" id="modal-add" data-modal-overlay="modal-add">
   <div class="modal modal-wide">
     <h3>Добавить сотрудника</h3>

@@ -3,6 +3,21 @@
   const root = document.getElementById('job-center');
   if (!root) return;
   const id = root.dataset.jobId;
+  const search = document.getElementById('job-search');
+  const filter = document.getElementById('job-filter');
+  function filterResults() {
+    const term = search.value.trim().toLowerCase();
+    const rows = root.querySelectorAll('[data-job-task]');
+    let matches = 0;
+    for (const row of rows) {
+      row.hidden = (filter.value !== '' && row.dataset.status !== filter.value) ||
+        !row.cells[0].textContent.toLowerCase().includes(term);
+      if (!row.hidden) matches++;
+    }
+    value('job-matches', matches ? matches + ' из ' + rows.length : 'Нет совпадений');
+  }
+  search.oninput = filter.onchange = filterResults;
+  filterResults();
   let busy = false;
   function value(name, text) { const el = document.getElementById(name); if (el) el.textContent = text; }
   value('job-updated', 'Автоматическое обновление каждые 5 секунд');
@@ -57,6 +72,9 @@
       root.querySelectorAll('[data-job-task]').forEach(row => { if (!visible.has(row.dataset.jobTask)) row.remove(); });
       data.tasks.forEach(task => {
         const row = root.querySelector('[data-job-task="' + task.ID + '"]'); if (!row) return;
+        row.dataset.status = task.Status;
+        row.querySelector('[data-start]').textContent = task.Started || '—';
+        row.querySelector('[data-end]').textContent = task.Done || '—';
         const state = row.querySelector('[data-task-state]'); state.textContent = task.State; state.className = 'badge ' + task.Badge;
         row.querySelector('[data-task-code]').textContent = ['done','failed','cancelled'].includes(task.Status) ? task.ExitCode : '—';
         row.querySelector('[data-task-preview]').textContent = task.Preview;
@@ -66,6 +84,7 @@
           retryCell.replaceChildren(link); retryCell.dataset.retryId = String(task.RetryJobID);
         }
       });
+      filterResults();
       value('job-updated', 'Обновлено: ' + new Date().toLocaleTimeString('ru-RU'));
     } catch (_) { value('job-updated', 'Не удалось обновить данные. Можно обновить страницу вручную.'); }
     finally { busy = false; }

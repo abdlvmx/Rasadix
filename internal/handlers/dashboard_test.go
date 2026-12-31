@@ -26,7 +26,7 @@ func TestDashboardRenders(t *testing.T) {
 	if strings.Contains(body, "template error") {
 		t.Fatalf("ошибка выполнения шаблона: %s", body)
 	}
-	for _, want := range []string{"Дашборд", "Статус устройств", "/static/theme.css", `id="theme-toggle"`, `href="/devices/73"`, "office-pc", "192.0.2.73", "62%"} {
+	for _, want := range []string{"Дашборд", "Состояние устройств", `id="dash-density"`, `id="fleet-strip"`, "/static/theme.css", `id="theme-toggle"`, `href="/devices/73"`, "office-pc", "192.0.2.73", "62%"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("в выводе нет %q", want)
 		}
@@ -286,5 +286,45 @@ func TestFleetOverviewData(t *testing.T) {
 	devices := a.topDevices()
 	if len(devices) != 1 || fmt.Sprint(devices[0].Samples) != "[45 82]" {
 		t.Fatalf("история нагрузки: %+v", devices)
+	}
+}
+
+func TestNavigationCountsAccess(t *testing.T) {
+	a, limited, full, _, _, _, _ := scopeFixture(t)
+	const path = "/api/navigation/counts"
+	if w := mfaRequest(a, "GET", path, nil, limited); w.Code == 200 || strings.Contains(w.Body.String(), `"tickets"`) {
+		t.Fatal("global totals exposed")
+	}
+	w := mfaRequest(a, "GET", path, nil, full)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"tickets":`) || !strings.Contains(w.Body.String(), `"devices":`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestCompactSidebarNavigation(t *testing.T) {
+	rec := httptest.NewRecorder()
+	web.RenderPage(rec, "scoped_dashboard", map[string]any{
+		"User": &auth.User{Username: "admin", Role: "admin"}, "Active": "dashboard",
+		"Total": 0, "Online": 0, "Alerts": 0, "Devices": []deviceRow{},
+	})
+	_, tail, found := strings.Cut(rec.Body.String(), `id="navigation"`)
+	if !found {
+		t.Fatal("missing sidebar")
+	}
+	menu, _, _ := strings.Cut(tail, "</nav>")
+	top, _, _ := strings.Cut(menu, "<details")
+	for _, path := range []string{"/dashboard", "/devices", "/tickets", "/jobs", "/reports"} {
+		link := `href="` + path + `"`
+		if !strings.Contains(top, link) || strings.Count(menu, link) != 1 {
+			t.Errorf("missing or duplicate shortcut %s", path)
+		}
+	}
+	if strings.Contains(menu, `href="/settings"`) || !strings.Contains(tail, `href="/settings"`) {
+		t.Error("settings must be in the header only")
+	}
+	for _, key := range []string{"fleet", "monitoring", "inventory", "admin", "service"} {
+		if !strings.Contains(menu, `data-section="`+key+`" name="nav-category"`) {
+			t.Errorf("missing category %s", key)
+		}
 	}
 }

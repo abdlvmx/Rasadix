@@ -213,7 +213,7 @@ var standalone = template.Must(
 var layoutPages = map[string]*template.Template{}
 
 func init() {
-	pages := []string{"dashboard", "scoped_dashboard", "device_groups", "user_access", "devices", "device_detail", "employees", "users", "settings", "diagnostics", "audit", "profile", "network_map", "network_changes", "licenses", "discovery",
+	pages := []string{"dashboard", "reports", "scoped_dashboard", "device_groups", "user_access", "devices", "device_detail", "employees", "users", "settings", "diagnostics", "audit", "profile", "network_map", "network_changes", "licenses", "discovery",
 		"directory", "performance", "servicemon", "sla", "capacity", "topology", "forbidden", "disk_health",
 		"tickets", "ticket_detail", "snmp", "snmp_ports", "commands", "packages", "jobs", "job_detail", "job_result"}
 	if edition.Events {

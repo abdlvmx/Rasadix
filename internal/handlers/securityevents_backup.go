@@ -13,6 +13,7 @@ import (
 
 	"rasadix/internal/auth"
 	"rasadix/internal/config"
+	"rasadix/internal/maintenance"
 	"rasadix/internal/securityevents"
 )
 
@@ -82,6 +83,10 @@ func (a *App) EventsBackupAction(w http.ResponseWriter, r *http.Request) {
 		message = "Целостность и формат копии Events проверены"
 		action = "events_backup_verify"
 	case "restore":
+		if maintenance.Pending(config.DataDir()) != "" {
+			http.Error(w, "Уже назначено обслуживание", 409)
+			return
+		}
 		if r.FormValue("confirm") != "1" {
 			http.Error(w, "Подтвердите замену Events при перезапуске и выключение сбора", 400)
 			return

@@ -48,11 +48,15 @@ func (a *App) changeMode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Подтвердите смену режима", 400)
 		return
 	}
+	previous := "standard"
+	if a.mode != nil && a.mode.stop != nil {
+		previous = "siem"
+	}
 	if err := a.switchMode(target); err != nil {
 		http.Error(w, "Не удалось переключить режим. Проверьте конфигурацию и журнал сервера.", 503)
 		return
 	}
-	auth.LogAction(a.DB, u.ID, "server_mode", target, "")
+	auth.LogAction(a.DB, u.ID, "server_mode", target, previous+" → "+target)
 	http.Redirect(w, r, "/settings#server-mode", 303)
 }
 

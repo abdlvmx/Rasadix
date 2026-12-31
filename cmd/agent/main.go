@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	jitter "math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -611,11 +612,18 @@ func run(stop <-chan struct{}) error {
 		}
 	}()
 
+	var failures int
 	for {
 		metrics := collectMetrics()
 		// адаптивный heartbeat: шлём при заметном изменении или не реже maxHeartbeat
 		if lastSent == nil || time.Since(lastHB) >= maxHeartbeat || bigChange(metrics, lastSent) {
 			status, body, err := post("/api/agent-heartbeat", metrics)
+			if err != nil || status == 429 || status >= 500 {
+				failures = min(failures+1, 4)
+				lastSent = nil
+			} else {
+				failures = 0
+			}
 			lastStatus.ServerURL, lastStatus.Version = serverURL, agentVersion
 			lastStatus.DeviceID, lastStatus.ProcessID = deviceID, os.Getpid()
 			lastStatus.AttemptAt = time.Now().UTC()
@@ -700,9 +708,15 @@ func run(stop <-chan struct{}) error {
 				log.Printf("не удалось записать результат проверки подключения: %v", err)
 			}
 		}
-		flushUpdateResult()
-
-		if deviceToken != "" && deviceID > 0 && !lastHB.IsZero() {
+		delay := pollInterval
+		if failures > 0 {
+			// Avoid a synchronized reconnect storm after a server restart.
+			delay = pollInterval << (failures - 1)
+			delay += time.Duration(jitter.Int64N(int64(delay / 4)))
+		} else {
+			flushUpdateResult()
+		}
+		if failures == 0 && deviceToken != "" && deviceID > 0 && !lastHB.IsZero() {
 			reportInventory(&st, stop)
 			pumpTasks(taskContext, jobs)
 		}
@@ -714,7 +728,7 @@ func run(stop <-chan struct{}) error {
 		case <-stop:
 			log.Println("остановка агента")
 			return nil
-		case <-time.After(pollInterval):
+		case <-time.After(delay):
 		}
 	}
 }

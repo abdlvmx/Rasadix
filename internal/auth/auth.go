@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -151,14 +152,52 @@ func createSession(db sessionWriter, userID int64) (string, error) {
 	return token, err
 }
 
-// CurrentUser возвращает пользователя по cookie сессии или nil.
-// Заодно проверяет idle-таймаут (20 мин бездействия) и продлевает активность.
+type sessionKey struct{}
+
+type requestSession struct {
+	request   *http.Request
+	db        *sql.DB
+	tokenHash string
+	user      *User
+}
+
+// AuthenticateRequest всегда проверяет сессию заново на входе в диспетчер.
+// Обработчики получают копии пользователя только в рамках этого запроса.
+func AuthenticateRequest(db *sql.DB, r *http.Request) (*http.Request, *User) {
+	c, err := r.Cookie("session")
+	if err != nil || c.Value == "" {
+		return r, nil
+	}
+	tok := hashToken(c.Value)
+	u := lookupSession(db, c.Value, tok)
+	session := &requestSession{db: db, tokenHash: tok, user: u}
+	session.request = r.WithContext(context.WithValue(r.Context(), sessionKey{}, session))
+	return session.request, session.copyUser()
+}
+
+func (s *requestSession) copyUser() *User {
+	if s.user == nil {
+		return nil
+	}
+	u := *s.user
+	return &u
+}
+
+// CurrentUser вне диспетчера и для копий запроса (например, после MFA)
+// проверяет сессию в БД, включая срок действия и idle-таймаут.
 func CurrentUser(db *sql.DB, r *http.Request) *User {
 	c, err := r.Cookie("session")
 	if err != nil || c.Value == "" {
 		return nil
 	}
 	tok := hashToken(c.Value)
+	if s, ok := r.Context().Value(sessionKey{}).(*requestSession); ok && s.request == r && s.db == db && s.tokenHash == tok {
+		return s.copyUser()
+	}
+	return lookupSession(db, c.Value, tok)
+}
+
+func lookupSession(db *sql.DB, token, tok string) *User {
 	// is_active проверяется здесь, а не только при входе: иначе отключённая
 	// учётная запись продолжала бы работать по выданной ранее сессии.
 	row := db.QueryRow(`
@@ -183,7 +222,7 @@ func CurrentUser(db *sql.DB, r *http.Request) *User {
 	now := time.Now().UTC()
 	if t, e := time.Parse(sqlTimeLayout, la); e == nil {
 		if now.Sub(t) > sessionIdle {
-			DeleteSession(db, c.Value) // простой превышен — гасим сессию
+			DeleteSession(db, token) // простой превышен — гасим сессию
 			return nil
 		}
 		if now.Sub(t) > touchInterval {
@@ -264,4 +303,61 @@ func randomHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// SessionView exposes neither the cookie nor the stored verifier.
+type SessionView struct {
+	ID                                int64
+	Username, Last, Expires, Selector string
+	Current                           bool
+}
+
+func ActiveSessions(db *sql.DB, r *http.Request) ([]SessionView, error) {
+	c, err := r.Cookie("session")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.QueryContext(r.Context(), `SELECT u.id,u.username,s.token,s.last_activity,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
+ WHERE u.is_active=1 AND (? OR u.role!='analyst') AND s.expires_at>datetime('now') AND s.last_activity>=?
+ ORDER BY s.last_activity DESC`, edition.Enabled(), time.Now().UTC().Add(-sessionIdle).Format(sqlTimeLayout))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SessionView
+	for rows.Next() {
+		var s SessionView
+		var token string
+		if err = rows.Scan(&s.ID, &s.Username, &token, &s.Last, &s.Expires); err != nil {
+			return nil, err
+		}
+		s.Current = token == hashToken(c.Value)
+		s.Selector = hashToken(token)
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+func RevokeSession(db *sql.DB, r *http.Request, id int64, selector string) bool {
+	c, err := r.Cookie("session")
+	if err != nil {
+		return false
+	}
+	rows, err := db.QueryContext(r.Context(), "SELECT token FROM sessions WHERE user_id=? AND token<>?", id, hashToken(c.Value))
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var token string
+		if rows.Scan(&token) == nil && hashToken(token) == selector {
+			rows.Close()
+			res, err := db.ExecContext(r.Context(), "DELETE FROM sessions WHERE user_id=? AND token=?", id, token)
+			if err != nil {
+				return false
+			}
+			n, _ := res.RowsAffected()
+			return n == 1
+		}
+	}
+	return false
 }

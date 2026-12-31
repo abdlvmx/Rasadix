@@ -100,3 +100,34 @@
 .siem-overview strong {color:var(--text);font-size:var(--fs-xl)}
 .siem-overview .ic-danger {color:var(--red)}
 @media(max-width:500px){.ic .siem-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Arctic Blue · центр инцидентов */
+.ic .siem-overview{gap:8px;padding:13px 15px}
+.siem-overview h2{display:flex;align-items:center;gap:8px}
+.siem-overview h2 svg{color:var(--accent)}
+.siem-overview>a{padding:9px 10px;gap:3px;border-radius:var(--radius-sm);font-size:12px;background:var(--surface-2);min-height:74px;align-content:center}
+.siem-overview>a:hover{background:var(--accent-soft);color:var(--accent);text-decoration:none}
+.siem-overview>a strong{line-height:1.15;font-variant-numeric:tabular-nums}
+.ic .ic-summary>a>span{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
+.ic .ic-summary>a:hover{border-color:var(--accent);background:var(--accent-soft)}
+.ic .ic-summary>a>span svg{flex:none;color:var(--accent)}
+.ic .ic-summary .ic-risk.ic-high{background:linear-gradient(115deg,var(--red-soft),transparent),var(--surface)}
+.ic .ic-summary .ic-risk.ic-medium{background:linear-gradient(115deg,var(--amber-soft),transparent),var(--surface)}
+.ic .ic-tools nav{background:var(--surface-3);border-radius:8px}
+.ic .ic-tools nav a{font-size:13px;border-radius:6px}
+.ic .ic-chart .ic-heading{margin-bottom:6px}
+#incident-hour,.ic-local span{font-size:12px;color:var(--muted)}
+.ic-chart .ic-bar{background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 42%,var(--surface)));border-radius:5px 5px 0 0}
+.ic-chart .ic-peak .ic-bar,.ic-chart .ic-bin:hover .ic-bar{background:var(--accent)}
+.ic-chart .ic-bin:hover,.ic-chart .ic-bin:focus-visible{background:var(--accent-soft);border-radius:6px}
+.ic-ranking a{min-height:33px;padding-inline:5px;border-radius:5px;color:var(--text)}
+.ic-ranking a:hover{color:var(--accent)}
+.ic-ranking .ic-track,.ic-ranking .ic-track span{height:6px;border-radius:4px}
+.ic-local{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ic-local input{width:min(100%,340px)}
+.ic-list .ic-entry[hidden],.ic-list p[hidden]{display:none}
+.ic-list .ic-entry:hover{background:var(--accent-soft)}
+.ic-list .ic-entry b{color:var(--text)}
+.ic-list .ic-entry:hover b{color:var(--accent)}
+@media(min-width:1280px){.ic-chart .ic-column{height:165px}}
+@media(max-width:620px){.ic .ic-summary>a>span svg{display:none}.ic .ic-summary>a{border:1px solid var(--border)}.ic .ic-tools select{min-width:0}}

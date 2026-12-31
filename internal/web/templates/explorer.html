@@ -37,9 +37,10 @@
 <section class="card">
 <div class="ex-tools"><h2 class="card-title">События · страница {{$f.Page}}</h2>{{if $p.Rows}}<a href="{{printf "/events?%s&page=%d&export=csv" $p.Query $f.Page}}">CSV страницы</a><a href="{{printf "/events?%s&page=%d&export=json" $p.Query $f.Page}}">JSON страницы</a>{{end}}{{if $p.Prev}}<a href="{{$p.Prev}}">Назад</a>{{end}}{{if $p.Next}}<a href="{{$p.Next}}">Далее</a>{{end}}</div>
 <p>Для агентов важность берётся из связанных обнаружений. Если оценка отсутствует, отображается «Не указана».</p>
+{{if $p.Rows}}<div class="ex-line ex-titles"><span>Получено</span><span>Важность</span><span>Источник / узел</span><span>Событие</span></div>{{end}}
 {{range $p.Rows}}
 <details class="ex-event">
-<summary><span class="ex-line"><time>{{.Received}}</time><b class="ex-{{.Severity}}">{{.Importance}}</b><span>{{.Source}}{{if .Host}} · {{.Host}}{{end}}</span><span>{{.Title}}</span></span></summary>
+<summary><span class="ex-line"><time>{{.Received}}</time><b class="severity" data-level="{{.Severity}}">{{.Importance}}</b><span>{{.Source}}{{if .Host}} · {{.Host}}{{end}}</span><span>{{.Title}}</span></span></summary>
 <div class="ex-tools">{{if .Format}}<b>{{.Format}}</b>{{end}} №{{.Seq}}
 {{range .Findings}}<a href="/events/findings/{{.}}">Инцидент №{{.}}</a>{{end}}
 {{range .Chains}}<a href="/events?tab=center&amp;period=7d#chain-{{.RuleID}}-{{.ID}}-{{.Version}}">{{.RuleName}} · C{{.RuleID}}-{{.ID}}</a>{{end}}

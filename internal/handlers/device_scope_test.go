@@ -17,7 +17,7 @@ import (
 	"testing"
 )
 
-func scopeFixture(t *testing.T) (*App, *http.Cookie, *http.Cookie, int64, int64, int64, int64) {
+func scopeFixture(t testing.TB) (*App, *http.Cookie, *http.Cookie, int64, int64, int64, int64) {
 	t.Helper()
 	a := newTestApp(t)
 	limited, full := sessionFor(t, a, "scoped-operator", "user"), sessionFor(t, a, "full-operator", "user")

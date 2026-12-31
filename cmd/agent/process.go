@@ -121,11 +121,6 @@ func runTaskContext(ctx context.Context, kind, payload string) taskrun.Outcome {
 	return taskrun.Outcome{Status: status, Output: out, ExitCode: code}
 }
 
-func runTask(kind, payload string) (string, string, int) {
-	out := runTaskContext(context.Background(), kind, payload)
-	return out.Status, out.Output, out.ExitCode
-}
-
 func taskTimeout(kind, payload string) time.Duration {
 	if kind == "install" || kind == "selfupdate" {
 		return 45 * time.Minute

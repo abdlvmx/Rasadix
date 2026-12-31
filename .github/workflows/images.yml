@@ -40,7 +40,7 @@ jobs:
     env:
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Build and verify both editions on native Linux
@@ -50,7 +50,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             version="${GITHUB_REF_NAME#v}"
           else
-            version="1.4.1-dev.${GITHUB_SHA:0:12}"
+            version="2.0.0-dev.${GITHUB_SHA:0:12}"
           fi
           for edition in standard events; do
             ref="$IMAGE:$edition-$GITHUB_SHA-$ARCH"

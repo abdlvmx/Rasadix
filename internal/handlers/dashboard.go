@@ -63,7 +63,7 @@ type fleetOverview struct {
 func (a *App) fleetOverview() fleetOverview {
 	var f fleetOverview
 	if err := a.DB.QueryRow(`SELECT count(*), count(*) FILTER (WHERE priority='high')
- FROM tickets WHERE status IN ('new','in_progress') AND (? OR coalesce(code,'') NOT LIKE 'EV-%')`, edition.Enabled()).Scan(&f.Tickets, &f.Urgent); err != nil {
+ FROM tickets WHERE status IN ('new','in_progress') AND (? OR `+standardTicketSQL+`)`, edition.Enabled()).Scan(&f.Tickets, &f.Urgent); err != nil {
 		log.Printf("dashboard tickets: %v", err)
 	}
 	if err := a.DB.QueryRow(`SELECT count(*) FROM devices WHERE COALESCE(agent_token,'')<>''
@@ -133,9 +133,7 @@ func (a *App) dashboardStats() dashStats {
 	q(&s.DevicesOnline, "SELECT COUNT(*) FROM devices WHERE status='online'")
 	q(&s.DevicesOffline, "SELECT COUNT(*) FROM devices WHERE status='offline'")
 	q(&s.EmployeesTotal, "SELECT COUNT(*) FROM employees")
-	q(&s.AlertsTotal, `SELECT COUNT(*) FROM devices
-		WHERE status='offline' OR cpu_usage>=90 OR ram_usage>=90 OR disk_usage>=90
-		   OR (last_seen IS NOT NULL AND last_seen < datetime('now','-10 minutes'))`)
+	q(&s.AlertsTotal, alertCountSQL)
 	q(&s.DevicesWithAgent, "SELECT COUNT(*) FROM devices WHERE COALESCE(agent_token,'')<>''")
 	q(&s.DiscoveredNew, "SELECT COUNT(*) FROM discovery_queue WHERE status='new'")
 	s.DevicesNoAgent = s.DevicesTotal - s.DevicesWithAgent
@@ -228,7 +226,7 @@ func buildDonut(online, offline, total int) donutData {
 	onPct := float64(online) / float64(total) * 100
 	offPct := onPct + float64(offline)/float64(total)*100
 	d.Gradient = template.CSS(fmt.Sprintf(
-		"conic-gradient(var(--green) 0 %.1f%%, var(--red) %.1f%% %.1f%%, var(--border-2) %.1f%% 100%%)",
+		"conic-gradient(var(--accent) 0 %.1f%%, var(--red) %.1f%% %.1f%%, var(--amber) %.1f%% 100%%)",
 		onPct, onPct, offPct, offPct))
 	return d
 }
@@ -329,4 +327,25 @@ func (a *App) lastHeartbeat() string {
 	default:
 		return fmt.Sprintf("%d дн назад", m/1440)
 	}
+}
+
+const alertCountSQL = `SELECT COUNT(*) FROM devices
+		WHERE status='offline' OR cpu_usage>=90 OR ram_usage>=90 OR disk_usage>=90
+		   OR (last_seen IS NOT NULL AND last_seen < datetime('now','-10 minutes'))`
+
+func (a *App) navigationCounts(w http.ResponseWriter, r *http.Request) {
+	user := auth.CurrentUser(a.DB, r)
+	if user == nil || user.DeviceRestricted {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	var devices, tickets int
+	err := a.DB.QueryRowContext(r.Context(), `SELECT (`+alertCountSQL+`),
+ (SELECT count(*) FROM tickets WHERE status IN ('new','in_progress') AND (? OR `+standardTicketSQL+`))`, edition.Enabled()).Scan(&devices, &tickets)
+	if err != nil {
+		http.Error(w, "Не удалось получить сводку", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]int{"devices": devices, "tickets": tickets})
 }

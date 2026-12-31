@@ -27,32 +27,27 @@
       position: fixed; inset: 0 auto 0 0; height: 100%;
     }
     .sidebar-logo {
-      padding: 14px 20px; font-size: 19px; font-weight: 700;
+      padding: 0 22px; min-height:60px; font-size: 19px; font-weight: 700;
       color: var(--text); letter-spacing: -0.3px; display: flex; align-items: center; gap: 11px;
     }
-    .sidebar-logo .brand { display: block; min-width: 0; color: inherit; }
-    .sidebar-logo img { display: block; width: 147px; max-width: 100%; height: auto; }
+    .sidebar-logo .brand { display:flex; flex:1; align-items:center; justify-content:space-between; min-width: 0; color: inherit; }
+    .sidebar-logo img { display: block; width: 99px; max-width: 100%; height: auto; }
     .sidebar-logo small { display: block; margin: 3px 0 0 41px; font-size: var(--fs-xs);
       color: var(--muted); font-weight: 500; letter-spacing: 0; }
-    .sidebar-logo .edition { margin-left: 41px; color: var(--accent); font-size: 12px; }
     .nav { padding: 4px 13px 14px; flex: 1; overflow-y: auto; }
     .nav a {
-      position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 7px 14px;
-      border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-md); font-weight: 400;
-      margin-bottom: 6px; transition: background .14s, color .14s;
+      position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 9px 12px;
+      border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-sm); font-weight: 500;
+      margin-bottom: 1px; transition: background .14s, color .14s;
     }
     .nav a:hover { background: var(--surface-2); color: var(--text); }
-    .nav a.active { background: var(--surface-2); color: var(--text); font-weight: 500; }
-    .nav a.active::before {
-      content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
-      width: 3px; height: 22px; border-radius: 0 4px 4px 0; background: var(--accent);
-    }
+    .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
     /* Спрайт с иконками не показывается сам по себе — только через <use>. */
     .icon-sprite { display: none; }
     /* Штриховые значки наследуют цвет текста, поэтому активный пункт и
        наведение подсвечивают иконку вместе с подписью. */
     .ico {
-      width: 18px; height: 18px; flex-shrink: 0;
+      width: 17px; height: 17px; flex-shrink: 0;
       fill: none; stroke: currentColor; stroke-width: 1.6;
       stroke-linecap: round; stroke-linejoin: round;
     }
@@ -124,21 +119,21 @@
     .icon-btn:hover { background: var(--surface-2); color: var(--text); }
     .icon-btn.logout:hover { color: var(--red); background: var(--red-soft); }
 
-    :root { --nav-width: 218px; }
-    .workspace { display:flex; align-items:center; gap:12px; padding:10px var(--page-pad); min-height:58px;
+    :root { --nav-width: 212px; }
+    .workspace { display:flex; align-items:center; gap:12px; padding:10px var(--page-pad); min-height:60px;
       background:var(--surface); border-bottom:1px solid var(--border); font-size:var(--fs-sm); }
     .crumb { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .crumb a { color:var(--muted); }
-    .workspace .sidebar-search { margin:0 0 0 auto; width:232px; min-height:var(--control-sm); background:transparent; padding:5px 10px; border-radius:var(--radius-sm); }
-    .workspace .icon-btn { border:1px solid var(--border); flex:none; border-radius:6px; text-decoration:none; }
+    .workspace .sidebar-search { margin:0 0 0 auto; width:239px; min-height:33px; background:var(--bg); padding:5px 10px; border-radius:var(--radius-sm); }
+    .workspace .icon-btn { border:1px solid transparent; flex:none; border-radius:6px; text-decoration:none; }
 
     .nav a.active .ico { color:var(--accent); }
     @media (min-width:861px) {
-      body.compact { --nav-width:72px; }
+      body.compact { --nav-width:74px; }
       .compact .nav-search, .compact .server-health { display:none; }
-      .compact .sidebar-logo .brand { overflow:hidden; }
-      .compact .sidebar-logo img { max-width:none; }
-      .compact .sidebar-logo :is(small,.edition), .compact .sidebar-user-info,
+      .compact .sidebar-logo .brand { overflow:hidden; flex:0 0 23px; }
+      .compact .sidebar-logo img { max-width:none; flex:none; }
+      .compact .sidebar-logo small, .compact .sidebar-user-info,
       .compact .nav :is(summary,.label,.badge) { display:none; }
       .compact .nav a { justify-content:center; padding-inline:0; }
       .compact .nav details { border-top:1px solid var(--border); padding-top:5px; }
@@ -164,17 +159,17 @@
       .workspace .sidebar-search .search-copy { display:none; }
       .workspace .sidebar-search::after { content:"Поиск"; }
     }
-    .topbar { padding: 23px var(--page-pad) 0; max-width:1540px; display: flex; flex-wrap:wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .topbar { padding: 21px var(--page-pad) 0; max-width:1540px; display: flex; flex-wrap:wrap; align-items: center; justify-content: space-between; gap: 16px; }
     .topbar > * { min-width:0; max-width:100%; overflow-wrap:anywhere; }
-    .topbar h1 { line-height:1.3; font-size: var(--fs-xl); font-weight: 600; }
+    .topbar h1 { letter-spacing:-.03em; line-height:1.3; font-size: var(--fs-xl); font-weight: 600; }
     .topbar .sub { font-size: var(--fs-sm); color: var(--muted); margin-top: 3px; }
-    .content { padding: 24px var(--page-pad) 40px; flex: 1; max-width: 1540px; width: 100%; }
+    .content { padding: 20px var(--page-pad) 40px; flex: 1; max-width: 1540px; width: 100%; }
 
     /* ===== CARDS ===== */
     .card { background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--radius); padding: var(--card-pad); box-shadow: var(--shadow); }
     .card-header { display: flex; flex-wrap:wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-    .card-title { font-size: var(--fs-lg); font-weight: 500; line-height:1.35; }
+    .card-title { font-size: var(--fs-lg); font-weight: 600; letter-spacing:-.015em; line-height:1.35; }
 
     /* ===== STAT / SUMMARY CARDS ===== */
     .stats-grid, .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--grid-gap); margin-bottom: var(--section-gap); }
@@ -194,7 +189,7 @@
     .mt-4 { margin-top: 16px; }
 
     /* ===== BADGES ===== */
-    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px;
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px;
       font-size: var(--fs-xs); font-weight: 500; line-height: 1.5; white-space: nowrap;
       border: 1px solid transparent; }
     .status-point { width:6px; height:6px; border-radius:50%; background:currentColor; }
@@ -232,7 +227,7 @@
        становилась высотой с абзац. Теперь узкий экран прокручивается вбок,
        а плотность остаётся постоянной. */
     table { width: 100%; min-width: 900px; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric:tabular-nums; }
-    th { text-align: left; height:33px; padding: 6px 12px; font-size: var(--fs-xs);
+    th { text-align: left; height:34px; padding: 6px 12px; font-size: var(--fs-xs);
       color: var(--muted); border-bottom: 1px solid var(--border);
       font-weight: 500; position: sticky; top: 0; background: var(--surface-2); z-index: 2; white-space: nowrap; }
     td { height:var(--row); padding: 7px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; line-height: 1.4; }
@@ -409,7 +404,7 @@
       .sidebar { position: static; width: 100%; height: auto; max-height: 90dvh; }
       .sidebar-logo { padding: 10px 16px; }
       .sidebar-logo small, .nav-search, .server-health { display: none; }
-      .sidebar-logo img { width: 130px; }
+      .sidebar-logo img { width: 99px; }
       .menu-toggle { display: block; margin-left: auto; background: transparent; color: var(--text);
         border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 14px; padding: 7px 14px; }
       .sidebar:has(.menu-toggle[aria-expanded="false"]) > :not(.sidebar-logo) { display: none; }
@@ -423,11 +418,15 @@
     }
   </style>
   <link rel="stylesheet" href="/static/panels.css">
+  <link rel="stylesheet" href="/static/workspace.css">
   {{block "extra_head" .}}{{end}}
+  <link rel="stylesheet" href="/static/geometry.css">
+  <link rel="stylesheet" href="/static/navigation.css">
 </head>
-<body>
+<body{{if .User}} data-person="{{.User.ID}}-{{.User.Role}}-{{if eventsEnabled}}full{{else}}base{{end}}{{if demo}}-demo{{end}}"{{end}}>
+<a class="rd-skip" href="#page-main">Перейти к содержимому</a>
 
-<div class="toast-wrap" id="toast-wrap"></div>
+<div class="toast-wrap" id="toast-wrap" role="status" aria-live="polite"></div>
 
 {{/* Набор иконок. Один спрайт на страницу; в разметке — ссылка через <use>.
      Эмодзи заменены штриховыми значками: они выглядят одинаково во всех
@@ -477,89 +476,83 @@
 
 <aside class="sidebar">
   <div class="sidebar-logo">
-    <a class="brand" href="/dashboard" aria-label="{{editionName}} — Дашборд">
-      <img class="on-light" src="/static/rasadix-light.svg" width="153" height="34" alt="Rasadix">
-      <img class="on-dark" src="/static/rasadix-dark.svg" width="153" height="34" alt="Rasadix">
-      {{if eventsEnabled}}<span class="edition">SIEM</span>{{else}}<small>Управление сетью</small>{{end}}
+    <a class="brand" href="/dashboard" aria-label="Rasadix — Дашборд">
+      <img class="on-light" src="/static/rasadix-light.svg" width="99" height="22" alt="Rasadix">
+      <img class="on-dark" src="/static/rasadix-dark.svg" width="99" height="22" alt="Rasadix">
     </a>
     <button type="button" class="menu-toggle" aria-controls="navigation" aria-expanded="true">Меню</button>
   </div>
-  <button class="sidebar-search nav-search" type="button" aria-label="Глобальный поиск">
-    <svg class="ico ico-sm"><use href="#i-search"/></svg>Поиск <kbd>Ctrl K</kbd>
-  </button>
   <nav class="nav" id="navigation" aria-label="Основное меню">
+    <a title="Дашборд" href="/dashboard" class="{{if eq .Active "dashboard"}}active{{end}}"><svg class="ico"><use href="#i-dashboard"/></svg> <span class="label">Обзор</span></a>
+    <a title="Устройства" href="/devices" class="{{if eq .Active "devices"}}active{{end}}"><svg class="ico"><use href="#i-devices"/></svg> <span class="label">Устройства</span>{{if not .User.DeviceRestricted}}<span class="nav-total" data-count="devices" title="С проблемами" hidden></span>{{end}}</a>
+    {{if not .User.DeviceRestricted}}<a title="Заявки" href="/tickets" class="{{if eq .Active "tickets"}}active{{end}}"><svg class="ico"><use href="#i-ticket"/></svg> <span class="label">Заявки</span><span class="nav-total" data-count="tickets" title="Открытые заявки" hidden></span></a>{{end}}
+    <a title="Центр заданий" href="/jobs" class="{{if eq .Active "jobs"}}active{{end}}"><svg class="ico"><use href="#i-terminal"/></svg> <span class="label">Задания</span></a>
+    <a title="Отчёты и аналитика" href="/reports" class="{{if eq .Active "reports"}}active{{end}}"><svg class="ico"><use href="#i-trend"/></svg> <span class="label">Отчёты</span></a>
+    <div id="nav-favorites" hidden></div>
+    {{if or .User.IsAdmin (not .User.DeviceRestricted)}}
+    <details data-section="fleet" name="nav-category"><summary title="Инфраструктура" aria-label="Инфраструктура"><svg class="ico"><use href="#i-server"/></svg><span>Инфраструктура</span></summary>
+    {{if not .User.DeviceRestricted}}<a title="Карта сети" href="/network-map" class="{{if eq .Active "network_map"}}active{{end}}"><svg class="ico"><use href="#i-map"/></svg> <span class="label">Карта сети</span></a>{{end}}
+    {{if .User.IsAdmin}}<a title="Группы устройств" href="/device-groups" class="{{if eq .Active "device_groups"}}active{{end}}"><svg class="ico"><use href="#i-people"/></svg> <span class="label">Группы устройств</span></a>{{end}}
+    {{if not .User.DeviceRestricted}}
+    <a title="Обнаружение" href="/discovery" class="{{if eq .Active "discovery"}}active{{end}}"><svg class="ico"><use href="#i-search"/></svg> <span class="label">Обнаружение</span></a>
+    <a title="Изменения сети" href="/network-changes" class="{{if eq .Active "network_changes"}}active{{end}}"><svg class="ico"><use href="#i-changes"/></svg> <span class="label">Изменения сети</span></a>
+    <a title="Зависимости" href="/topology" class="{{if eq .Active "topology"}}active{{end}}"><svg class="ico"><use href="#i-link"/></svg> <span class="label">Зависимости</span></a>
+    {{end}}
+    </details>
+    {{end}}
+    <details data-section="monitoring" name="nav-category"><summary title="Мониторинг" aria-label="Мониторинг"><svg class="ico"><use href="#i-uptime"/></svg><span>Мониторинг</span></summary>
+    {{if not .User.DeviceRestricted}}<a title="Мониторинг производительности" href="/performance" class="{{if eq .Active "monitoring"}}active{{end}}"><svg class="ico"><use href="#i-activity"/></svg> <span class="label">Нагрузка</span></a>{{end}}
+    {{if not .User.DeviceRestricted}}<a title="SNMP-устройства" href="/snmp" class="{{if eq .Active "snmp"}}active{{end}}"><svg class="ico"><use href="#i-antenna"/></svg> <span class="label">SNMP</span></a>{{end}}
+    {{if not .User.DeviceRestricted}}
+    <a title="Доступность" href="/sla" class="{{if eq .Active "sla"}}active{{end}}"><svg class="ico"><use href="#i-uptime"/></svg> <span class="label">Доступность</span></a>
+    {{end}}
+    <a title="Здоровье дисков" href="/disk-health" class="{{if eq .Active "disk_health"}}active{{end}}"><svg class="ico"><use href="#i-disk"/></svg> <span class="label">Диски</span></a>
+    <a title="Прогноз ёмкости" href="/capacity" class="{{if eq .Active "capacity"}}active{{end}}"><svg class="ico"><use href="#i-trend"/></svg> <span class="label">Ёмкость</span></a>
+    </details>
     {{if and (eventsEnabled) .User.CanAnalyzeEvents}}
-    <div class="nav-caption">Безопасность</div>
+    <details data-section="security" name="nav-category"><summary title="Безопасность" aria-label="Безопасность"><svg class="ico"><use href="#i-shield"/></svg><span>Безопасность</span></summary>
     <a title="Обзор SIEM" href="/events?tab=center" class="{{if eq .Active "siem-center"}}active{{end}}"><svg class="ico"><use href="#i-shield"/></svg> <span class="label">Обзор SIEM</span></a>
     <a title="Инциденты" href="/events/cases" class="{{if eq .Active "siem-cases"}}active{{end}}"><svg class="ico"><use href="#i-ticket"/></svg> <span class="label">Инциденты</span></a>
-    <a title="Уведомления" href="/events/operations?view=inbox" class="{{if eq .Active "siem-inbox"}}active{{end}}"><svg class="ico"><use href="#i-antenna"/></svg> <span class="label">Уведомления</span></a>
-    <a title="Отчёт SIEM" href="/events/operations?view=report" class="{{if eq .Active "siem-report"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">Отчёт SIEM</span></a>
     <a title="Обнаружения" href="/events?tab=findings" class="{{if eq .Active "siem-findings"}}active{{end}}"><svg class="ico"><use href="#i-activity"/></svg> <span class="label">Обнаружения</span></a>
     <a title="Поиск событий" href="/events?tab=explorer" class="{{if eq .Active "siem-explorer"}}active{{end}}"><svg class="ico"><use href="#i-search"/></svg> <span class="label">Поиск событий</span></a>
+    <a title="Уведомления" href="/events/operations?view=inbox" class="{{if eq .Active "siem-inbox"}}active{{end}}"><svg class="ico"><use href="#i-antenna"/></svg> <span class="label">Уведомления</span></a>
+      <div class="nav-caption">Аналитика</div>
+    <a title="Уязвимости ПО" href="/events/operations?view=patches" class="{{if eq .Active "siem-patches"}}active{{end}}"><svg class="ico"><use href="#i-shield"/></svg> <span class="label">Уязвимости ПО</span></a>
+    <a title="Поведение UEBA" href="/events/operations?view=behavior" class="{{if eq .Active "siem-behavior"}}active{{end}}"><svg class="ico"><use href="#i-activity"/></svg> <span class="label">Поведение UEBA</span></a>
+    <a title="База знаний" href="/events/operations?view=knowledge" class="{{if eq .Active "siem-knowledge"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">База знаний</span></a>
+    <a title="Филиалы" href="/events/operations?view=branches" class="{{if eq .Active "siem-branches"}}active{{end}}"><svg class="ico"><use href="#i-devices"/></svg> <span class="label">Филиалы</span></a>
+    <a title="Отчёт SIEM" href="/events/operations?view=report" class="{{if eq .Active "siem-report"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">Отчёт SIEM</span></a>
     {{if .User.IsAdmin}}
+      <div class="nav-caption">Управление SIEM</div>
+    <a title="Сценарии SOAR" href="/events/operations?view=playbooks" class="{{if eq .Active "siem-playbooks"}}active{{end}}"><svg class="ico"><use href="#i-link"/></svg> <span class="label">Сценарии SOAR</span></a>
     <a title="Автоматизация" href="/events/operations?view=automation" class="{{if eq .Active "siem-automation"}}active{{end}}"><svg class="ico"><use href="#i-link"/></svg> <span class="label">Автоматизация</span></a>
     <a title="Корреляция" href="/events?tab=chains" class="{{if eq .Active "siem-chains"}}active{{end}}"><svg class="ico"><use href="#i-link"/></svg> <span class="label">Корреляция</span></a>
     <a title="Правила" href="/events?tab=rules" class="{{if eq .Active "siem-rules"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">Правила</span></a>
     <a title="Источники" href="/events?tab=sources" class="{{if eq .Active "siem-sources"}}active{{end}}"><svg class="ico"><use href="#i-antenna"/></svg> <span class="label">Источники</span></a>
     <a title="Сбор данных" href="/events?tab=collection" class="{{if eq .Active "siem-collection"}}active{{end}}"><svg class="ico"><use href="#i-devices"/></svg> <span class="label">Сбор данных</span></a>
-    {{end}}<div class="nav-caption">Инфраструктура</div>
     {{end}}
-    <a title="Дашборд" href="/dashboard" class="{{if eq .Active "dashboard"}}active{{end}}"><svg class="ico"><use href="#i-dashboard"/></svg> <span class="label">Обзор</span></a>
-    <a title="Устройства" href="/devices" class="{{if eq .Active "devices"}}active{{end}}"><svg class="ico"><use href="#i-devices"/></svg> <span class="label">Устройства</span></a>
-    {{if not .User.DeviceRestricted}}<a title="Карта сети" href="/network-map" class="{{if eq .Active "network_map"}}active{{end}}"><svg class="ico"><use href="#i-map"/></svg> <span class="label">Карта сети</span></a>{{end}}
-    {{if not .User.DeviceRestricted}}<a title="Мониторинг" href="/performance" class="{{if eq .Active "monitoring"}}active{{end}}"><svg class="ico"><use href="#i-activity"/></svg> <span class="label">Мониторинг</span></a>{{end}}
-    {{if not .User.DeviceRestricted}}<a title="Заявки" href="/tickets" class="{{if eq .Active "tickets"}}active{{end}}"><svg class="ico"><use href="#i-ticket"/></svg> <span class="label">Заявки</span></a>{{end}}
-    <a title="Центр заданий" href="/jobs" class="{{if eq .Active "jobs"}}active{{end}}"><svg class="ico"><use href="#i-terminal"/></svg> <span class="label">Задания</span></a>
-    {{if not .User.DeviceRestricted}}<a title="Сотрудники" href="/employees" class="{{if eq .Active "employees"}}active{{end}}"><svg class="ico"><use href="#i-people"/></svg> <span class="label">Сотрудники</span></a>{{end}}
-    <details data-section="more" class="more-nav">
-      <summary>Ещё разделы</summary>
-
-    {{if or .User.IsAdmin (not .User.DeviceRestricted)}}
-    <details data-section="devices" open>
-      <summary>Устройства</summary>
-    {{if .User.IsAdmin}}<a title="Группы устройств" href="/device-groups" class="{{if eq .Active "device_groups"}}active{{end}}"><svg class="ico"><use href="#i-people"/></svg> <span class="label">Группы устройств</span></a>{{end}}
-    {{if not .User.DeviceRestricted}}
-    <a title="Обнаружение" href="/discovery" class="{{if eq .Active "discovery"}}active{{end}}"><svg class="ico"><use href="#i-search"/></svg> <span class="label">Обнаружение</span></a>
-    <a title="SNMP-устройства" href="/snmp" class="{{if eq .Active "snmp"}}active{{end}}"><svg class="ico"><use href="#i-antenna"/></svg> <span class="label">SNMP-устройства</span></a>
-    <a title="Изменения сети" href="/network-changes" class="{{if eq .Active "network_changes"}}active{{end}}"><svg class="ico"><use href="#i-changes"/></svg> <span class="label">Изменения сети</span></a>
-    <a title="Зависимости" href="/topology" class="{{if eq .Active "topology"}}active{{end}}"><svg class="ico"><use href="#i-link"/></svg> <span class="label">Зависимости</span></a>
-    {{end}}
-
     </details>
     {{end}}
-    <details data-section="service" open>
-      <summary>Обслуживание</summary>
+    <details data-section="service" name="nav-category"><summary title="Обслуживание" aria-label="Обслуживание"><svg class="ico"><use href="#i-switch"/></svg><span>Обслуживание</span></summary>
     <a title="Команды" href="/commands" class="{{if eq .Active "commands"}}active{{end}}"><svg class="ico"><use href="#i-terminal"/></svg> <span class="label">Команды</span></a>
     {{if not .User.DeviceRestricted}}
     <a title="Установка ПО" href="/packages" class="{{if eq .Active "packages"}}active{{end}}"><svg class="ico"><use href="#i-package"/></svg> <span class="label">Установка ПО</span></a>
     {{end}}
     </details>
-
     {{if not .User.DeviceRestricted}}
-    <details data-section="inventory" open>
-      <summary>Учёт</summary>
-    <a title="Лицензии ПО" href="/licenses" class="{{if eq .Active "licenses"}}active{{end}}"><svg class="ico"><use href="#i-receipt"/></svg> <span class="label">Лицензии ПО</span></a>
+    <details data-section="inventory" name="nav-category"><summary title="Учёт" aria-label="Учёт"><svg class="ico"><use href="#i-receipt"/></svg><span>Учёт</span></summary>
+    {{if not .User.DeviceRestricted}}<a title="Сотрудники" href="/employees" class="{{if eq .Active "employees"}}active{{end}}"><svg class="ico"><use href="#i-people"/></svg> <span class="label">Сотрудники</span></a>{{end}}
+    <a title="Программы и лицензии" href="/licenses?view=catalog" class="{{if eq .Active "licenses"}}active{{end}}"><svg class="ico"><use href="#i-receipt"/></svg> <span class="label">ПО и лицензии</span></a>
     <a title="Запрещённое ПО" href="/forbidden" class="{{if eq .Active "forbidden"}}active{{end}}"><svg class="ico"><use href="#i-ban"/></svg> <span class="label">Запрещённое ПО</span></a>
     </details>
     {{end}}
-
-    <details data-section="monitoring" open>
-      <summary>Мониторинг</summary>
-    {{if not .User.DeviceRestricted}}
-    <a title="Доступность" href="/sla" class="{{if eq .Active "sla"}}active{{end}}"><svg class="ico"><use href="#i-uptime"/></svg> <span class="label">Доступность</span></a>
-    {{end}}
-    <a title="Здоровье дисков" href="/disk-health" class="{{if eq .Active "disk_health"}}active{{end}}"><svg class="ico"><use href="#i-disk"/></svg> <span class="label">Здоровье дисков</span></a>
-    <a title="Прогноз ёмкости" href="/capacity" class="{{if eq .Active "capacity"}}active{{end}}"><svg class="ico"><use href="#i-trend"/></svg> <span class="label">Прогноз ёмкости</span></a>
-
-    </details>
-    {{if eq .User.Role "admin"}}
-    <details data-section="admin" open>
-      <summary>Администрирование</summary>
+    {{if .User.IsAdmin}}
+    <details data-section="admin" name="nav-category"><summary title="Администрирование" aria-label="Администрирование"><svg class="ico"><use href="#i-settings"/></svg><span>Администрирование</span></summary>
     <a title="Пользователи" href="/users" class="{{if eq .Active "users"}}active{{end}}"><svg class="ico"><use href="#i-shield"/></svg> <span class="label">Пользователи</span></a>
+    <a title="Диагностика" href="/settings/diagnostics" class="{{if eq .Active "diagnostics"}}active{{end}}"><svg class="ico"><use href="#i-activity"/></svg><span class="label">Диагностика</span></a>
     <a title="Журнал действий" href="/audit" class="{{if eq .Active "audit"}}active{{end}}"><svg class="ico"><use href="#i-list"/></svg> <span class="label">Журнал действий</span></a>
     </details>
     {{end}}
-    </details>
   </nav>
   <div class="sidebar-user">
     {{/* Профиль открывается из карточки пользователя, а не отдельным пунктом
@@ -582,18 +575,26 @@
 </aside>
 {{end}}
 
-<div class="main">
+<div class="main" id="page-main" tabindex="-1">
   {{if .User}}
   <header class="workspace">
-    <button class="icon-btn" id="nav-size" aria-controls="navigation" aria-expanded="true" title="Свернуть меню">
+    <button class="icon-btn" id="nav-size" popovertarget="navigation-mode" aria-label="Режим навигации" title="Режим навигации">
       <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
     </button>
-    <div class="crumb">{{if and (eventsEnabled) .User.CanAnalyzeEvents}}<a href="/events?tab=center">Rasadix SIEM</a>{{else}}<a href="/dashboard">Инфраструктура</a>{{end}}　/　{{template "title" .}}</div>
+    <div id="navigation-mode" popover role="group" aria-label="Режим навигации">
+      <strong>Режим навигации</strong>
+      <button type="button" data-layout="auto">Авто · по ширине окна</button>
+      <button type="button" data-layout="wide">Модули сверху</button>
+      <button type="button" data-layout="compact">Иконки слева</button>
+    </div>
+    <div class="crumb">{{if and (eventsEnabled) .User.CanAnalyzeEvents}}<a href="/events?tab=center">Rasadix</a>{{else}}<a href="/dashboard">Инфраструктура</a>{{end}}　/　{{template "title" .}}</div>
     {{if demo}}<details class="demo-info">
       <summary>Демо</summary>
       <p><b>Демонстрационный режим.</b> Все устройства, сотрудники и заявки вымышлены, база временная и будет удалена при выходе. Сеть не сканируется.</p>
     </details>{{end}}
-    <button class="sidebar-search" id="gsearch-open" title="Поиск по всему (Ctrl+K)"><svg class="ico"><use href="#i-search"/></svg><span class="search-copy">Найти…</span></button>
+    <button class="sidebar-search" id="gsearch-open" title="Поиск по всему (Ctrl+K)"><svg class="ico"><use href="#i-search"/></svg><span class="search-copy">Поиск</span><kbd>Ctrl K</kbd></button>
+    <button class="icon-btn" id="pins-open" title="Избранное и недавние" aria-label="Избранное и недавние"><svg class="ico" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3L7.5 14 3 9.6l6.2-.9Z"/></svg></button>
+    {{if and (eventsEnabled) .User.CanAnalyzeEvents}}<a id="inbox-open" class="icon-btn" href="/events/operations?view=inbox" title="Непрочитанные уведомления" aria-label="Непрочитанные уведомления" data-read="{{if demo}}no{{else}}yes{{end}}"><svg class="ico" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3Zm5 10q2 2 4 0"/></svg><span hidden></span></a>{{end}}
     <button class="icon-btn" id="density" aria-label="Плотность таблиц" title="Плотность таблиц"><svg class="ico"><use href="#i-list"/></svg></button>
     <button class="icon-btn" data-act="theme" title="Светлая / тёмная тема" id="theme-toggle"><svg class="ico"><use href="#i-moon"/></svg></button>
     {{if and (eq .User.Role "admin") (not .User.DeviceRestricted)}}<a class="icon-btn" href="/settings" title="Настройки" aria-label="Настройки" {{if eq .Active "settings"}}aria-current="page"{{end}}><svg class="ico"><use href="#i-settings"/></svg></a>{{end}}
@@ -604,12 +605,24 @@
 </div>
 
 {{if .User}}
-<div class="gs-overlay" id="gsearch">
+<div class="gs-overlay" id="gsearch" role="dialog" aria-modal="true" aria-label="Быстрый переход">
   <div class="gs-box">
     <input id="gsearch-input" type="text" autocomplete="off" spellcheck="false"
-           placeholder="Поиск: раздел, ПК, IP, MAC, сотрудник, программа, заявка…">
+           aria-label="Поиск разделов и объектов" placeholder="Раздел, устройство, IP, заявка…">
+    <div class="gs-tabs" role="group" aria-label="Область поиска">
+      <button type="button" data-scope="all">Всё</button>
+      <button type="button" data-scope="devices">Устройства</button>
+      {{if not .User.DeviceRestricted}}<button type="button" data-scope="tickets">Заявки</button>{{end}}
+      {{if and (eventsEnabled) .User.CanAnalyzeEvents}}<button type="button" data-scope="incidents">Инциденты</button>{{end}}
+      <button type="button" data-scope="actions">Действия</button>
+      <button type="button" data-scope="pins">Избранное</button>
+    </div>
+    <template id="gs-actions">
+      {{if .User.CanManageFleet}}<a href="/devices#modal-add">Добавить устройство</a>{{end}}
+      {{if and .User.IsAdmin (not .User.DeviceRestricted)}}<a href="/settings#settings-agents">Подключить агента</a>{{end}}
+    </template>
     <div class="gs-results" id="gsearch-results"></div>
-    <div class="gs-hint" id="gsearch-hint"></div>
+    <div class="gs-hint" id="gsearch-hint" role="status"></div>
   </div>
 </div>
 {{end}}
@@ -617,6 +630,40 @@
 {{block "scripts" .}}{{end}}
 
 <script src="/static/layout.js" defer></script>
-{{if .User}}<script src="/static/search.js" defer></script>{{end}}
+{{if .User}}<script src="/static/search.js" defer></script>
+<script src="/static/navigation.js" defer></script>
+<script src="/static/views.js" defer></script>
+{{if and (eventsEnabled) .User.CanAnalyzeEvents}}<script src="/static/inbox.js" defer></script>{{end}}{{end}}
 </body>
 </html>
+
+{{define "widget-controls"}}
+<details class="widget-controls" data-user="{{.User.ID}}" hidden>
+  <summary><svg class="ico ico-sm"><use href="#i-settings"/></svg> Настроить обзор <span id="layout-summary"></span></summary>
+  <div class="rd-editor">
+    <div class="rd-editor-bar">
+      <select id="widget-pick" aria-label="Сохранённые раскладки"></select>
+      <button type="button" class="btn btn-ghost btn-sm" id="widget-delete">Удалить</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="reset-widgets">Восстановить порядок</button>
+    </div>
+    <p>Покажите нужные блоки и переместите их мышью или стрелками. Изменения сохраняются в этом браузере для вашей учётной записи.</p>
+    <div id="widget-buttons"></div>
+    <form class="rd-editor-bar" id="widget-save">
+      <input id="widget-name" aria-label="Название раскладки" required maxlength="40" autocomplete="off" placeholder="Например, утренняя проверка">
+      <button class="btn btn-primary btn-sm">Сохранить как новую</button>
+      <span role="status" id="widget-note"></span>
+    </form>
+  </div>
+</details>
+<script src="/static/widgets.js" defer></script>
+{{end}}
+
+{{define "preferencesNav"}}
+<nav class="prefs-tabs" aria-label="Настройки">
+  <a href="/settings" aria-current="{{eq . "general"}}"><svg class="ico"><use href="#i-settings"/></svg>Параметры</a>
+  <a href="/settings?tab=integrations" aria-current="{{eq . "integrations"}}"><svg class="ico"><use href="#i-link"/></svg>Интеграции</a>
+  <a href="/settings/directory" aria-current="{{eq . "directory"}}"><svg class="ico"><use href="#i-people"/></svg>AD / LDAP</a>
+  <a href="/users" aria-current="{{eq . "users"}}"><svg class="ico"><use href="#i-lock"/></svg>Учётные записи</a>
+  <a href="/audit" aria-current="{{eq . "audit"}}"><svg class="ico"><use href="#i-list"/></svg>Журнал действий</a>
+</nav>
+{{end}}

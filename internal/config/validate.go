@@ -6,12 +6,17 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 )
 
 // ValidateFile prevents invalid or unreadable settings from silently starting
 // an HTTP listener with defaults. It neither creates nor repairs the file.
 func ValidateFile() error {
-	f, err := os.Open(ConfigPath())
+	return ValidateAt(DataDir())
+}
+
+func ValidateAt(dir string) error {
+	f, err := os.Open(filepath.Join(dir, "config.json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -37,5 +42,5 @@ func ValidateFile() error {
 	if err = json.Unmarshal(b, &cfg); err != nil {
 		return fmt.Errorf("config.json: %w", err)
 	}
-	return nil
+	return cfg.secretsAt(dir, false)
 }

@@ -11,7 +11,7 @@ import (
 )
 
 // sessionFor заводит пользователя с нужной ролью и возвращает cookie сессии.
-func sessionFor(t *testing.T, app *App, username, role string) *http.Cookie {
+func sessionFor(t testing.TB, app *App, username, role string) *http.Cookie {
 	t.Helper()
 	hash, err := auth.HashPassword("Parol12345")
 	if err != nil {

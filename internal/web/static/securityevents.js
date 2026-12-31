@@ -34,3 +34,23 @@
   openRuleTarget();
   window.addEventListener('hashchange', openRuleTarget);
 })();
+
+(function () {
+  document.querySelectorAll('[data-rule-test]').forEach(button=>{
+    button.addEventListener('click',async()=>{
+      const form=button.form, out=form.querySelector('output');
+      if(!form.reportValidity())return;
+      const body=new URLSearchParams(new FormData(form));
+      body.set('action','preview');body.set('csrf_token',window.csrfToken);
+      button.disabled=true;out.textContent='Проверяем события за сутки…';
+      try{
+        const res=await fetch(form.action,{method:'POST',body,redirect:'error'});
+        if(!res.ok)throw Error();
+        const d=await res.json();
+        out.textContent='За 24 ч · событий проверено '+d.Scanned+(d.Limited?' (лимит выборки)':'')+
+          ' · окон срабатывания '+d.Windows+' · устройств '+d.Devices+' · исключено '+d.Excluded+'. Без сохранения и отправки уведомлений.';
+      }catch{out.textContent='Не удалось проверить правило. Проверьте параметры и доступ.';}
+      finally{button.disabled=false;}
+    });
+  });
+})();

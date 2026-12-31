@@ -69,17 +69,43 @@ func (m *MFA) Enabled(id int64) (bool, error) {
 }
 
 func (m *MFA) key(create bool) ([]byte, error) {
+	return protectedKey(m.KeyPath, create, func() error {
+		var existing int
+		if err := m.DB.QueryRow("SELECT COUNT(*) FROM mfa_accounts").Scan(&existing); err != nil {
+			return err
+		}
+		if existing != 0 {
+			return errors.New("MFA key missing; restore the original key")
+		}
+		return nil
+	})
+}
+
+// ConnectorCipher uses an independent key with the same filesystem protection as MFA.
+func ConnectorCipher(path string, create bool) (cipher.AEAD, error) {
+	key, err := protectedKey(path, create, nil)
+	if err != nil {
+		return nil, err
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCMWithRandomNonce(block)
+}
+
+func protectedKey(path string, create bool, beforeCreate func() error) ([]byte, error) {
 	mfaKeyMu.Lock()
 	defer mfaKeyMu.Unlock()
-	info, err := os.Lstat(m.KeyPath)
+	info, err := os.Lstat(path)
 	if err == nil {
 		if !info.Mode().IsRegular() || info.Size() != 32 {
 			return nil, errors.New("invalid MFA key file")
 		}
-		if err := protectMFAKey(m.KeyPath); err != nil {
+		if err := protectMFAKey(path); err != nil {
 			return nil, errors.New("cannot protect MFA key")
 		}
-		b, err := os.ReadFile(m.KeyPath)
+		b, err := os.ReadFile(path)
 		if err != nil || len(b) != 32 {
 			return nil, errors.New("MFA key unavailable")
 		}
@@ -88,23 +114,21 @@ func (m *MFA) key(create bool) ([]byte, error) {
 	if !create || !errors.Is(err, os.ErrNotExist) {
 		return nil, errors.New("MFA key unavailable")
 	}
-	var existing int
-	if err := m.DB.QueryRow("SELECT COUNT(*) FROM mfa_accounts").Scan(&existing); err != nil {
-		return nil, err
-	}
-	if existing != 0 {
-		return nil, errors.New("MFA key missing; restore the original key")
+	if beforeCreate != nil {
+		if err := beforeCreate(); err != nil {
+			return nil, err
+		}
 	}
 	key := make([]byte, 32)
 	if _, err = rand.Read(key); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(m.KeyPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return nil, err
 	}
 	// Restrict access before any key bytes reach the file.
-	writeErr := protectMFAKey(m.KeyPath)
+	writeErr := protectMFAKey(path)
 	if writeErr == nil {
 		_, writeErr = f.Write(key)
 	}
@@ -113,7 +137,7 @@ func (m *MFA) key(create bool) ([]byte, error) {
 	}
 	closeErr := f.Close()
 	if writeErr != nil || closeErr != nil {
-		_ = os.Remove(m.KeyPath)
+		_ = os.Remove(path)
 		return nil, errors.New("cannot save MFA key")
 	}
 	return key, nil

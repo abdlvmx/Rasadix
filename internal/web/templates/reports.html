@@ -1,0 +1,37 @@
+{{define "title"}}Отчёты и аналитика{{end}}
+{{define "content"}}
+<div class="topbar rep-head"><div><h1>Отчёты и аналитика</h1><div class="sub">Состояние инфраструктуры · {{.Generated}}</div></div>
+<div class="rep-tools"><button class="btn btn-ghost" id="rep-print"><svg class="ico"><use href="#i-printer"/></svg>Печать / PDF</button>
+<a class="btn btn-primary" href="/reports?days={{.Days}}&amp;format=xlsx">↓ Excel</a></div></div>
+<div class="content rd reports">
+<nav class="prefs-tabs" aria-label="Отчёты"><a href="/reports" aria-current="true">Инфраструктура</a>
+{{if not .User.DeviceRestricted}}<a href="/sla">Доступность ↗</a><a href="/licenses">Лицензии ↗</a>{{end}}
+<a href="/capacity">Прогноз ёмкости ↗</a>
+{{if and (eventsEnabled) .User.CanAnalyzeEvents}}<a href="/events/operations?view=report">Отчёт SIEM ↗</a>{{end}}</nav>
+<div class="rd-four">
+<section>Устройства <svg class="ico"><use href="#i-devices"/></svg><strong>{{len .Devices}}</strong></section>
+<section>В сети <svg class="ico"><use href="#i-pulse"/></svg><strong class="text-green">{{.Online}}</strong></section>
+<section>Не в сети <svg class="ico"><use href="#i-power"/></svg><strong>{{.Offline}}</strong></section>
+<section>Изменения за {{.Days}} дн. <svg class="ico"><use href="#i-changes"/></svg><strong>{{.Changes}}</strong></section>
+</div>
+<div class="rep-grid">
+<section>
+<div class="rd-line"><h2>Изменения устройств</h2><nav class="rep-tools" aria-label="Период">
+<a href="?days=7" aria-current="{{eq .Days 7}}">7 дн.</a><a href="?days=14" aria-current="{{eq .Days 14}}">14 дн.</a><a href="?days=30" aria-current="{{eq .Days 30}}">30 дн.</a></nav></div>
+<div class="rep-comparison">За {{.Days}} дн. <b>{{.Changes}}</b> · Предыдущие {{.Days}} дн. <b>{{.Previous}}</b></div>
+<div class="rep-plot">{{range .Timeline}}<button type="button" aria-label="{{.Date}} · изменений {{.Count}}" title="{{.Date}} · {{.Count}}" aria-pressed="false"><span>{{.Count}}</span><i style="height:{{.Height}}%"></i></button>{{end}}</div>
+<div class="rd-line rep-dates">{{range $i,$v:=.Timeline}}{{if eq $i 0}}<span>{{.Date}}</span>{{end}}{{end}}<output id="rep-day">Выберите день</output><span>{{.EndDate}}</span></div>
+</section>
+<section><div class="rd-line"><h2>Нагрузка устройств</h2><select id="rep-metric" aria-label="Показатель нагрузки"><option value="cpu">CPU</option><option value="ram">ОЗУ</option><option value="disk">Диск</option></select></div>
+<div class="rep-comparison">Пять наибольших значений по последним данным</div><div id="rep-load"></div></section>
+</div>
+<section><div class="rd-line"><h2>Показатели по устройствам</h2><span class="text-muted">Изменения за {{.Days}} дн.</span></div>
+<div class="table-wrap"><table><thead><tr><th data-sort>Устройство</th><th data-sort>Статус</th><th data-sort>CPU</th><th data-sort>ОЗУ</th><th data-sort>Диск</th><th data-sort>Изменения</th></tr></thead>
+<tbody id="rep-devices">{{range .Devices}}
+<tr data-cpu="{{.CPU}}" data-ram="{{.RAM}}" data-disk="{{.Disk}}">
+<td><a href="/devices/{{.ID}}">{{.Name}}</a><small>{{.IP}}</small></td>
+<td><span class="badge {{if eq .Status "онлайн"}}badge-green{{else}}badge-gray{{end}}">{{.Status}}</span></td>
+<td>{{printf "%.1f" .CPU}}%</td><td>{{printf "%.1f" .RAM}}%</td><td>{{printf "%.1f" .Disk}}%</td><td>{{.Changes}}</td></tr>
+{{else}}<tr><td colspan="6" class="empty">Нет доступных устройств</td></tr>{{end}}</tbody></table></div></section>
+</div>{{end}}
+{{define "scripts"}}<script src="/static/reports.js" defer></script>{{end}}

@@ -93,6 +93,9 @@ type Config struct {
 	TLSCertFile  string `json:"tls_cert_file,omitempty"`
 	TLSKeyFile   string `json:"tls_key_file,omitempty"`
 	PublicURL    string `json:"public_url,omitempty"`
+	RequireHTTPS bool   `json:"require_https,omitempty"`
+	// nil leaves browser policy untouched, zero explicitly removes HSTS.
+	HSTSMaxAgeSeconds *uint32 `json:"hsts_max_age_seconds,omitempty"`
 	// OnboardingHidden — чек-лист первых шагов убран с дашборда вручную.
 	// Хранится здесь, а не у пользователя: чек-лист описывает состояние
 	// установки, а не личный прогресс, и скрытый одним скрыт для всех.
@@ -182,7 +185,9 @@ func Load() Config {
 
 	c := Config{OrganizationName: DefaultOrgName}
 	if data, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(data, &c)
+		if json.Unmarshal(data, &c) != nil || c.secrets(false) != nil {
+			return Config{OrganizationName: DefaultOrgName}
+		}
 	}
 	if c.OrganizationName == "" {
 		c.OrganizationName = DefaultOrgName
@@ -204,15 +209,41 @@ func Load() Config {
 	return c
 }
 
+var saveMu sync.Mutex
+
 // Save пишет config.json и обновляет кэш.
 func Save(c Config) error {
-	data, err := json.MarshalIndent(c, "", "  ")
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	if err := ValidateFile(); err != nil {
+		return err
+	}
+	disk := c
+	if err := disk.secrets(true); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(disk, "", "  ")
 	if err != nil {
 		return err
 	}
 	path := ConfigPath()
 	// в файле лежат enrollment-токен и пароль SMTP — доступ только владельцу
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	f, err := os.CreateTemp(DataDir(), ".config-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if _, err = f.Write(data); err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if err = os.Rename(f.Name(), path); err != nil {
 		return err
 	}
 	cacheMu.Lock()

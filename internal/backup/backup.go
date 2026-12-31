@@ -13,8 +13,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"rasadix/internal/capacity"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite" // Verify открывает копию собственным соединением
@@ -53,11 +55,24 @@ func Dir(dataDir, configured string) (string, error) {
 	return d, nil
 }
 
+var creating sync.Mutex
+
 // Create снимает копию базы в каталог и удаляет самые старые, оставляя keep
 // последних. Возвращает путь созданной копии.
 func Create(db *sql.DB, dir string, keep int) (string, error) {
 	if db == nil {
 		return "", errors.New("база недоступна")
+	}
+	if !creating.TryLock() {
+		return "", errors.New("копирование уже выполняется")
+	}
+	defer creating.Unlock()
+	var size uint64
+	if err := db.QueryRow("SELECT page_count * page_size FROM pragma_page_count(),pragma_page_size()").Scan(&size); err != nil {
+		return "", err
+	}
+	if err := capacity.Require(dir, size); err != nil {
+		return "", err
 	}
 	name := prefix + time.Now().Format(stamp) + suffix
 	path := filepath.Join(dir, name)
@@ -74,7 +89,14 @@ func Create(db *sql.DB, dir string, keep int) (string, error) {
 	}
 	// копия содержит токены агентов — доступ только владельцу
 	// (на Windows не действует, см. комментарий к Dir)
-	_ = os.Chmod(path, 0o600)
+	if err := os.Chmod(path, 0600); err != nil {
+		os.Remove(path)
+		return "", err
+	}
+	if err := verify(path, false); err != nil {
+		os.Remove(path)
+		return "", err
+	}
 
 	if err := prune(dir, keep); err != nil {
 		return path, fmt.Errorf("копия создана, но ротация не удалась: %w", err)
@@ -134,7 +156,8 @@ func Pending(dbPath string) bool {
 // та база — у чужого файла sqlite или у обрезанной копии не окажется таблицы
 // users. Без второй проверки восстановление «успешно» подменило бы рабочую
 // базу пустышкой.
-func Verify(path string) error {
+func Verify(path string) error { return verify(path, true) }
+func verify(path string, restore bool) error {
 	st, err := os.Stat(path)
 	if err != nil {
 		return fmt.Errorf("файл копии недоступен: %w", err)
@@ -163,7 +186,7 @@ func Verify(path string) error {
 	if err := d.QueryRow("SELECT COUNT(*) FROM users").Scan(&users); err != nil {
 		return fmt.Errorf("это не база Rasadix: %w", err)
 	}
-	if users == 0 {
+	if restore && users == 0 {
 		return errors.New("в копии нет ни одной учётной записи — восстановление отрезало бы вход")
 	}
 	return nil
@@ -241,6 +264,10 @@ func ApplyPending(dbPath string) (string, error) {
 }
 
 func copyFile(src, dst string) error {
+	return copyWithDigest(src, dst, nil)
+}
+
+func copyWithDigest(src, dst string, digest io.Writer) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -250,11 +277,15 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
+	var reader io.Reader = in
+	if digest != nil {
+		reader = io.TeeReader(in, digest)
+	}
+	if _, err := io.Copy(out, reader); err != nil {
 		out.Close()
 		return err
 	}
-	return out.Close()
+	return errors.Join(out.Sync(), out.Close())
 }
 
 // prune оставляет keep самых свежих копий. keep <= 0 отключает ротацию:

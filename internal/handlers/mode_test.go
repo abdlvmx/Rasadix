@@ -5,6 +5,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -48,7 +49,33 @@ func TestSwitchSIEMAndRestore(t *testing.T) {
 	if a.Events != nil || edition.Enabled() {
 		t.Fatal("store running")
 	}
-	for _, p := range []string{"/events", "/events/operations?view=report", "/events?tab=center", "/events/cases", "/events/findings/1", "/%65vents", "/events%2fcases"} {
+	for _, code := range []string{"INC-ABC123", "EV-ABC123", "NORMAL123"} {
+		result, err := a.DB.Exec("INSERT INTO tickets(code,title) VALUES(?, 'private-test-title')", code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("GET", "/help/track?code="+code, nil)
+		rec := httptest.NewRecorder()
+		a.HelpTrack(rec, req)
+		want := code == "NORMAL123"
+		if !want {
+			reply := httptest.NewRequest("POST", "/help/track/reply", strings.NewReader("code="+code+"&body=test"))
+			reply.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			out := httptest.NewRecorder()
+			a.HelpReply(out, reply)
+			if out.Code != 404 {
+				t.Errorf("public reply for %s: %d", code, out.Code)
+			}
+		}
+		if rec.Code != 200 || strings.Contains(rec.Body.String(), "private-test-title") != want || a.ticketVisible(req, id) != want {
+			t.Errorf("wrong ticket visibility: %s", code)
+		}
+	}
+	for _, p := range []string{"/events", "/events/api/v1/queue", "/events/operations?view=report", "/events?tab=center", "/events/cases", "/events/findings/1", "/%65vents", "/events%2fcases"} {
 		if w := mfaRequest(a, "GET", p, nil, admin); w.Code != 404 {
 			t.Errorf("%s: %d", p, w.Code)
 		}
@@ -155,6 +182,11 @@ func TestFirstRunDefersSIEMUntilSetup(t *testing.T) {
 			form := url.Values{"username": {"firstadmin"}, "password": {"Bootstrap-245!"}}
 			if selected == "standard" {
 				form.Set("mode", selected)
+				retry := mfaRequest(a, "POST", "/setup", url.Values{"mode": {selected}, "username": {"firstadmin"}, "password": {"short"}})
+				if retry.Code != 200 || !strings.Contains(retry.Body.String(), `value="standard" selected`) || !strings.Contains(retry.Body.String(), `value="firstadmin"`) {
+					t.Fatal("setup lost the selected mode or username after validation")
+				}
+				absent()
 			}
 			w := mfaRequest(a, "POST", "/setup", form)
 			if w.Code != 303 {

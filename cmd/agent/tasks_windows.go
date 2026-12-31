@@ -36,14 +36,8 @@ func runPlatformTask(ctx context.Context, kind, payload string) (status, output 
 	}
 }
 
-// runShutdown планирует перезагрузку (/r) или выключение (/s) с предупреждением
+// runShutdownContext планирует перезагрузку (/r) или выключение (/s) с предупреждением
 // пользователю за 30 секунд. Windows подразумевает /f при положительном /t.
-func runShutdown(flag string) (string, string, int) {
-	ctx, cancel := context.WithTimeout(context.Background(), taskTimeout("shutdown", ""))
-	defer cancel()
-	return runShutdownContext(ctx, flag)
-}
-
 func runShutdownContext(ctx context.Context, flag string) (string, string, int) {
 	cmd := exec.Command("shutdown", flag, "/t", "30", "/c", "Действие администратора через Rasadix")
 	out := runProcess(ctx, cmd)

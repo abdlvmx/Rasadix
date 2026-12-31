@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 )
 
 type settingsData struct {
+	Maintenance       maintenancePanel
 	Channels          []channelView
 	Deliveries        []notify.Delivery
 	Integrations      bool
@@ -135,7 +137,7 @@ func (a *App) SettingsPage(w http.ResponseWriter, r *http.Request) {
 		deliveries = notify.Recent(a.DB)
 	}
 	web.RenderPage(w, "settings", settingsData{
-		Channels: channelViews(cfg), Deliveries: deliveries,
+		Maintenance: panel(r), Channels: channelViews(cfg), Deliveries: deliveries,
 		User:              user,
 		Active:            "settings",
 		Integrations:      r.URL.Query().Get("tab") == "integrations",
@@ -205,21 +207,21 @@ func (a *App) UpdateBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	cfg := config.Load()
-	cfg.BackupIntervalHours, _ = strconv.Atoi(strings.TrimSpace(r.FormValue("interval")))
-	cfg.BackupKeep, _ = strconv.Atoi(strings.TrimSpace(r.FormValue("keep")))
-	cfg.BackupDir = strings.TrimSpace(r.FormValue("dir"))
-	if cfg.BackupIntervalHours < 0 {
-		cfg.BackupIntervalHours = 0
+	old := cfg
+	interval, e1 := strconv.Atoi(strings.TrimSpace(r.PostFormValue("interval")))
+	keep, e2 := strconv.Atoi(strings.TrimSpace(r.PostFormValue("keep")))
+	if e1 != nil || e2 != nil || interval < 0 || interval > 720 || keep < 0 || keep > 365 {
+		settingsError(w, r, "Проверьте интервал и число копий")
+		return
 	}
-	if cfg.BackupKeep < 0 {
-		cfg.BackupKeep = 0
-	}
+	cfg.BackupIntervalHours, cfg.BackupKeep = interval, keep
+	cfg.BackupDir = strings.TrimSpace(r.PostFormValue("dir"))
 	if err := config.Save(cfg); err != nil {
 		http.Redirect(w, r, "/settings?error=Не+удалось+сохранить+настройки", http.StatusSeeOther)
 		return
 	}
 	auth.LogAction(a.DB, user.ID, "backup_settings", strconv.Itoa(cfg.BackupIntervalHours)+" ч",
-		"хранить "+strconv.Itoa(cfg.BackupKeep))
+		fmt.Sprintf("интервал %d → %d, копии %d → %d, каталог %q → %q", old.BackupIntervalHours, interval, old.BackupKeep, keep, old.BackupDir, cfg.BackupDir))
 	http.Redirect(w, r, "/settings?message=Настройки+копирования+сохранены", http.StatusSeeOther)
 }
 
@@ -258,6 +260,7 @@ func (a *App) UpdateOrganization(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = config.DefaultOrgName
 	}
+	old := cfg
 	cfg.OrganizationName = name
 
 	// Пояс применяется сразу, а не после перезапуска: он влияет только на
@@ -270,8 +273,12 @@ func (a *App) UpdateOrganization(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg.Timezone = zone
 
-	_ = config.Save(cfg)
-	auth.LogAction(a.DB, user.ID, "update_settings", "organization_name", name)
+	if err := config.Save(cfg); err != nil {
+		_ = tz.Set(old.Timezone)
+		settingsError(w, r, "Не удалось сохранить настройки")
+		return
+	}
+	auth.LogAction(a.DB, user.ID, "update_settings", "organization_name", fmt.Sprintf("%q → %q, пояс %q → %q", old.OrganizationName, name, old.Timezone, zone))
 	http.Redirect(w, r, "/settings?message=organization_saved", http.StatusSeeOther)
 }
 
@@ -284,7 +291,10 @@ func (a *App) RotateAgentToken(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := config.Load()
 	cfg.AgentToken = config.GenerateToken()
-	_ = config.Save(cfg)
+	if err := config.Save(cfg); err != nil {
+		settingsError(w, r, "Не удалось сохранить токен")
+		return
+	}
 	auth.LogAction(a.DB, user.ID, "rotate_agent_token", "settings", "")
 	http.Redirect(w, r, "/settings?message=agent_token_rotated", http.StatusSeeOther)
 }

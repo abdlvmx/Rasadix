@@ -1,4 +1,4 @@
-{{define "title"}}Лицензии ПО{{end}}
+{{define "title"}}Программы и лицензии{{end}}
 
 {{define "extra_head"}}
 <style>
@@ -13,13 +13,48 @@
 {{define "content"}}
 <div class="topbar">
   <div>
-    <h1>Лицензии ПО</h1>
-    <div class="sub">Учёт: куплено мест против фактического использования по инвентарю</div>
+    <h1>Программы и лицензии</h1>
+    <div class="sub">Инвентаризация приложений и контроль закупленных мест</div>
   </div>
   <div class="datechip"><svg class="ico ico-sm"><use href="#i-calendar"/></svg> {{today}}</div>
 </div>
 
-<div class="content">
+<div class="content sw-page">
+<nav class="prefs-tabs" aria-label="Программное обеспечение">
+ <a href="/licenses?view=catalog" aria-current="{{.Catalog}}"><svg class="ico"><use href="#i-package"/></svg>Каталог приложений</a>
+ <a href="/licenses" aria-current="{{not .Catalog}}"><svg class="ico"><use href="#i-receipt"/></svg>Лицензии</a>
+ <a href="/packages">Установка ПО ↗</a>
+</nav>
+{{if .Catalog}}
+<div class="rd"><div class="rd-four">
+<section>Приложения <svg class="ico"><use href="#i-package"/></svg><strong>{{len .Programs}}</strong></section>
+<section>Установки <svg class="ico"><use href="#i-disk"/></svg><strong>{{.Installations}}</strong></section>
+<section>Устройства с ПО <svg class="ico"><use href="#i-devices"/></svg><strong>{{.Devices}}</strong></section>
+<section>Несколько версий <svg class="ico"><use href="#i-changes"/></svg><strong>{{.Multiple}}</strong></section>
+</div></div>
+<div class="toolbar">
+<input type="search" data-filter-target="#sw-body" aria-label="Поиск программ" placeholder="Название или версия…">
+<select data-filter-target="#sw-body" data-col="versions" aria-label="Версии"><option value="all">Все приложения</option><option value="multiple">Несколько версий</option><option value="one">Одна версия</option><option value="none">Версия неизвестна</option></select>
+<output></output>
+</div>
+<div class="card"><div class="table-wrap"><table>
+<thead><tr><th data-sort>Программа</th><th data-sort>Версии</th><th data-sort>Установки</th><th>Доля устройств с ПО</th></tr></thead>
+<tbody id="sw-body">{{range .Programs}}
+<tr data-versions="{{if gt (len .Versions) 1}}multiple{{else if .Versions}}one{{else}}none{{end}}">
+<td><button class="sw-name" aria-haspopup="dialog"><svg class="ico"><use href="#i-package"/></svg><span>{{.Name}}</span></button></td>
+<td data-sort-val="{{len .Versions}}">{{range .Versions}}<span class="badge badge-accent">{{.}}</span> {{end}}{{if .Unknown}}<span class="text-muted">Не указана</span>{{end}}</td>
+<td><strong>{{.Devices}}</strong></td>
+<td><progress class="jobs-meter" aria-label="Охват устройств" value="{{.Devices}}" max="{{$.Devices}}"></progress>{{.Devices}} из {{$.Devices}}</td>
+</tr>{{else}}<tr><td class="empty" colspan="4">Нет данных об установленных программах.</td></tr>{{end}}</tbody>
+</table></div></div>
+<dialog class="notice-panel sw-detail" aria-labelledby="sw-title">
+<header><h2 id="sw-title">Карточка программы</h2><button class="icon-btn" aria-label="Закрыть">×</button></header>
+<div class="notice-body">
+<h3></h3><select aria-label="Версия приложения"></select>
+<input type="search" aria-label="Поиск устройства" placeholder="Имя устройства или IP…">
+<p role="status"></p><div class="notice-shortcuts"></div>
+</div></dialog>
+{{else}}
   {{if .Msg}}<div class="banner">{{.Msg}}</div>{{end}}
 
   <div class="summary-grid">
@@ -47,7 +82,8 @@
   {{end}}
 
   <div class="toolbar">
-    <input type="text" id="lic-search" placeholder="Поиск по названию / вендору…" data-filter-target="#lic-body">
+    <select data-filter-target="#lic-body" data-col="usage" aria-label="Расход мест"><option value="all">Все лицензии</option><option value="over">Перерасход</option><option value="ok">В пределах лимита</option></select><output></output>
+    <input type="search" aria-label="Поиск лицензий" id="lic-search" placeholder="Поиск по названию / вендору…" data-filter-target="#lic-body">
   </div>
   <div class="card">
     <div class="card-header"><span class="card-title">Лицензии</span></div>
@@ -65,10 +101,10 @@
         </thead>
         <tbody id="lic-body">
           {{range .Rows}}
-          <tr>
+          <tr data-usage="{{if .Over}}over{{else}}ok{{end}}">
             <td><b>{{.Name}}</b>{{if .Vendor}}<div class="text-muted" style="font-size:var(--fs-xs)">{{.Vendor}}</div>{{end}}</td>
             {{if eq $.User.Role "admin"}}
-            <td>
+            <td data-sort-val="{{.Purchased}}">
               <form method="post" action="/licenses/{{.ID}}/update" class="lic-edit">
                 <input name="seats_purchased" type="number" value="{{.Purchased}}">
                 <input name="cost" type="hidden" value="{{.Cost}}">
@@ -78,7 +114,7 @@
             {{else}}
             <td>{{.Purchased}}</td>
             {{end}}
-            <td><b>{{.Used}}</b></td>
+            <td data-sort-val="{{.Used}}"><b>{{.Used}}</b> / {{.Purchased}}{{if gt .Purchased 0}}<progress class="jobs-meter" max="{{.Purchased}}" value="{{if .Over}}{{.Purchased}}{{else}}{{.Used}}{{end}}" aria-label="Занято мест"></progress>{{end}}</td>
             <td>{{if .Over}}<span class="badge badge-red">+{{.Over}}</span>{{else}}<span class="text-muted">в норме</span>{{end}}</td>
             <td class="text-muted">{{printf "%.0f" .Cost}} ₽</td>
             {{if eq $.User.Role "admin"}}
@@ -96,7 +132,8 @@
       </table>
     </div>
   </div>
+{{end}}
 </div>
 {{end}}
 
-{{define "scripts"}}{{end}}
+{{define "scripts"}}<script src="/static/licenses.js" defer></script>{{end}}

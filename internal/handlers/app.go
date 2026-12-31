@@ -21,6 +21,7 @@ import (
 
 // App держит общие зависимости хендлеров.
 type App struct {
+	HSTS   config.HSTSPolicy
 	DB     *sql.DB
 	Events eventsStore
 	mode   *serverMode
@@ -135,6 +136,7 @@ func (a *App) Routes() http.Handler {
 
 	// Пользователи
 	mux.HandleFunc("GET /users", a.deviceScoped((*App).UsersPage))
+	mux.HandleFunc("POST /users/{id}/manage", a.deviceScoped((*App).ManageAccess))
 	mux.HandleFunc("POST /users/create", a.deviceScoped((*App).CreateUser))
 	mux.HandleFunc("POST /users/{id}/toggle", a.deviceScoped((*App).ToggleUser))
 	mux.HandleFunc("POST /users/{id}/delete", a.deviceScoped((*App).DeleteUser))
@@ -165,6 +167,7 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("POST /settings/notifications/test", a.deviceScoped((*App).TestNotification))
 	mux.HandleFunc("POST /settings/scan", a.deviceScoped((*App).UpdateScan))
 	mux.HandleFunc("POST /settings/helpdesk", a.deviceScoped((*App).UpdateHelpdesk))
+	mux.HandleFunc("POST /settings/maintenance", a.deviceScoped((*App).Maintenance))
 	mux.HandleFunc("POST /settings/backup", a.deviceScoped((*App).UpdateBackup))
 	mux.HandleFunc("POST /settings/backup/now", a.deviceScoped((*App).BackupNow))
 	// Восстановление применяется при следующем запуске — см. netsettings.go
@@ -205,6 +208,7 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("POST /topology/{id}/delete", a.deviceScoped((*App).DeleteTopologyLink))
 
 	// Лицензии ПО (учёт)
+	mux.HandleFunc("GET /reports", a.deviceScoped((*App).ReportsPage))
 	mux.HandleFunc("GET /licenses", a.deviceScoped((*App).LicensesPage))
 	mux.HandleFunc("POST /licenses/add", a.deviceScoped((*App).AddLicense))
 	mux.HandleFunc("POST /licenses/{id}/update", a.deviceScoped((*App).UpdateLicense))
@@ -256,6 +260,7 @@ func (a *App) Routes() http.Handler {
 
 	// JSON (инвентарь/мониторинг)
 	mux.HandleFunc("GET /api/metrics/fleet", a.deviceScoped((*App).FleetMetrics))
+	mux.HandleFunc("GET /api/navigation/counts", a.deviceScoped((*App).navigationCounts))
 	mux.HandleFunc("GET /api/devices/status", a.deviceScoped((*App).DevicesStatus))
 	// сколько машин уже с агентом: страница настроек ждёт первого подключения
 	mux.HandleFunc("GET /api/agents/enrolled", a.deviceScoped((*App).EnrolledAgents))
@@ -316,26 +321,22 @@ func (a *App) compatibleAgentIDs(portable bool) []int64 {
 }
 
 // setSessionCookie ставит httponly cookie сессии на 8 часов.
-func setSessionCookie(w http.ResponseWriter, token string, request ...*http.Request) {
-	secure := len(request) > 0 && request[0].TLS != nil
+func setSessionCookie(w http.ResponseWriter, token string, r *http.Request) {
+	writeSessionCookie(w, r, token, 28800)
+}
+
+func clearSessionCookie(w http.ResponseWriter, r *http.Request) {
+	writeSessionCookie(w, r, "", -1)
+}
+
+func writeSessionCookie(w http.ResponseWriter, r *http.Request, token string, age int) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session",
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   secure,
-		MaxAge:   28800,
+		Secure:   r.TLS != nil,
+		MaxAge:   age,
 		SameSite: http.SameSiteLaxMode,
-	})
-}
-
-func clearSessionCookie(w http.ResponseWriter, request ...*http.Request) {
-	secure := len(request) > 0 && request[0].TLS != nil
-	http.SetCookie(w, &http.Cookie{
-		Name:   "session",
-		Value:  "",
-		Path:   "/",
-		MaxAge: -1,
-		Secure: secure,
 	})
 }

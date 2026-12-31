@@ -2,12 +2,15 @@
 package notify
 
 import (
+	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"mime"
+	"net"
 	"net/smtp"
 	"strings"
+	"time"
 
 	"rasadix/internal/config"
 )
@@ -147,15 +150,36 @@ func sendMailTo(cfg config.Config, to []string, subject, body string) error {
 }
 
 func sendImplicitTLS(addr, host string, auth smtp.Auth, from string, to []string, msg []byte) error {
-	conn, err := tls.Dial("tcp", addr, &tls.Config{ServerName: host})
+	return deliverTLS(context.Background(), addr, host, auth, from, to, msg, true)
+}
+
+func deliverTLS(ctx context.Context, addr, host string, auth smtp.Auth, from string, to []string, msg []byte, implicit bool) error {
+	deadline := time.Now().Add(20 * time.Second)
+	raw, err := (&net.Dialer{Deadline: deadline}).DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return err
+	}
+	defer raw.Close()
+	stop := context.AfterFunc(ctx, func() { raw.Close() })
+	defer stop()
+	if err := raw.SetDeadline(deadline); err != nil {
+		return err
+	}
+	cfg := &tls.Config{ServerName: host}
+	var conn net.Conn = raw
+	if implicit {
+		conn = tls.Client(raw, cfg)
 	}
 	c, err := smtp.NewClient(conn, host)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
+	if !implicit {
+		if err := c.StartTLS(cfg); err != nil {
+			return err
+		}
+	}
 	if auth != nil {
 		if err := c.Auth(auth); err != nil {
 			return err
@@ -180,4 +204,28 @@ func sendImplicitTLS(addr, host string, auth smtp.Auth, from string, to []string
 		return err
 	}
 	return c.Quit()
+}
+
+// SendSummary uses the existing administrator-configured recipient list.
+func SendSummary(ctx context.Context, body string) error {
+	cfg := config.Load()
+	to := recipients(cfg.SMTPTo)
+	if !smtpConfigured(cfg) || len(to) == 0 || !validAddr(cfg.SMTPFrom) {
+		return errors.New("SMTP не настроен")
+	}
+	for _, addr := range to {
+		if !validAddr(addr) {
+			return errors.New("некорректный адрес")
+		}
+	}
+	port := cfg.SMTPPort
+	if port == 0 {
+		port = 587
+	}
+	var auth smtp.Auth
+	if cfg.SMTPUser != "" {
+		auth = smtp.PlainAuth("", cfg.SMTPUser, cfg.SMTPPass, cfg.SMTPHost)
+	}
+	msg := buildMessage(cfg.SMTPFrom, to, "Rasadix · Ежедневный отчёт SOC", body)
+	return deliverTLS(ctx, net.JoinHostPort(cfg.SMTPHost, fmt.Sprint(port)), cfg.SMTPHost, auth, cfg.SMTPFrom, to, msg, port == 465)
 }

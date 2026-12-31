@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -32,6 +33,9 @@ func TestDirectConnectors(t *testing.T) {
 	w := mfaRequest(a, "GET", path, nil, admin)
 	if w.Code != 200 || strings.Contains(w.Body.String(), "-secret") || !strings.Contains(w.Body.String(), "test-model") {
 		t.Fatal("unexpected settings response", w.Code)
+	}
+	if data, e := os.ReadFile(integrationPath()); e != nil || strings.Contains(string(data), "-secret") || !strings.HasPrefix(string(data), sealedConnectors) {
+		t.Fatal("unprotected connectors", e)
 	}
 	c, err := loadConnectors()
 	if err != nil || !c.JiraReady() || !c.TelegramReady() || c.Port != "1234" {

@@ -26,13 +26,7 @@ var downloadClient = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// installPackage скачивает дистрибутив с сервера, проверяет SHA-256 и тихо ставит.
-func installPackage(payload string) (status, output string, code int) {
-	ctx, cancel := context.WithTimeout(context.Background(), taskTimeout("install", payload))
-	defer cancel()
-	return installPackageContext(ctx, payload)
-}
-
+// installPackageContext скачивает дистрибутив с сервера, проверяет SHA-256 и тихо ставит.
 func installPackageContext(ctx context.Context, payload string) (status, output string, code int) {
 	var p struct {
 		ID       int64  `json:"id"`
@@ -73,10 +67,6 @@ func installPackageContext(ctx context.Context, payload string) (status, output 
 	}
 
 	return runInstallerContext(ctx, p.Kind, tmp, p.Args)
-}
-
-func downloadPackage(id int64, dst string) error {
-	return downloadPackageContext(context.Background(), id, dst)
 }
 
 func downloadPackageContext(ctx context.Context, id int64, dst string) error {
@@ -125,14 +115,7 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// runInstaller запускает дистрибутив в тихом режиме по типу.
-func runInstaller(kind, path, args string) (string, int) {
-	ctx, cancel := context.WithTimeout(context.Background(), taskTimeout("install", ""))
-	defer cancel()
-	_, out, code := runInstallerContext(ctx, kind, path, args)
-	return out, code
-}
-
+// runInstallerContext запускает дистрибутив в тихом режиме по типу.
 func runInstallerContext(ctx context.Context, kind, path, args string) (string, string, int) {
 	extra := strings.Fields(args)
 	var cmd *exec.Cmd

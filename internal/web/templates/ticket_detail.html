@@ -2,23 +2,41 @@
 
 {{define "extra_head"}}
 <style>
-  .tk-grid { display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start; }
+  .tk-grid { display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 20px; align-items: start; }
   @media (max-width: 900px){ .tk-grid { grid-template-columns: 1fr; } }
-  .tk-desc { white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
-  .msg { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
-  .msg.internal { background: var(--amber-soft); border-color: rgba(240,167,58,.3); }
-  .msg .who { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .tk-desc { white-space: pre-wrap; font-size: var(--fs-md); line-height: 1.6; }
+  .msg { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px; }
+  .msg.internal { background: var(--amber-soft); border-color: var(--amber); }
+  .msg .who { font-size: var(--fs-xs); color: var(--muted); margin-bottom: 5px; }
   .msg .who b { color: var(--text); }
-  .msg .body { font-size: 14px; white-space: pre-wrap; line-height: 1.55; }
+  .msg .body { font-size: var(--fs-md); white-space: pre-wrap; line-height: 1.55; }
   .kv { font-size: 13px; line-height: 1.9; }
   .kv .k { color: var(--muted); }
   .kv .v { font-weight: 600; }
-  .status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .status-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr)); gap:8px; }
+  .status-actions .btn {width:100%;height:auto;min-height:var(--control);white-space:normal}
+  .tk-reply {display:grid;gap:10px;margin-top:14px;border-top:1px solid var(--border);padding-top:14px}
+  .tk-reply textarea {width:100%;box-sizing:border-box;min-height:100px;padding:12px;border:1px solid var(--border-2);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font:inherit;resize:vertical}
+  .tk-reply textarea:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+  .tk-reply .btn {justify-self:start}
+  .tk-reply .note-label {display:none}
+  .tk-reply:has(input:checked) .note-label {display:inline}
+  .tk-reply:has(input:checked) .reply-label {display:none}
+  .tk-reply:has(input:checked) textarea {background:var(--amber-soft);border-color:var(--amber)}
+  .tk-reply:has(input:checked) .ck {color:var(--amber)}
   .status-actions form { margin: 0; }
   .side-card { margin-bottom: 16px; }
-  .side-card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 12px; }
+  .side-card h3 { font-size: var(--fs-lg); color: var(--text); margin-bottom: 12px; }
   .ck { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text); cursor:pointer; margin-top:8px; }
   .ck input { width:auto; }
+  .tk-grid {overflow-wrap:anywhere;gap:var(--grid-gap)}
+  .tk-grid>div {min-width:0}
+  .tk-grid>div:first-child {display:grid;gap:var(--section-gap)}
+  .tk-grid .msg:not(.internal) {background:var(--surface-2);border-left:3px solid var(--accent)}
+  .tk-grid .msg .who b {color:var(--accent)}
+  .tk-grid .kv {padding:5px 0;border-bottom:1px solid var(--border)}
+  .tk-grid .card-title {display:flex;align-items:center;gap:9px}
+  .tk-grid .card-title svg {color:var(--accent)}
 </style>
 {{end}}
 
@@ -35,13 +53,13 @@
     <!-- ОСНОВНОЕ -->
     <div>
       <div class="card">
-        <div class="card-title" style="margin-bottom:12px">Описание</div>
+        <div class="card-title" style="margin-bottom:12px"><svg class="ico"><use href="#i-ticket"/></svg>Описание</div>
         {{if .FindingID}}<p><a href="/events/findings/{{.FindingID}}">Открыть карточку Events №{{.FindingID}}</a></p>{{end}}
         <div class="tk-desc">{{if .T.Description}}{{.T.Description}}{{else}}<span class="text-muted">—</span>{{end}}</div>
       </div>
 
       <div class="card">
-        <div class="card-title" style="margin-bottom:14px">Переписка</div>
+        <div class="card-title" style="margin-bottom:14px"><svg class="ico"><use href="#i-list"/></svg>Переписка</div>
         {{range .Comments}}
         <div class="msg{{if .Internal}} internal{{end}}">
           <div class="who"><b>{{.Author}}</b> · {{.Created}}{{if .Internal}} · <svg class="ico ico-sm"><use href="#i-lock"/></svg> внутренняя заметка{{end}}</div>
@@ -52,10 +70,10 @@
         {{end}}
 
         {{if .User.CanWrite}}
-        <form method="post" action="/tickets/{{.T.ID}}/comment" style="margin-top:14px">
-          <textarea name="body" placeholder="Ответ заявителю или внутренняя заметка…" style="width:100%;min-height:90px;padding:11px 13px;border:1px solid var(--border-2);border-radius:11px;background:var(--surface);color:var(--text);font-family:inherit;font-size:14px;resize:vertical"></textarea>
+        <form method="post" action="/tickets/{{.T.ID}}/comment" class="tk-reply">
           <label class="ck"><input type="checkbox" name="internal" value="1"> Внутренняя заметка (не видна заявителю, без письма)</label>
-          <button class="btn btn-primary" type="submit" style="margin-top:10px">Добавить</button>
+          <textarea name="body" aria-label="Текст сообщения" placeholder="Введите сообщение…" required></textarea>
+          <button class="btn btn-primary" type="submit"><span class="reply-label">Добавить ответ</span><span class="note-label">Сохранить заметку</span></button>
         </form>
         {{end}}
       </div>

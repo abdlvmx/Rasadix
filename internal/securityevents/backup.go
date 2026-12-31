@@ -262,7 +262,7 @@ func prepareRestore(ctx context.Context, path string) error {
 	}
 	defer tx.Rollback()
 	// Restoring a snapshot must never replay external actions.
-	if _, err = tx.ExecContext(ctx, "DROP TABLE IF EXISTS automation_policy; DROP TABLE IF EXISTS automation_delivery; DROP TRIGGER IF EXISTS expire_delivery; DROP TABLE IF EXISTS feed_status"); err != nil {
+	if _, err = tx.ExecContext(ctx, "DROP TRIGGER IF EXISTS launch_play; DROP TABLE IF EXISTS playbooks; DROP TABLE IF EXISTS play_runs; DROP TABLE IF EXISTS branch_config; DROP TABLE IF EXISTS automation_policy; DROP TABLE IF EXISTS automation_delivery; DROP TRIGGER IF EXISTS expire_delivery; DROP TABLE IF EXISTS feed_status"); err != nil {
 		return err
 	}
 	// Older snapshots have no external sources.

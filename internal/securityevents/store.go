@@ -14,6 +14,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"rasadix/internal/eventlog"
@@ -39,14 +40,16 @@ const (
 // Store is independent of the inventory database. No personal token is saved:
 // the policy's consent hash binds an explicit enable to one registration.
 type Store struct {
-	db        *sql.DB
-	path      string
-	backupMu  sync.Mutex
-	cancel    context.CancelFunc
-	done      chan struct{}
-	closeOnce sync.Once
-	closeErr  error
-	now       func() time.Time
+	priorities atomic.Pointer[Priorities]
+	mirror     nvdMirror
+	db         *sql.DB
+	path       string
+	backupMu   sync.Mutex
+	cancel     context.CancelFunc
+	done       chan struct{}
+	closeOnce  sync.Once
+	closeErr   error
+	now        func() time.Time
 }
 
 type StoredEvent struct {
@@ -87,7 +90,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, path: path, done: make(chan struct{}), now: time.Now}
+	s := &Store{mirror: nvdMirror{wake: make(chan struct{}, 1)}, db: db, path: path, done: make(chan struct{}), now: time.Now}
 	var formatID, formatVersion int
 	if err = db.QueryRow(`PRAGMA application_id`).Scan(&formatID); err == nil {
 		err = db.QueryRow(`PRAGMA user_version`).Scan(&formatVersion)
@@ -136,7 +139,7 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	if _, err = db.Exec(explorerSchema + ";" + investigationSchema + ";" + operationsSchema + ";" + automationSchema); err != nil {
+	if _, err = db.Exec(explorerSchema + ";" + investigationSchema + ";" + operationsSchema + ";" + automationSchema + ";" + healthSchema + ";" + workspaceSchema + ";" + insightsSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -180,6 +183,9 @@ func (s *Store) Close() error {
 		s.cancel()
 		<-s.done
 		_, _ = s.db.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
+		if s.mirror.db != nil {
+			s.mirror.db.Close()
+		}
 		s.closeErr = s.db.Close()
 	})
 	return s.closeErr
@@ -710,7 +716,7 @@ func (s *Store) DeleteDevice(ctx context.Context, deviceID int64) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, table := range []string{"events_policies", "events_registrations", "events_status", "events_delivery", "events_records", "events_receipts", "events_gaps", "events_findings", "events_rule_samples", "events_finding_evidence", "events_finding_comments", "events_rule_exceptions", "patch_exclusions"} {
+	for _, table := range []string{"events_policies", "events_registrations", "events_status", "events_delivery", "events_records", "events_receipts", "events_gaps", "events_findings", "events_rule_samples", "events_finding_evidence", "events_finding_comments", "events_rule_exceptions", "patch_exclusions", "remediation", "patch_history"} {
 		if _, err = tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE device_id=?`, deviceID); err != nil {
 			return err
 		}
@@ -719,18 +725,30 @@ func (s *Store) DeleteDevice(ctx context.Context, deviceID int64) error {
 }
 
 func cleanupTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
+	var rawDays int
+	if err := tx.QueryRowContext(ctx, "SELECT coalesce((SELECT days FROM raw_policy WHERE id=1),7)").Scan(&rawDays); err != nil {
+		return err
+	}
+	rawCutoff := now.Add(-time.Duration(rawDays) * 24 * time.Hour).UnixMilli()
 	cutoff := now.Add(-RetentionDays * 24 * time.Hour).UnixMilli()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM patch_history WHERE stamp<?", now.Add(-7*24*time.Hour).Unix()); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM patch_exclusions WHERE expires<=?", now.Unix()); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM external_events WHERE received_at<?", cutoff); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM external_events WHERE received_at<?", rawCutoff); err != nil {
 		return err
 	}
 	for _, table := range []struct {
 		name  string
 		limit int
 	}{{"events_records", maxStoredEvents}, {"events_receipts", maxStoredReceipts}, {"events_gaps", maxStoredGaps}} {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table.name+` WHERE received_at<?`, cutoff); err != nil {
+		limitTime := cutoff
+		if table.name == "events_records" {
+			limitTime = rawCutoff
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table.name+` WHERE received_at<?`, limitTime); err != nil {
 			return err
 		}
 		var count int

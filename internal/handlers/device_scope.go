@@ -38,7 +38,13 @@ func (a *App) deviceScoped(handler func(*App, http.ResponseWriter, *http.Request
 			handler(a, w, r)
 			return
 		}
-		user := auth.CurrentUser(a.DB, r)
+		r, user := auth.AuthenticateRequest(a.DB, r)
+		if user != nil && strings.HasPrefix(r.Pattern, "GET /api/devices/{id}/") {
+			if _, err := pathID(r); err != nil {
+				http.Error(w, "invalid device id", http.StatusBadRequest)
+				return
+			}
+		}
 		if user == nil || !user.DeviceRestricted {
 			handler(a, w, r)
 			return
@@ -61,8 +67,8 @@ func (a *App) allowScopedRoute(w http.ResponseWriter, r *http.Request) bool {
 		"GET /profile", "POST /profile/mfa/{operation}", "POST /settings/password",
 		"GET /healthz", "GET /favicon.ico", "GET /enroll.ps1", "GET /agent.exe", "GET /help", "POST /help/submit", "GET /help/track", "POST /help/track/reply":
 		return true
-	case "GET /dashboard", "GET /devices", "GET /devices/export", "GET /commands", "POST /commands/run", "POST /devices/bulk",
-		"GET /api/devices/status", "GET /api/metrics/fleet", "GET /api/search", "GET /disk-health", "GET /capacity", "GET /events", "POST /events/searches", "GET /events/cases", "POST /events/cases", "GET /events/operations", "POST /events/operations", "POST /events/respond", "POST /events/assistant":
+	case "GET /reports", "GET /dashboard", "GET /devices", "GET /devices/export", "GET /commands", "POST /commands/run", "POST /devices/bulk",
+		"GET /api/devices/status", "GET /api/metrics/fleet", "GET /api/search", "GET /disk-health", "GET /capacity", "GET /events", "POST /events/searches", "GET /events/cases", "POST /events/cases", "GET /events/api/v1/{resource}", "GET /events/operations", "POST /events/operations", "POST /events/respond", "POST /events/assistant":
 		return true
 	case "GET /jobs", "GET /jobs/{id}", "GET /jobs/{id}/tasks/{task}", "GET /api/jobs/{id}", "POST /jobs/{id}/cancel", "POST /jobs/{id}/retry":
 		return true // Job readers and mutations filter tasks using the live scope.

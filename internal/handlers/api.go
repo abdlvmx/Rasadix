@@ -5,27 +5,33 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"rasadix/internal/auth"
 	"rasadix/internal/tz"
 )
 
-// допустимые окна (часы)
-func parseHours(r *http.Request) int {
-	switch r.URL.Query().Get("hours") {
-	case "1":
-		return 1
-	case "6":
-		return 6
-	case "168":
-		return 168
-	case "720": // 30 дней
-		return 720
-	case "2160": // 90 дней
-		return 2160
+// A missing optional field uses the legacy default. Reject ambiguous values
+// instead of silently taking the first one or discarding malformed escapes.
+func singleQuery(r *http.Request, key string) (string, bool) {
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	return q.Get(key), err == nil && len(q[key]) <= 1
+}
+
+func parseHours(r *http.Request) (int, bool) {
+	value, ok := singleQuery(r, "hours")
+	if !ok {
+		return 0, false
+	}
+	switch value {
+	case "", "24":
+		return 24, true
+	case "1", "6", "168", "720", "2160":
+		hours, _ := strconv.Atoi(value)
+		return hours, true
 	default:
-		return 24
+		return 0, false
 	}
 }
 
@@ -108,7 +114,11 @@ func (a *App) FleetMetrics(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	hours := parseHours(r)
+	hours, ok := parseHours(r)
+	if !ok {
+		http.Error(w, "invalid hours", http.StatusBadRequest)
+		return
+	}
 	points := a.metricSeries(0, hours, metricsBucketSeconds(hours))
 	writeJSON(w, map[string]any{"hours": hours, "points": points})
 }
@@ -120,10 +130,40 @@ func (a *App) DevicesStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	const alert = `COALESCE(status='offline' OR cpu_usage>=90 OR ram_usage>=90 OR disk_usage>=90
+			OR (last_seen IS NOT NULL AND last_seen < datetime('now','-10 minutes')),0)`
+	from := " FROM devices WHERE " + a.deviceScopeSQL("devices.id")
+	var total, online, offline, alerts int
+	writeStatus := func(list any) {
+		// Ревизия учитывает состав и содержание сводки: одна исчезнувшая проблема
+		// и одна новая меняют список даже при неизменном количестве.
+		issues := a.issueGroups()
+		issues = append(issues, a.eventsIssueGroups(r)...)
+		body := map[string]any{
+			"issues_revision": issuesRevision(issues),
+			"summary": map[string]int{"total": total, "online": online, "offline": offline,
+				"unknown": total - online - offline, "alerts": alerts, "issues": issuesTotal(issues)},
+		}
+		if list != nil {
+			body["devices"] = list
+		}
+		writeJSON(w, body)
+	}
+	// Дашборду нужны только счётчики. COUNT возвращает нули и для пустой группы.
+	if summary, ok := singleQuery(r, "summary"); ok && summary == "1" {
+		err := a.DB.QueryRowContext(r.Context(), `SELECT COUNT(*),
+			COUNT(*) FILTER (WHERE status='online'), COUNT(*) FILTER (WHERE status='offline'),
+			COUNT(*) FILTER (WHERE `+alert+`)`+from).Scan(&total, &online, &offline, &alerts)
+		if err != nil {
+			log.Printf("DevicesStatus summary: %v", err)
+			http.Error(w, "db error", http.StatusInternalServerError)
+			return
+		}
+		writeStatus(nil)
+		return
+	}
 	rows, err := a.DB.QueryContext(r.Context(), `SELECT id, COALESCE(status,'unknown'), COALESCE(last_seen,''),
-		COALESCE(status='offline' OR cpu_usage>=90 OR ram_usage>=90 OR disk_usage>=90
-			OR (last_seen IS NOT NULL AND last_seen < datetime('now','-10 minutes')),0),
-		(COALESCE(agent_token,'')<>'') FROM devices WHERE `+a.deviceScopeSQL("devices.id"))
+		`+alert+`, (COALESCE(agent_token,'')<>'')`+from)
 	if err != nil {
 		log.Printf("DevicesStatus: %v", err)
 		http.Error(w, "db error", http.StatusInternalServerError)
@@ -139,7 +179,6 @@ func (a *App) DevicesStatus(w http.ResponseWriter, r *http.Request) {
 		HasAgent     bool   `json:"has_agent"`
 	}
 	list := []devStatus{}
-	var total, online, offline, alerts int
 	for rows.Next() {
 		var d devStatus
 		var ls string
@@ -172,16 +211,7 @@ func (a *App) DevicesStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
-	// Ревизия учитывает состав и содержание сводки: одна исчезнувшая проблема
-	// и одна новая меняют список даже при неизменном количестве.
-	issues := a.issueGroups()
-	issues = append(issues, a.eventsIssueGroups(r)...)
-	writeJSON(w, map[string]any{
-		"devices":         list,
-		"issues_revision": issuesRevision(issues),
-		"summary": map[string]int{"total": total, "online": online, "offline": offline,
-			"unknown": total - online - offline, "alerts": alerts, "issues": issuesTotal(issues)},
-	})
+	writeStatus(list)
 }
 
 func round1(v float64) float64 {

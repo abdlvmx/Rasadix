@@ -1,8 +1,28 @@
 {{define "title"}}Центр заданий{{end}}
 {{define "extra_head"}}<style>.jobs-topbar{flex-wrap:wrap}.jobs-topbar>div{min-width:0;flex:1 1 240px}</style>{{end}}
 {{define "content"}}
-<div class="topbar jobs-topbar"><div><h1>Центр заданий</h1><div class="sub">Команды, установка ПО, обновления и диагностика</div></div><a class="btn btn-ghost" href="/commands">Запустить команду</a></div>
+<div class="topbar jobs-topbar"><div><h1>Задания и автоматизация</h1><div class="sub">Команды, установка ПО, обновления и диагностика</div></div>{{if .User.CanWrite}}<a class="btn btn-primary" href="/commands">Запустить команду</a>{{end}}</div>
 <div class="content">
+<nav class="prefs-tabs" aria-label="Задания">
+{{if .Schedules}}<a href="/jobs">Все задания</a>{{else}}<a href="/jobs?q={{.Query}}&amp;kind={{.Kind}}" aria-current="{{not .Status}}">Все задания</a>{{end}}
+<a href="/jobs?status=active&amp;q={{.Query}}&amp;kind={{.Kind}}" aria-current="{{eq .Status "active"}}">Очередь</a>
+<a href="/jobs?status=finished&amp;q={{.Query}}&amp;kind={{.Kind}}" aria-current="{{eq .Status "finished"}}">История запусков</a>
+<a href="/jobs?status=failed&amp;q={{.Query}}&amp;kind={{.Kind}}" aria-current="{{eq .Status "failed"}}">С ошибками</a>
+{{if and .User.IsAdmin (not .User.DeviceRestricted)}}<a href="/jobs?view=schedules" aria-current="{{.Schedules}}"><svg class="ico"><use href="#i-calendar"/></svg>Расписания</a>{{end}}
+</nav>
+{{if .Schedules}}
+<div class="rd"><h2>Автоматические операции сервера</h2>
+<div class="rd-services">
+<a href="/settings#settings-backup"><svg class="ico"><use href="#i-disk"/></svg><strong>Резервное копирование</strong>{{if .BackupHours}}Интервал · {{.BackupHours}} ч{{else}}Автокопирование выключено{{end}}<b>Настроить →</b></a>
+<a href="/settings#settings-scan"><svg class="ico"><use href="#i-search"/></svg><strong>Поиск устройств</strong>{{if .ScanHours}}Интервал · {{.ScanHours}} ч{{else}}Автопоиск выключен{{end}}<b>Настроить →</b></a>
+</div></div>
+{{else}}
+<div class="rd job-overview"><div class="rd-four">
+<section>Ожидают выдачи <svg class="ico"><use href="#i-calendar"/></svg><strong>{{.PendingCount}}</strong></section>
+<section>Выданы и выполняются <svg class="ico"><use href="#i-pulse"/></svg><strong>{{.WorkingCount}}</strong></section>
+<section>Выполнено <svg class="ico"><use href="#i-check"/></svg><strong class="text-green">{{.DoneCount}}</strong></section>
+<section>Ошибки <svg class="ico"><use href="#i-warning"/></svg><strong class="text-red">{{.FailedCount}}</strong></section>
+</div><small>Количество операций на устройствах по заданиям на этой странице · Заданий {{len .Jobs}}</small></div>
 {{if .User.DeviceRestricted}}<p class="text-muted" style="margin-bottom:16px">Показаны результаты только по доступным вам ПК.</p>{{end}}
 <form class="toolbar" method="get" action="/jobs">
 <input name="q" value="{{.Query}}" placeholder="Название задания, имя ПК или IP" aria-label="Поиск заданий" maxlength="200">
@@ -10,10 +30,11 @@
 <select name="kind" aria-label="Тип задания"><option value="">Все действия</option><option value="command" {{if eq .Kind "command"}}selected{{end}}>Команды</option><option value="install" {{if eq .Kind "install"}}selected{{end}}>Установка ПО</option><option value="selfupdate" {{if eq .Kind "selfupdate"}}selected{{end}}>Обновление агента</option><option value="check" {{if eq .Kind "check"}}selected{{end}}>Самодиагностика</option><option value="reboot" {{if eq .Kind "reboot"}}selected{{end}}>Перезагрузка</option><option value="shutdown" {{if eq .Kind "shutdown"}}selected{{end}}>Выключение</option><option value="logoff" {{if eq .Kind "logoff"}}selected{{end}}>Выход из сессии</option></select>
 <button class="btn btn-primary" type="submit">Показать</button>{{if or .Query .Kind .Status}}<a href="/jobs" class="btn btn-ghost">Сбросить</a>{{end}}
 </form>
-<div class="card"><div class="table-wrap"><table><thead><tr><th>Задание</th><th>Создано</th><th>Состояние</th><th>Прогресс</th><th>Результат по ПК</th></tr></thead><tbody>
-{{range .Jobs}}<tr><td><a href="/jobs/{{.ID}}" style="font-weight:600">{{if .Label}}{{.Label}}{{else}}Задание #{{.ID}}{{end}}</a><div class="text-muted" style="font-size:12px">#{{.ID}}{{if .ParentID}} · повтор задания #{{.ParentID}}{{end}}</div></td><td class="text-muted">{{.Created}}</td><td><span class="badge {{.Badge}}">{{.State}}</span></td><td><progress max="100" value="{{.Percent}}" aria-label="Завершено {{.Percent}} процентов" style="width:100px"></progress><div class="text-muted" style="font-size:12px">{{.Percent}}% · ПК: {{.Total}}</div></td><td><span class="text-green">{{.Done}} выполнено</span>{{if .Failed}} · <span class="text-red">{{.Failed}} ошибок</span>{{end}}{{if .Pending}} · {{.Pending}} ожидают{{end}}{{if .Running}} · {{.Running}} выполняются{{end}}{{if .Sent}} · {{.Sent}} выдано{{end}}{{if .Cancelled}} · {{.Cancelled}} отменено{{end}}{{if .Deleted}} · {{.Deleted}} ПК удалено{{end}}</td></tr>
+<div class="card jobs-list"><div class="table-wrap"><table><thead><tr><th>Задание</th><th>Создано</th><th>Состояние</th><th>Прогресс</th><th>Результат по ПК</th></tr></thead><tbody>
+{{range .Jobs}}<tr><td><a href="/jobs/{{.ID}}" style="font-weight:600">{{if .Label}}{{.Label}}{{else}}Задание #{{.ID}}{{end}}</a><div class="text-muted" style="font-size:12px">#{{.ID}}{{if .ParentID}} · повтор задания #{{.ParentID}}{{end}}</div></td><td class="text-muted">{{.Created}}</td><td><span class="badge {{.Badge}}">{{.State}}</span></td><td class="jobs-progress"><progress max="100" value="{{.Percent}}" aria-label="Завершено {{.Percent}} процентов" class="jobs-meter"></progress><div class="text-muted" style="font-size:12px">{{.Percent}}% · ПК: {{.Total}}</div></td><td><span class="text-green">{{.Done}} выполнено</span>{{if .Failed}} · <span class="text-red">{{.Failed}} ошибок</span>{{end}}{{if .Pending}} · {{.Pending}} ожидают{{end}}{{if .Running}} · {{.Running}} выполняются{{end}}{{if .Sent}} · {{.Sent}} выдано{{end}}{{if .Cancelled}} · {{.Cancelled}} отменено{{end}}{{if .Deleted}} · {{.Deleted}} ПК удалено{{end}}</td></tr>
 {{else}}<tr><td colspan="5" class="empty">Заданий по этой выборке нет. Запустите команду из библиотеки или действие в карточке ПК.</td></tr>{{end}}
 </tbody></table></div></div>
 {{if .NextBefore}}<p style="margin-top:16px"><a class="btn btn-ghost" href="/jobs?before={{.NextBefore}}&amp;q={{.Query}}&amp;kind={{.Kind}}&amp;status={{.Status}}">Более ранние задания</a></p>{{end}}
 <p class="text-muted" style="font-size:12px;margin-top:16px">Действия, выполненные до появления центра, сохранены отдельными карточками. Их прежние номера и результаты не изменены.</p>
+{{end}}
 </div>{{end}}

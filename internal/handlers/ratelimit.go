@@ -3,6 +3,7 @@ package handlers
 import (
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -41,10 +42,11 @@ var (
 
 // windowLimiter — счётчик «не больше max запросов за window» по ключу.
 type windowLimiter struct {
-	mu     sync.Mutex
-	m      map[string]*winEntry
-	max    int
-	window time.Duration
+	mu        sync.Mutex
+	m         map[string]*winEntry
+	max       int
+	window    time.Duration
+	nextSweep time.Time
 }
 
 type winEntry struct {
@@ -57,32 +59,75 @@ func newWindowLimiter(max int, window time.Duration) *windowLimiter {
 }
 
 func (l *windowLimiter) allow(key string) bool {
+	return l.retryAfter(key) == 0
+}
+
+// retryAfter consumes one request or returns the remaining wait. A full table
+// never clears an active window. Sweep at most once per second under load.
+func (l *windowLimiter) retryAfter(key string) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
-	if len(l.m) >= maxLimiterKeys {
-		l.m = make(map[string]*winEntry, maxLimiterKeys/2)
-	} else {
+	if e := l.m[key]; e != nil && now.Before(e.reset) {
+		if e.count >= l.max {
+			return e.reset.Sub(now)
+		}
+		e.count++
+		return 0
+	}
+	if !now.Before(l.nextSweep) {
 		for k, e := range l.m {
-			if now.After(e.reset) {
+			if !now.Before(e.reset) {
 				delete(l.m, k)
 			}
 		}
+		l.nextSweep = now.Add(time.Second)
 	}
-	e := l.m[key]
-	if e == nil || now.After(e.reset) {
-		l.m[key] = &winEntry{count: 1, reset: now.Add(l.window)}
-		return true
+	if len(l.m) >= maxLimiterKeys && l.m[key] == nil {
+		return l.nextSweep.Sub(now)
 	}
-	if e.count >= l.max {
-		return false
-	}
-	e.count++
-	return true
+	l.m[key] = &winEntry{count: 1, reset: now.Add(l.window)}
+	return 0
 }
 
-// agentLimiter — анти-DoS для эндпоинтов агента (по IP).
-var agentLimiter = newWindowLimiter(120, time.Minute)
+// One set per router. Neither URL parameters nor device IDs become map keys.
+// Keep agent traffic independent of UI polling and expensive manual actions.
+type apiLimits struct {
+	agents, reads, writes, events, search, scan, ping, archive *windowLimiter
+}
+
+func newAPILimits() apiLimits {
+	minute := func(n int) *windowLimiter { return newWindowLimiter(n, time.Minute) }
+	return apiLimits{
+		agents: minute(120), reads: minute(1200), writes: minute(120), events: minute(600),
+		search: minute(180), scan: minute(6), ping: minute(120), archive: minute(10),
+	}
+}
+
+func (l apiLimits) forRequest(method, path string) *windowLimiter {
+	switch path {
+	case "/api/scan":
+		return l.scan
+	case "/api/ping":
+		return l.ping
+	case "/api/search":
+		return l.search
+	case "/api/diagnostics/archive":
+		return l.archive
+	}
+	switch {
+	case strings.HasPrefix(path, "/api/agent-"):
+		return l.agents
+	case strings.HasPrefix(path, "/events/api/"):
+		return l.events
+	case strings.HasPrefix(path, "/api/"):
+		if method == http.MethodGet || method == http.MethodHead {
+			return l.reads
+		}
+		return l.writes
+	}
+	return nil
+}
 
 // helpdeskLimiter — анти-спам портала заявок (по IP): не больше 5 заявок за 10 минут.
 var helpdeskLimiter = newWindowLimiter(5, 10*time.Minute)

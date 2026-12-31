@@ -29,6 +29,7 @@ type usersData struct {
 	User     *auth.User
 	Active   string
 	AllUsers []userRow
+	Sessions []auth.SessionView
 	Groups   []deviceaccess.Group
 }
 
@@ -75,7 +76,16 @@ func (a *App) UsersPage(w http.ResponseWriter, r *http.Request) {
 		accessError(w, err)
 		return
 	}
-	web.RenderPage(w, "users", usersData{User: user, Active: "users", AllUsers: all, Groups: groups})
+	sessions, err := auth.ActiveSessions(a.DB, r)
+	if err != nil {
+		http.Error(w, "Сессии недоступны", 503)
+		return
+	}
+	for i := range sessions {
+		sessions[i].Last = tz.DateTime(sessions[i].Last)
+		sessions[i].Expires = tz.DateTime(sessions[i].Expires)
+	}
+	web.RenderPage(w, "users", usersData{Sessions: sessions, User: user, Active: "users", AllUsers: all, Groups: groups})
 }
 
 // CreateUser — POST /users/create (admin).
@@ -212,4 +222,55 @@ func (a *App) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.Redirect(w, r, "/users", http.StatusSeeOther)
+}
+
+func (a *App) ManageAccess(w http.ResponseWriter, r *http.Request) {
+	u := auth.CurrentUser(a.DB, r)
+	if !u.IsAdmin() || a.Demo {
+		http.Error(w, "Недостаточно прав", 403)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		http.Error(w, "Некорректный пользователь", 400)
+		return
+	}
+	if r.PostFormValue("action") == "revoke" {
+		if !auth.RevokeSession(a.DB, r, id, r.PostFormValue("session_id")) {
+			http.Error(w, "Сессия отсутствует или текущая", 409)
+			return
+		}
+		auth.LogAction(a.DB, u.ID, "session_revoke", r.PathValue("id"), "")
+	} else {
+		role := r.PostFormValue("role")
+		allowed := func(s string) bool { return s == "user" || s == "viewer" || (s == "analyst" && edition.Enabled()) }
+		old := r.PostFormValue("previous")
+		if id == u.ID || !allowed(role) || !allowed(old) || old == role || r.PostFormValue("action") != "role" {
+			http.Error(w, "Проверьте роль", 400)
+			return
+		}
+		tx, err := a.DB.BeginTx(r.Context(), nil)
+		if err != nil {
+			http.Error(w, "База недоступна", 503)
+			return
+		}
+		defer tx.Rollback()
+		res, err := tx.Exec("UPDATE users SET role=? WHERE id=? AND role=? AND NOT EXISTS(SELECT 1 FROM directory_links WHERE user_id=?)", role, id, old, id)
+		if err != nil {
+			http.Error(w, "Ошибка записи", 503)
+			return
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			http.Error(w, "Обновите список пользователей", 409)
+			return
+		}
+		if _, err = tx.Exec("DELETE FROM sessions WHERE user_id=?", id); err == nil {
+			_, err = tx.Exec("INSERT INTO audit_log(user_id,action,target,detail) VALUES(?,'role_change',?,?)", u.ID, r.PathValue("id"), old+" → "+role)
+		}
+		if err != nil || tx.Commit() != nil {
+			http.Error(w, "Изменение не сохранено", 503)
+			return
+		}
+	}
+	http.Redirect(w, r, "/users#sessions", 303)
 }

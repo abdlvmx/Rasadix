@@ -82,15 +82,22 @@ const loaders = {
 };
 const loaded = {};
 
-document.getElementById('dd-tabs').addEventListener('click', e=>{
-  const b = e.target.closest('button[data-tab]'); if(!b) return;
+const deviceTabs = [...document.querySelectorAll('#dd-tabs button')];
+function selectDeviceTab(b) {
   const tab = b.dataset.tab;
-  document.querySelectorAll('#dd-tabs button').forEach(x=>x.classList.toggle('on', x===b));
-  document.querySelectorAll('.tab-pane').forEach(p=>p.hidden = (p.id !== 'pane-'+tab));
+  deviceTabs.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.hidden = p.id !== 'pane-'+tab && !(tab==='overview' && p.id==='pane-metrics'));
+  document.querySelector('.dd-hardware').hidden = !['overview','disks'].includes(tab);
   if(loaders[tab] && !loaded[tab]){ loaded[tab] = true; loaders[tab](); }
-  if(tab==='overview') document.getElementById('pane-metrics').hidden = false;
   if(tab==='metrics') loadMetrics();
-});
+  if(tab==='overview') redrawMetrics();
+}
+deviceTabs.forEach(button=>button.addEventListener('click',()=>{
+  selectDeviceTab(button);
+  const url = new URL(location.href);
+  url.hash = button.dataset.tab;
+  history.replaceState(history.state,'',url);
+}));
 
 // ── метрики ──
 let ddHours = 24, metricPoints = [], metricRequest = 0;
@@ -98,6 +105,17 @@ const chart = document.getElementById('dd-canvas');
 function redrawMetrics() {
   if(chart.clientWidth && metricPoints.length) drawLines(chart, metricPoints);
 }
+const seriesButtons = [...document.querySelectorAll('[data-series]')];
+const sample = document.getElementById('dd-sample');
+let pointerX = null;
+seriesButtons.forEach(button => button.addEventListener('click', () => {
+  const active = button.getAttribute('aria-pressed') === 'true';
+  if(active && seriesButtons.filter(b => b.getAttribute('aria-pressed') === 'true').length === 1) return;
+  button.setAttribute('aria-pressed',String(!active));
+  redrawMetrics();
+}));
+chart.addEventListener('pointermove', e=>{pointerX=e.offsetX;redrawMetrics()});
+chart.addEventListener('pointerleave', ()=>{pointerX=null;redrawMetrics()});
 new ResizeObserver(redrawMetrics).observe(chart);
 new MutationObserver(redrawMetrics).observe(document.documentElement, {attributeFilter:['data-theme']});
 loadMetrics();
@@ -117,10 +135,16 @@ async function loadMetrics(){
   } catch {}
   if(request !== metricRequest) return;
   metricPoints = points;
+  sample.textContent = '';
   chart.style.display = points.length ? 'block' : 'none';
   empty.style.display = points.length ? 'none' : 'flex';
   for(const key of ['cpu','ram','disk']) {
     const value = points.at(-1)?.[key];
+    const track = document.getElementById('track-'+key);
+    track.parentElement.hidden = value == null;
+    track.classList.toggle('warn',value>=80 && value<90);
+    track.classList.toggle('crit',value>=90);
+    track.style.width = Math.min(100,Math.max(0,value))+'%';
     document.getElementById('last-'+key).textContent = value == null ? '—' : Math.round(value)+'%';
   }
   redrawMetrics();
@@ -139,13 +163,37 @@ function drawLines(canvas, points){
   ctx.strokeStyle=css.getPropertyValue('--border').trim(); ctx.fillStyle=css.getPropertyValue('--muted').trim();
   ctx.font=css.getPropertyValue('--fs-axis').trim()+' '+css.getPropertyValue('--font-ui').trim(); ctx.lineWidth=1; ctx.textAlign='right'; ctx.textBaseline='middle';
   for(let v=0;v<=100;v+=25){const y=yOf(v);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(w-padR,y);ctx.stroke();ctx.fillText(v+'%',padL-6,y);}
-  ctx.textBaseline='top'; ctx.textAlign='left'; ctx.fillText((points[0].ts||'').slice(5,16),padL,h-padB+5);
-  if(points.length>1){ctx.textAlign='right';ctx.fillText((points[points.length-1].ts||'').slice(5,16),w-padR,h-padB+5);}
-  for(const [k,c] of [['cpu','--accent'],['ram','--violet'],['disk','--amber']]){
-    ctx.strokeStyle=css.getPropertyValue(c).trim(); ctx.lineWidth=1.8; ctx.beginPath(); let st=false;
-    points.forEach((p,i)=>{const v=p[k]; if(v==null){st=false;return;} const x=xOf(i),y=yOf(v); st?ctx.lineTo(x,y):(ctx.moveTo(x,y),st=true);});
-    ctx.stroke();
+  ctx.textBaseline='top';
+  const ticks = Math.min(points.length,Math.max(2,Math.min(7,Math.floor(plotW/85))));
+  for(let i=0;i<ticks;i++){
+    const idx=ticks===1?0:Math.round((points.length-1)*i/(ticks-1));
+    ctx.textAlign=i===0?'left':i===ticks-1?'right':'center';
+    ctx.fillText(points[idx].ts.slice(...(ddHours>24?[5,16]:[11,16])),xOf(idx),h-padB+5);
   }
+  const index = pointerX===null ? points.length-1 : Math.round(Math.max(0,Math.min(1,(pointerX-padL)/plotW))*(points.length-1));
+  const values = [points[index].ts.slice(5,16)];
+  if(pointerX!==null){
+    ctx.save();ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(xOf(index),padT);ctx.lineTo(xOf(index),h-padB);ctx.stroke();ctx.restore();
+  }
+  for(const button of seriesButtons){
+    if(button.getAttribute('aria-pressed')!=='true') continue;
+    const k=button.dataset.series, color=getComputedStyle(button.querySelector('i')).backgroundColor;
+    ctx.strokeStyle=color;ctx.lineWidth=k==='cpu'?2:1.55;ctx.beginPath();
+    points.forEach((p,i)=>{
+      if(p[k]==null)return;
+      const x=xOf(i),y=yOf(p[k]);
+      if(points[i-1]?.[k]==null)ctx.moveTo(x,y);
+      else {
+        const mid=(xOf(i-1)+x)/2;
+        ctx.bezierCurveTo(mid,yOf(points[i-1][k]),mid,y,x,y);
+      }
+    });
+    ctx.stroke();
+    const v=points[index][k];
+    values.push(button.textContent+' '+(v==null?'—':Math.round(v)+'%'));
+    if(v!=null){ctx.fillStyle=color;ctx.beginPath();ctx.arc(xOf(index),yOf(v),3,0,Math.PI*2);ctx.fill();}
+  }
+  sample.textContent=values.join(' · ');
 }
 
 // ── действия ──
@@ -224,3 +272,6 @@ window.actions.cancelTask = async function(el){
   }catch(e){toast(e.message||'Не удалось запросить отмену','err');el.disabled=false;}
 };
 setInterval(()=>{const pane=document.getElementById('pane-tasks');if(pane && !document.hidden && !pane.hidden) loaders.tasks();},15000);
+
+const initialTab = deviceTabs.find(b=>b.dataset.tab===location.hash.slice(1));
+if(initialTab) selectDeviceTab(initialTab);

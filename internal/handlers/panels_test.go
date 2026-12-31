@@ -20,6 +20,7 @@ func TestPanelRoutes(t *testing.T) {
 		}
 	}
 	for path, want := range map[string][]string{
+		"/monitoring":                     {"58.0%", "node-a", "Проблемные устройства"},
 		"/performance?hours=6&device=101": {"91.0%", `data-load="91"`, "CPU · порог 85%"},
 		"/snmp/102/ports":                 {`data-index="45"`, `data-load="87"`, `data-load="-1"`, "uplink", `href="/devices/102">node-b</a>`},
 		"/settings?tab=integrations":      {"Сервисы и подключения", "/settings#settings-notifications", "/settings/diagnostics"},
@@ -37,5 +38,22 @@ func TestPanelRoutes(t *testing.T) {
 	}
 	if strings.Contains(adminRequest(t, a, "GET", "/snmp/102/ports").Body.String(), "node-b") {
 		t.Error("ambiguous switch IP must not produce a peer")
+	}
+}
+
+func TestDeviceLoadRanking(t *testing.T) {
+	a := newTestApp(t)
+	_, err := a.DB.Exec(`INSERT INTO devices(id,hostname,status,cpu_usage,ram_usage,disk_usage) VALUES
+ (101,'alpha','online',85,88,0),(102,'beta','online',22,50,96),
+ (103,'missing','online',100,NULL,0),(104,'offline','offline',100,100,100)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := a.deviceLoad(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Count != 2 || len(s.Problems) != 2 || s.Problems[0].ID != 102 || s.Problems[1].ID != 101 {
+		t.Fatalf("unexpected snapshot: %+v", s)
 	}
 }

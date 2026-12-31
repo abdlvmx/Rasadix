@@ -1,0 +1,54 @@
+name: security
+on:
+  pull_request:
+  push:
+    branches: [main, rasadix/start]
+  schedule:
+    - cron: '27 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Проверка истории Git без вывода секретов
+        run: |
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/src:ro" -w /src \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --config=/src/.gitleaks.toml --redact=100 --log-opts="--all --full-history -m HEAD" .
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Проверка модулей и инструментов
+        run: |
+          go mod download
+          go mod verify
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+          actionlint -shellcheck="" .github/workflows/*.yml
+      - name: Уведомления Go для обеих редакций
+        working-directory: cmd/rasadix
+        run: |
+          failed=0
+          for tag in standard securityevents; do
+            echo "Checking $tag"
+            govulncheck -scan module -tags "$tag" || failed=1
+          done
+          exit "$failed"

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strconv"
@@ -17,14 +18,27 @@ type licenseRow struct {
 	Cost                  float64
 }
 
+type softwareEntry struct {
+	Name     string
+	Devices  int
+	Versions []string
+	Unknown  bool
+}
+type installation struct {
+	ID                int64
+	Host, IP, Version string
+}
 type licensesPageData struct {
-	User      *auth.User
-	Active    string
-	Rows      []licenseRow
-	Msg       string
-	TotalCost float64
-	TotalOver int
-	OverCount int
+	Catalog                          bool
+	Programs                         []softwareEntry
+	Installations, Devices, Multiple int
+	User                             *auth.User
+	Active                           string
+	Rows                             []licenseRow
+	Msg                              string
+	TotalCost                        float64
+	TotalOver                        int
+	OverCount                        int
 }
 
 // LicensesPage — GET /licenses : учёт лицензий ПО (куплено vs используется).
@@ -35,6 +49,25 @@ func (a *App) LicensesPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := licensesPageData{User: user, Active: "licenses", Msg: r.URL.Query().Get("message")}
+
+	if user.DeviceRestricted || a.scope != nil {
+		http.Error(w, "Нет доступа", http.StatusForbidden)
+		return
+	}
+	switch r.URL.Query().Get("view") {
+	case "devices":
+		a.programDevices(w, r)
+		return
+	case "catalog":
+		data.Catalog = true
+		if err := a.loadCatalog(r.Context(), &data); err != nil {
+			log.Printf("catalog: %v", err)
+			http.Error(w, "Каталог недоступен", 503)
+			return
+		}
+		web.RenderPage(w, "licenses", data)
+		return
+	}
 
 	rows, err := a.DB.Query(`SELECT id, COALESCE(name,''), COALESCE(vendor,''),
 		COALESCE(seats_purchased,0), COALESCE(cost,0), COALESCE(note,'')
@@ -107,7 +140,7 @@ func (a *App) licenseUsageAll(names []string) map[string]int {
 		return out
 	}
 
-	rows, err := a.DB.Query(`SELECT device_id, LOWER(COALESCE(name,'')) FROM software`)
+	rows, err := a.DB.Query(`SELECT device_id, COALESCE(name,'') FROM software`)
 	if err != nil {
 		log.Printf("licenseUsageAll: %v", err)
 		return out
@@ -119,6 +152,7 @@ func (a *App) licenseUsageAll(names []string) map[string]int {
 		if rows.Scan(&dev, &sw) != nil {
 			continue
 		}
+		sw = strings.ToLower(sw)
 		for _, n := range clean {
 			if !strings.Contains(sw, n) {
 				continue
@@ -142,10 +176,77 @@ func (a *App) licenseUsage(name string) int {
 	if name == "" {
 		return 0
 	}
-	var n int
-	a.DB.QueryRow(`SELECT COUNT(DISTINCT device_id) FROM software
-		WHERE LOWER(COALESCE(name,'')) LIKE '%'||LOWER(?)||'%'`, name).Scan(&n)
-	return n
+	return a.licenseUsageAll([]string{name})[strings.ToLower(name)]
+}
+
+// Count one installation per program and device, even with parallel versions.
+func (a *App) loadCatalog(ctx context.Context, data *licensesPageData) error {
+	rows, err := a.DB.QueryContext(ctx, `SELECT DISTINCT trim(s.name),s.device_id,trim(coalesce(s.version,''))
+ FROM software s JOIN devices d ON d.id=s.device_id WHERE trim(s.name)<>'' ORDER BY 1 COLLATE NOCASE,1,2,3`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	devices := map[int64]bool{}
+	var versions map[string]bool
+	var current *softwareEntry
+	var previous int64
+	for rows.Next() {
+		var name, version string
+		var id int64
+		if err := rows.Scan(&name, &id, &version); err != nil {
+			return err
+		}
+		if current == nil || current.Name != name {
+			data.Programs = append(data.Programs, softwareEntry{Name: name})
+			current = &data.Programs[len(data.Programs)-1]
+			versions = map[string]bool{}
+		}
+		if current.Devices == 0 || id != previous {
+			current.Devices++
+			data.Installations++
+			devices[id] = true
+			previous = id
+		}
+		if version == "" {
+			current.Unknown = true
+			continue
+		}
+		if !versions[version] {
+			versions[version] = true
+			current.Versions = append(current.Versions, version)
+			if len(current.Versions) == 2 {
+				data.Multiple++
+			}
+		}
+	}
+	data.Devices = len(devices)
+	return rows.Err()
+}
+
+func (a *App) programDevices(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.DB.QueryContext(r.Context(), `SELECT DISTINCT d.id,coalesce(d.hostname,''),coalesce(d.ip_address,''),trim(coalesce(s.version,''))
+ FROM software s JOIN devices d ON d.id=s.device_id WHERE trim(s.name)=? ORDER BY 2,1,4`, r.URL.Query().Get("name"))
+	if err != nil {
+		http.Error(w, "Недоступно", 503)
+		return
+	}
+	defer rows.Close()
+	items := []installation{}
+	for rows.Next() {
+		var item installation
+		if err := rows.Scan(&item.ID, &item.Host, &item.IP, &item.Version); err != nil {
+			http.Error(w, "Недоступно", 503)
+			return
+		}
+		items = append(items, item)
+	}
+	if rows.Err() != nil {
+		http.Error(w, "Недоступно", 503)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, items)
 }
 
 // AddLicense — POST /licenses/add (admin).

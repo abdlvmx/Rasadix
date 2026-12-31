@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -88,5 +89,22 @@ func TestLicenseUsageAllEmpty(t *testing.T) {
 	}
 	if got := app.licenseUsageAll([]string{"", "   "}); len(got) != 0 {
 		t.Fatalf("пустые названия должны отбрасываться: %v", got)
+	}
+}
+
+func TestLicenseUsageCyrillicVersions(t *testing.T) {
+	app := newTestApp(t)
+	if _, err := app.DB.Exec("INSERT INTO devices(id,hostname) VALUES(1,'PC'); INSERT INTO software(device_id,name,version) VALUES(1,'1С:Предприятие','8.2'),(1,'1С:Предприятие','8.3')"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.licenseUsage("1с:предприятие"); got != 1 {
+		t.Fatalf("used = %d, want 1", got)
+	}
+	var data licensesPageData
+	if err := app.loadCatalog(context.Background(), &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Installations != 1 || data.Devices != 1 || data.Multiple != 1 {
+		t.Fatalf("catalog: %+v", data)
 	}
 }

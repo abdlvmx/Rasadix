@@ -18,6 +18,9 @@ import (
 )
 
 type casePage struct {
+	Links                map[evidenceLink]int
+	Nodes                []evidenceLink
+	Matrix               map[string][]technique
 	ModelEnabled         bool
 	Checks               []string
 	EvidenceCount        int
@@ -79,6 +82,38 @@ func (a *App) casesPage(w http.ResponseWriter, r *http.Request) {
 	id, finding, page := caseNumber(q.Get("id")), caseNumber(q.Get("finding")), caseNumber(q.Get("page"))
 	if id < 0 || finding < 0 || page < 0 || page > 100000 {
 		findingError(w, securityevents.ErrInvalid)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if q.Get("preview") == "1" {
+		if id <= 0 {
+			findingError(w, securityevents.ErrInvalid)
+			return
+		}
+		members, err := a.readCases(r, u, securityevents.CaseFilter{ID: id})
+		if err != nil {
+			findingError(w, err)
+			return
+		}
+		c := members[0]
+		owner := ""
+		if c.Owner != 0 {
+			people, err := a.findingAdmins(r)
+			if err != nil {
+				findingError(w, err)
+				return
+			}
+			for _, p := range people {
+				if p.ID == c.Owner {
+					owner = p.Name
+					break
+				}
+			}
+		}
+		writeJSON(w, map[string]any{
+			"id": c.ID, "title": c.Title, "level": c.Importance(), "state": c.Label(), "owner": owner,
+			"deadline": c.Deadline, "at": c.At, "result": c.Result, "members": len(members),
+		})
 		return
 	}
 	local, _ := loadConnectors()
@@ -163,6 +198,7 @@ func (a *App) casesPage(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			data.Members = append(data.Members, detail)
+			data.evidence(f, hostname)
 			data.EvidenceCount += len(f.Evidence)
 			for _, check := range investigationChecks(f.RuleID) {
 				if len(data.Checks) < 6 && !slices.Contains(data.Checks, check) {
@@ -177,6 +213,7 @@ func (a *App) casesPage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if c.Chain != nil {
+			data.link(evidenceLink{Host: c.Chain.Host, User: c.Chain.User, IP: c.Chain.IP})
 			data.EvidenceCount = len(c.Chain.Steps)
 			data.Checks = []string{"Сопоставьте время шагов и источники в хронологии.", "Проверьте, относятся ли события к одной учётной записи или одному узлу."}
 			for _, e := range c.Chain.Steps {
@@ -190,7 +227,6 @@ func (a *App) casesPage(w http.ResponseWriter, r *http.Request) {
 		}
 		slices.SortStableFunc(data.Timeline, func(x, y securityevents.Note) int { return x.At.Compare(y.At) })
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	web.RenderPage(w, "investigations", data)
 }
 

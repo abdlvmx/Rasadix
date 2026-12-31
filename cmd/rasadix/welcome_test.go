@@ -29,6 +29,9 @@ func TestWelcomePageHasRolesAndProtectedForms(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}
+	if rec.Header().Get("Strict-Transport-Security") != "" || len(rec.Result().Cookies()) != 0 {
+		t.Fatal("local HTTP wizard must not set HSTS or cookies")
+	}
 	for _, label := range []string{"Посмотреть демо", "Настроить сервер", "Подключить этот компьютер", "name=\"token\"", "Windows запросит права администратора"} {
 		if !strings.Contains(rec.Body.String(), label) {
 			t.Errorf("missing %q", label)

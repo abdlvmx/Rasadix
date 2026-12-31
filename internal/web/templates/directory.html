@@ -3,7 +3,13 @@
 <div class="topbar"><h1>Active Directory и LDAP</h1>
 <form method="post"><button class="btn btn-primary" name="action" value="preview" {{if or .Demo (not .Ready)}}disabled{{end}}>Проверить и показать изменения</button></form></div>
 <div class="content rd directory">
-<nav class="rd-tabs"><a href="/settings?tab=integrations">← Интеграции</a><a href="/settings/directory" aria-current="true">Каталог</a><a href="/employees">Сотрудники</a><a href="/users">Учётные записи</a><a href="/audit">Журнал действий</a></nav>
+{{template "preferencesNav" "directory"}}
+<div class="prefs-directory">
+  <svg class="ico"><use href="#i-people"/></svg>
+  <div><strong>{{if .Demo}}Демонстрационные данные{{else if .Ready}}Параметры сохранены{{else}}Подключение не настроено{{end}}</strong>
+  <small>Перед применением проверьте список изменений в предварительном просмотре.</small></div>
+  <a href="/employees">Сотрудники →</a>
+</div>
 {{if .Message}}<section role="status">{{.Message}}</section>{{end}}
 {{if .Problem}}<section role="alert">{{.Problem}}</section>{{end}}
 {{with .Plan}}

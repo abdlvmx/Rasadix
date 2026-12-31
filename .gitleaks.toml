@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+# Synthetic execution keys only. Keep both test files in scope.
+[[allowlists]]
+description = "Deterministic task protocol fixtures"
+condition = "AND"
+paths = ['''^internal/(handlers/task_delivery_test|taskrun/engine_test)\.go$''']
+regexTarget = "secret"
+regexes = ['''^(abcdef0123456789abcdef0123456789|0123456789abcdef0123456789abcdef)$''']

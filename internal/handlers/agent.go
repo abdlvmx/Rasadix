@@ -188,7 +188,12 @@ func (a *App) authAgentPost(w http.ResponseWriter, r *http.Request) (agentReq, b
 		return agentReq{}, false
 	}
 	var env agentEnvelope
-	_ = json.Unmarshal(body, &env)
+	// Agents may send extra fields from a different release. Decode only
+	// the shared envelope and keep the original bytes for the signature.
+	if err := json.Unmarshal(body, &env); err != nil {
+		http.Error(w, "bad json", http.StatusBadRequest)
+		return agentReq{}, false
+	}
 	key, ok := a.checkSig(w, r, keys, body, env)
 	if !ok {
 		return agentReq{}, false

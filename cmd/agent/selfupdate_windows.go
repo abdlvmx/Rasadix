@@ -70,12 +70,8 @@ func updateHandoffPending() bool {
 // транзакция обновления, которая удаляет её только после heartbeat.
 func cleanupOldBinary() {}
 
-// selfUpdate только готовит обновление. Замена работающей службы выполняется
+// selfUpdateContext только готовит обновление. Замена работающей службы выполняется
 // отдельным процессом, а результат задачи уходит после проверки новой версии.
-func selfUpdate(payload string) (status, output string, code int) {
-	return selfUpdateContext(context.Background(), payload)
-}
-
 func selfUpdateContext(ctx context.Context, payload string) (status, output string, code int) {
 	if !winsvc.IsService() {
 		return "failed", "самообновление требует службы Windows: установите агента командой agent.exe -install; работающий агент оставлен без изменений", 1

@@ -96,12 +96,17 @@ func (s *Store) NextDelivery(ctx context.Context) (Delivery, error) {
 	}
 	defer tx.Rollback()
 	now := s.now()
-	err = tx.QueryRowContext(ctx, `SELECT i.id,i.revision,i.severity,p.action,p.actor FROM automation_policy p
- CROSS JOIN investigations i LEFT JOIN automation_delivery d ON d.incident=i.id AND d.action=p.action
+	err = tx.QueryRowContext(ctx, `WITH candidates AS (
+ SELECT i.id,i.revision,i.severity,p.action,p.actor FROM automation_policy p
+ CROSS JOIN investigations i
  WHERE p.level<>'off' AND i.id>p.since_id AND i.parent=0 AND i.stamp>=? AND i.state IN ('new','in_progress')
  AND (i.severity IN ('critical','Критическая') OR (p.level='high' AND i.severity IN ('high','Высокая')))
- AND coalesce(d.sent,0)=0 AND coalesce(d.tries,0)<CASE WHEN p.action IN ('jira','telegram') THEN 1 ELSE 5 END AND coalesce(d.retry,0)<=?
- ORDER BY i.id LIMIT 1`, now.Add(-RetentionDays*24*time.Hour).UnixMilli(), now.Unix()).Scan(&d.ID, &d.Revision, &d.Severity, &d.Action, &d.Actor)
+ UNION ALL
+ SELECT i.id,i.revision,i.severity,'ticket',p.actor FROM play_runs r JOIN playbooks p ON p.id=r.play JOIN investigations i ON i.id=r.incident
+ WHERE p.ticket=1 AND i.parent=0 AND i.state IN ('new','in_progress') AND i.stamp>=?1)
+ SELECT p.id,p.revision,p.severity,p.action,p.actor FROM candidates p LEFT JOIN automation_delivery d ON d.incident=p.id AND d.action=p.action
+ WHERE coalesce(d.sent,0)=0 AND coalesce(d.tries,0)<CASE WHEN p.action IN ('jira','telegram') THEN 1 ELSE 5 END AND coalesce(d.retry,0)<=?
+ ORDER BY p.id LIMIT 1`, now.Add(-RetentionDays*24*time.Hour).UnixMilli(), now.Unix()).Scan(&d.ID, &d.Revision, &d.Severity, &d.Action, &d.Actor)
 	if err != nil {
 		return d, err
 	}

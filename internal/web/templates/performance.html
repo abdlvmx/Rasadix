@@ -15,8 +15,12 @@
 <section>Время ответа <svg class="ico"><use href="#i-pulse"/></svg><strong>{{.Latency}}</strong>Все доступные сервисы</section>
 </div>
 <div class="rd-grid wide"><section><div class="rd-line"><h2>Динамика нагрузки</h2><span id="legend"></span></div>
-<div id="plot" data-series="{{.Series}}"></div></section>
-<section><h2>Превышения порогов</h2><div class="rd-alerts">{{range .Alerts}}<a href="/devices/{{.ID}}"><b>{{.Name}}</b><strong>{{printf "%.0f" .Value}}%</strong><br>{{.Metric}} · порог 85%</a>{{else}}{{if .Count}}Превышений нет{{else}}Нет данных{{end}}{{end}}</div></section></div>
+<div id="plot" tabindex="0" role="group" aria-label="График нагрузки. Стрелки влево и вправо для просмотра измерений" data-series="{{.Series}}"></div></section>
+<section><h2>Превышения порогов</h2><div class="rd-alerts">{{range .Problems}}<a href="/devices/{{.ID}}"><b>{{.Name}}</b>
+{{if ge .CPU 85.0}}<div><strong>{{printf "%.1f" .CPU}}%</strong>CPU · порог 85%</div>{{end}}
+{{if ge .RAM 85.0}}<div><strong>{{printf "%.1f" .RAM}}%</strong>Память · порог 85%</div>{{end}}
+{{if ge .Disk 85.0}}<div><strong>{{printf "%.1f" .Disk}}%</strong>Диск · порог 85%</div>{{end}}
+</a>{{else}}{{if .Count}}Превышений нет{{else}}Нет данных{{end}}{{end}}</div></section></div>
 <div class="rd-grid"><section><h2>Загрузка CPU по часам</h2>
 <div class="heat"><span></span>{{range .Labels}}<small>{{slice . 11 13}}</small>{{end}}
 {{range .Top}}<a href="/devices/{{.ID}}">{{.Name}}</a>{{range $i,$v := .Heat}}<i title="{{index $.Labels $i}}" {{if $v}}data-load="{{$v}}"{{end}}></i>{{end}}{{end}}</div>

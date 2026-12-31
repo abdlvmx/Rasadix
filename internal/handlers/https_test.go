@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"crypto/tls"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
@@ -47,5 +48,65 @@ func TestHTTPSAgentAddressKeepsConfiguredCertificateName(t *testing.T) {
 	}
 	if got := localServerURL(r); got != cfg.PublicURL {
 		t.Fatalf("local installer URL: %q", got)
+	}
+}
+
+func TestHSTSOnlyOnConfiguredHTTPSHost(t *testing.T) {
+	app := newTestApp(t)
+	app.HSTS = config.HSTSPolicy{Host: "panel.example.test", Value: "max-age=300"}
+	handler := app.Routes()
+	for _, tc := range []struct{ target, want string }{
+		{"https://PANEL.example.test:8765/login", "max-age=300"},
+		{"https://panel.example.test/missing", "max-age=300"},
+		{"http://panel.example.test/login", ""},
+		{"https://alias.example.test/login", ""},
+		{"https://localhost/login", ""},
+		{"https://127.0.0.1/login", ""},
+	} {
+		r := httptest.NewRequest("GET", tc.target, nil)
+		r.Header.Set("X-Forwarded-Proto", "https")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if got := w.Header().Get("Strict-Transport-Security"); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.target, got, tc.want)
+		}
+	}
+}
+
+func TestAuthCookieLifecycle(t *testing.T) {
+	for _, scheme := range []string{"http", "https"} {
+		r := httptest.NewRequest("GET", scheme+"://localhost/login", nil)
+		r.Header.Set("X-Forwarded-Proto", "https")
+		w := httptest.NewRecorder()
+		setSessionCookie(w, "session-value", r)
+		clearSessionCookie(w, r)
+		setMFACookie(w, r, "challenge")
+		setMFACookie(w, r, "")
+		cookies := w.Result().Cookies()
+		if len(cookies) != 4 {
+			t.Fatalf("got %d cookies", len(cookies))
+		}
+		for i, c := range cookies {
+			path, same := "/", http.SameSiteLaxMode
+			if i >= 2 {
+				path, same = "/login", http.SameSiteStrictMode
+			}
+			if !c.HttpOnly || c.Secure != (scheme == "https") || c.SameSite != same || c.Path != path || c.Domain != "" || c.MaxAge != []int{28800, -1, 300, -1}[i] {
+				t.Errorf("%s cookie %d: %+v", scheme, i, c)
+			}
+		}
+	}
+}
+
+func TestHTTPSUpgradesExistingCSRFCookie(t *testing.T) {
+	r := httptest.NewRequest("GET", "https://panel.example.test/", nil)
+	r.AddCookie(&http.Cookie{Name: csrfCookie, Value: "existing"})
+	w := httptest.NewRecorder()
+	if ensureCSRF(w, r) != "existing" {
+		t.Fatal("changed CSRF token during HTTPS transition")
+	}
+	cookies := w.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].Secure || cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteLaxMode {
+		t.Fatal("expected a Secure, JS-readable CSRF cookie")
 	}
 }

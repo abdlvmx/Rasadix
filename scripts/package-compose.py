@@ -6,13 +6,17 @@ import re
 import subprocess
 import tarfile
 
+from check_release import allowed_source
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
-    version = parser.parse_args().version
+    parser.add_argument("--source-list", type=Path, help="NUL-separated allowlist for a reviewed source snapshot")
+    args = parser.parse_args()
+    version = args.version
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?", version):
         parser.error("invalid version")
 
@@ -20,19 +24,28 @@ def main():
              "LICENSE", "scripts/compose-update.sh", "cmd/rasadix/welcome.html",
              "cmd/agent/rsrc_windows_amd64.syso", "internal/agentbin/bin/PLACEHOLDER",
              "internal/netscan/oui.csv", "docs/install/docker.md"}
-    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "cmd/agent", "cmd/rasadix",
-                                       "internal"], cwd=ROOT, text=True)
+    roots = ("cmd/agent", "cmd/rasadix", "internal")
+    if args.source_list:
+        tracked = args.source_list.read_bytes().decode()
+    else:
+        def paths(*flags):
+            return subprocess.check_output(["git", "ls-files", "-z", *flags, "--", *roots],
+                                           cwd=ROOT, text=True)
+        tracked = paths()
+        for name in paths("--others", "--exclude-standard").split("\0"):
+            if name.endswith(".go") and not name.endswith("_test.go") or name.startswith("internal/web/"):
+                parser.error(f"Untracked input {name}. Review sources and supply --source-list.")
     for name in tracked.split("\0"):
-        if name.endswith(".go") and not name.endswith("_test.go"):
+        if not name:
+            continue
+        if not name.startswith(tuple(root + "/" for root in roots)) or ".." in Path(name).parts or (ROOT / name).resolve() != ROOT / name:
+            parser.error(f"Invalid source path: {name}")
+        if allowed_source(name):
             files.add(name)
-        if name.startswith(("internal/web/assets/", "internal/web/static/", "internal/web/templates/")):
-            files.add(name)
+        elif name.startswith(("internal/web/assets/", "internal/web/static/", "internal/web/templates/")):
+            parser.error(f"Unexpected web resource: {name}")
 
     channel = version.replace("+", "_")
-    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        channel = "latest"
-    elif version.endswith("-rasadix.dev"):
-        channel = "dev"
     files.update({"compose.ghcr.yaml", "docs/install/ghcr.md"})
     pack("Rasadix-Compose", files, version, channel)
     pack("Rasadix-GHCR", {"compose.ghcr.yaml", "scripts/compose-update.sh",

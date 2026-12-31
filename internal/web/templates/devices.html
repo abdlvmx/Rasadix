@@ -90,6 +90,49 @@
     .preview-head { padding: 10px; gap: 4px; }
     .preview-body { padding: 16px; }
   }
+
+  .device-scopes {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .device-scopes button {text-align:left;color:var(--text);cursor:pointer;min-height:84px;padding:13px 16px}
+  .device-scopes span {display:flex;align-items:center;justify-content:space-between;color:var(--muted)}
+  .device-scopes b {display:block;font-size:25px;margin-top:7px;font-weight:600}
+  .device-scopes button[aria-pressed=true] {border-color:var(--accent);background:var(--accent-soft)}
+  .device-scopes button[aria-pressed=true] span,.device-scopes button:hover .ico {color:var(--accent)}
+  .device-scopes button:hover {border-color:var(--accent)}
+  .device-name .ico {color:var(--muted)}
+  .device-name .dev-link {color:var(--text);font-size:13px;font-weight:600}
+  .device-name .dev-link:hover {color:var(--accent)}
+  .preview-resources {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px;color:var(--muted);font-size:12px}
+  .preview-resources small {grid-column:1/-1;font-size:12px}
+  .preview-resources div {padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+  .preview-resources b {display:block;color:var(--text);font-size:19px;margin:6px 0}
+  @media(max-width:720px){.device-scopes{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.device-scopes button{padding:10px;min-height:68px}.device-scopes b{font-size:20px}}
+
+  #device-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:8px}
+  #device-filters input {grid-column:span 2;width:100%}
+  #device-filters select {width:100%;text-overflow:ellipsis}
+  #device-active {display:flex;flex:1;flex-wrap:wrap;gap:6px;min-width:0}
+  #device-active button {padding:5px 9px;border:0;border-radius:var(--radius-sm);cursor:pointer;color:var(--accent);background:var(--accent-soft);font:inherit;overflow-wrap:anywhere}
+  #device-active button:hover {box-shadow:inset 0 0 0 1px var(--accent)}
+  .inventory .device-name .ico {color:var(--accent);background:var(--accent-soft);padding:5px;width:28px;height:28px;border-radius:7px;flex:none}
+  .inventory .device-meta {padding-left:34px}
+  .inventory [id^="status-"] .badge::before,#preview-status .badge::before {content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:5px}
+  .inventory [data-alert="1"] td:first-child {box-shadow:inset 3px 0 var(--amber)}
+  .inventory [data-preview] {color:var(--accent);border-color:transparent;background:var(--accent-soft)}
+  @media(min-width:1250px){.inventory .row-actions {min-width:max-content;flex-wrap:nowrap}}
+  @media(max-width:1249px){.inventory .row-actions {flex-wrap:wrap}}
+  .preview-trends {display:flex;align-items:center;justify-content:space-between;margin-top:20px;gap:6px;flex-wrap:wrap}
+  .preview-trends h3 {margin:0}
+  .preview-trends a,.preview-body h3 .ico {color:var(--accent);vertical-align:middle}
+  .preview-resources {margin-top:8px}
+  .preview-resources svg {display:block;width:100%;height:28px;margin-bottom:8px}
+  .preview-body dd {min-width:0;font-variant-numeric:tabular-nums}
+  @media(max-width:720px){
+    #device-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .inventory .device-meta {padding-left:0}
+    .inventory .device-name .ico {display:none}
+    .device-name .dev-link {white-space:normal;overflow-wrap:anywhere}
+    #device-active {flex-basis:100%;order:3}
+  }
 </style>
 {{end}}
 
@@ -145,13 +188,26 @@
 </div>
 
 <div class="content">
+  <div class="stats-grid device-scopes" role="group" aria-label="Быстрые фильтры"><button type="button" class="stat-card" data-scope="all" aria-pressed="false"><span>Все устройства<svg class="ico"><use href="#i-devices"/></svg></span><b>—</b></button>
+<button type="button" class="stat-card" data-scope="online" aria-pressed="false"><span>В сети<svg class="ico"><use href="#i-activity"/></svg></span><b>—</b></button>
+<button type="button" class="stat-card" data-scope="offline" aria-pressed="false"><span>Вне сети<svg class="ico"><use href="#i-power"/></svg></span><b>—</b></button>
+<button type="button" class="stat-card" data-scope="alerts" aria-pressed="false"><span>С проблемами<svg class="ico"><use href="#i-warning"/></svg></span><b>—</b></button>
+</div>
   <div class="toolbar" id="device-filters" data-state-user="{{.User.ID}}">
-    <input type="search" aria-label="Поиск устройств" placeholder="Поиск: хост, IP, владелец, расположение…" data-filter-target="#dev-body" data-filter-key="q">
+    <input type="search" aria-label="Поиск устройств" placeholder="Хост, IP, владелец, место…" data-filter-target="#dev-body" data-filter-key="q">
     <select aria-label="Статус устройства" data-filter-target="#dev-body" data-col="status" data-filter-key="status">
       <option value="all">Все статусы</option>
       <option value="online">Онлайн</option>
       <option value="offline">Оффлайн</option>
       <option value="unknown">Неизвестно</option>
+    </select>
+    <select aria-label="Тип устройства" data-filter-target="#dev-body" data-col="kind" data-filter-key="kind">
+      <option value="all">Все типы</option>
+    </select>
+    <select aria-label="Важность устройства" data-filter-target="#dev-body" data-col="priority" data-filter-key="priority">
+      <option value="all">Любая важность</option>
+      <option value="critical">Критически важные</option>
+      <option value="normal">Обычные</option>
     </select>
     <select aria-label="Наличие агента" data-filter-target="#dev-body" data-col="agent" data-filter-key="agent">
       <option value="all">Агент: любой</option>
@@ -162,10 +218,11 @@
       <option value="all">Все устройства</option>
       <option value="1">Только с проблемами</option>
     </select>
-    <a href="/devices/export" class="btn btn-ghost">Экспорт CSV</a>
   </div>
   <div class="list-summary">
     <span id="dev-count" role="status" aria-live="polite">Устройств: {{len .Devices}}</span>
+    <div id="device-active"></div>
+    <a href="/devices/export" class="btn btn-ghost btn-sm">Экспорт CSV</a>
     <button class="btn btn-ghost btn-sm" type="button" data-act="resetDeviceFilters">Сбросить фильтры</button>
   </div>
   <div class="card inventory">
@@ -202,12 +259,12 @@
           <tr>
             {{if .User.CanWrite}}<th style="width:28px"><input type="checkbox" id="dev-all" aria-label="Выбрать все видимые устройства" title="Выбрать все видимые" style="width:auto"></th>{{end}}
             <th data-sort data-sort-key="ip" title="Сортировка по IP-адресу (по возрастанию / убыванию)">Хост / IP</th><th class="secondary col-inventory">Инвентарь</th><th class="secondary col-owner">Владелец</th>
-            <th class="secondary col-location">Расположение</th><th class="secondary" data-sort data-sort-key="agent" title="Установлен ли агент на устройстве">Агент</th><th data-sort data-sort-key="status">Статус</th><th class="secondary col-seen" data-sort data-sort-key="seen" data-sort-type="text">Последний онлайн</th><th></th>
+            <th class="secondary col-location">Расположение</th><th class="secondary" data-sort data-sort-key="agent" title="Установлен ли агент на устройстве">Агент</th><th data-sort data-sort-key="status">Статус</th><th class="secondary col-seen" data-sort data-sort-key="seen" data-sort-type="text">Последняя связь</th><th></th>
           </tr>
         </thead>
         <tbody id="dev-body">
           {{range .Devices}}
-          <tr id="row-{{.ID}}" data-status="{{.Status}}" data-alert="{{if .Alert}}1{{else}}0{{end}}" data-agent="{{if .HasToken}}yes{{else}}no{{end}}">
+          <tr id="row-{{.ID}}" data-status="{{.Status}}" data-kind="{{or .DeviceType "Без типа"}}" data-priority="{{if .Critical}}critical{{else}}normal{{end}}" data-alert="{{if .Alert}}1{{else}}0{{end}}" data-agent="{{if .HasToken}}yes{{else}}no{{end}}">
             {{if $.User.CanWrite}}<td><input type="checkbox" class="dev-pick" value="{{.ID}}" aria-label="Выбрать {{.Hostname}}" style="width:auto"></td>{{end}}
             <td data-sort-val="{{.IP}}">
               <span hidden class="device-data" data-ip="{{.IP}}" data-mac="{{.MAC}}" data-type="{{.DeviceType}}"
@@ -215,7 +272,7 @@
                     data-os="{{if .OSType}}{{.OSType}}{{else if .OSGuess}}{{.OSGuess}} (по TTL){{end}}"
                     data-owner="{{if .EmployeeName}}{{.EmployeeName}}{{else}}{{.OwnerName}}{{end}}"
                     data-critical="{{.Critical}}" data-notes="{{.Notes}}"></span>
-              <div class="device-name"><a href="/devices/{{.ID}}" class="dev-link" aria-haspopup="dialog">{{.Hostname}}</a>{{if .Critical}} <span class="badge badge-amber" style="font-size:10px" title="критически важное — мониторинг доступности">★</span>{{end}}</div>
+              <div class="device-name"><svg class="ico" aria-hidden="true"><use href="#i-{{if eq .DeviceType "Сервер"}}server{{else if eq .DeviceType "Коммутатор"}}switch{{else if eq .DeviceType "Принтер"}}printer{{else}}devices{{end}}"/></svg><a href="/devices/{{.ID}}" class="dev-link" aria-haspopup="dialog">{{.Hostname}}</a>{{if .Critical}} <span class="badge badge-amber" style="font-size:10px" title="критически важное — мониторинг доступности">★</span>{{end}}</div>
               <div class="device-meta">{{if .IP}}{{.IP}}{{else}}—{{end}}{{if .MAC}} <span hidden>· {{.MAC}}</span>{{end}}</div>
             </td>
             <td class="secondary col-inventory">
@@ -274,20 +331,27 @@
       <svg class="ico"><use href="#i-devices"/></svg>
       <h2 id="preview-host" aria-live="polite"></h2>
     </div>
-    <div class="preview-badges">
+    <div class="preview-copy" aria-label="Скопировать данные устройства">
+        <button type="button" class="btn btn-ghost btn-sm" data-act="copy" data-target="preview-host">Копировать имя</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="copy" data-target="preview-ip">IP</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="copy" data-target="preview-mac">MAC</button>
+      </div>
+      <div class="preview-badges">
       <span id="preview-status"></span>
       <span id="preview-alert" class="badge badge-amber">Требует внимания</span>
       <span id="preview-critical" class="badge badge-amber">Критически важное</span>
     </div>
-    <h3>Подключение</h3>
+    <div class="preview-trends"><h3>Нагрузка за 24 часа</h3><a id="preview-chart">Динамика →</a></div>
+    <div class="preview-resources" id="preview-resources" aria-live="polite"></div>
+    <h3><svg class="ico"><use href="#i-activity"/></svg> Подключение</h3>
     <dl>
-      <dt>IP-адрес</dt><dd data-field="ip"></dd>
-      <dt>MAC-адрес</dt><dd data-field="mac"></dd>
+      <dt>IP-адрес</dt><dd id="preview-ip" data-field="ip"></dd>
+      <dt>MAC-адрес</dt><dd id="preview-mac" data-field="mac"></dd>
       <dt>Последняя связь</dt><dd id="preview-seen"></dd>
       <dt>Агент</dt><dd id="preview-agent"></dd>
       <dt>Открытые порты</dt><dd id="preview-ports"></dd>
     </dl>
-    <h3>Инвентарь</h3>
+    <h3><svg class="ico"><use href="#i-list"/></svg> Инвентарь</h3>
     <dl>
       <dt>Тип</dt><dd data-field="type"></dd>
       <dt>Модель</dt><dd data-field="model"></dd>

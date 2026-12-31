@@ -116,7 +116,7 @@ func (a *App) DiagnosticsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	web.RenderPage(w, "diagnostics", diagnosticsData{User: u, Active: "settings", Report: a.diagnosticReport(r)})
+	web.RenderPage(w, "diagnostics", diagnosticsData{User: u, Active: "diagnostics", Report: a.diagnosticReport(r)})
 }
 
 // DiagnosticsArchive — GET /api/diagnostics/archive; builds in memory, never

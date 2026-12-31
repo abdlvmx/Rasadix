@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -82,7 +83,7 @@ func TestTLSSettingsRejectIncompleteAndInvalidOrigins(t *testing.T) {
 
 func TestTLSLoadVerifiesNameDateAndKey(t *testing.T) {
 	cert, key := testCertificate(t, false)
-	s := TLSSettings{cert, key, "https://panel.example.test:8765"}
+	s := TLSSettings{CertFile: cert, KeyFile: key, PublicURL: "https://panel.example.test:8765"}
 	c, err := s.Load()
 	if err != nil || c.MinVersion != tls.VersionTLS12 || len(c.Certificates) != 1 {
 		t.Fatalf("valid TLS: %v", err)
@@ -100,5 +101,35 @@ func TestTLSLoadVerifiesNameDateAndKey(t *testing.T) {
 	s.CertFile, s.KeyFile = testCertificate(t, true)
 	if _, err = s.Load(); err == nil {
 		t.Fatal("expired certificate accepted")
+	}
+}
+
+func TestHTTPSRequiredAndHSTS(t *testing.T) {
+	dir := t.TempDir()
+	if s, err := (Config{}).TLSSettingsAt(dir, false); err != nil || s.Enabled() || s.HSTS.Value != "" {
+		t.Fatalf("legacy HTTP: %+v %v", s, err)
+	}
+	if _, err := (Config{RequireHTTPS: true}).TLSSettingsAt(dir, false); err == nil {
+		t.Fatal("required HTTPS allowed HTTP")
+	}
+	c := Config{TLSCertFile: "cert", TLSKeyFile: "key", PublicURL: "https://panel.example.test:8765", RequireHTTPS: true}
+	if s, err := c.TLSSettingsAt(dir, false); err != nil || s.HSTS.Value != "" {
+		t.Fatalf("legacy TLS: %+v %v", s, err)
+	}
+	for _, age := range []uint32{300, 0} {
+		c.HSTSMaxAgeSeconds = &age
+		s, err := c.TLSSettingsAt(dir, false)
+		if err != nil || s.HSTS.Host != "panel.example.test" || s.HSTS.Value != fmt.Sprintf("max-age=%d", age) {
+			t.Fatalf("age %d: %+v %v", age, s, err)
+		}
+	}
+	for _, host := range []string{"localhost", "a.localhost", "127.0.0.1", "[::1]"} {
+		c.PublicURL = "https://" + host
+		if _, err := c.TLSSettingsAt(dir, false); err == nil {
+			t.Errorf("accepted HSTS for %s", host)
+		}
+	}
+	if _, err := (Config{HSTSMaxAgeSeconds: c.HSTSMaxAgeSeconds}).TLSSettingsAt(dir, false); err == nil {
+		t.Fatal("HSTS without TLS")
 	}
 }

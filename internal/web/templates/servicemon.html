@@ -29,28 +29,52 @@
     <h1>Центр мониторинга</h1>
     <div class="sub">Проверки доступности HTTP/TCP/DNS и время ответа · опрос ~раз в минуту</div>
   </div>
-  <a class="btn btn-ghost" href="/performance">Производительность</a> <a class="btn btn-ghost" href="/sla">Отчёт о доступности →</a>
+  <div class="rd-controls"><a class="btn btn-ghost" href="/performance">Производительность</a> <a class="btn btn-ghost" href="/sla">Отчёт о доступности →</a></div>
 </div>
 
-<div class="content">
+<div class="content ops" data-table="#sm-body">
   {{if .Msg}}<div class="banner">{{.Msg}}</div>{{end}}
 
-  <div class="summary-grid sm-stats">
-    <div class="summary-card"><div class="lbl">Проверок</div><div class="num">{{.Total}}</div></div>
-    <div class="summary-card"><div class="lbl">Доступны</div><div class="num text-green">{{.Up}}</div></div>
-    <div class="summary-card"><div class="lbl">Недоступны</div><div class="num {{if .Down}}text-red{{end}}">{{.Down}}</div></div>
-    <div class="summary-card"><div class="lbl">Среднее время ответа</div><div class="num">{{if .Up}}{{.AvgLatency}} мс{{else}}—{{end}}</div></div>
+<div class="summary-grid ops-stats">
+    <button class="summary-card" type="button" data-choice="all" aria-pressed="true"><span class="lbl">Все проверки<svg class="ico"><use href="#i-list"/></svg></span><span class="num">{{.Total}}</span></button>
+    <button class="summary-card" type="button" data-choice="up" aria-pressed="false"><span class="lbl">Доступны<svg class="ico"><use href="#i-check"/></svg></span><span class="num">{{.Up}}</span></button>
+    <button class="summary-card" type="button" data-choice="down" aria-pressed="false"><span class="lbl">Недоступны<svg class="ico"><use href="#i-warning"/></svg></span><span class="num">{{.Down}}</span></button>
+    <div class="summary-card"><span class="lbl">Среднее время ответа<svg class="ico"><use href="#i-activity"/></svg></span><span class="num">{{if .Up}}{{.AvgLatency}} мс{{else}}—{{end}}</span></div>
   </div>
-  <section class="card" style="margin-bottom:14px">
-    <div class="card-header"><h2 class="card-title">Доступность сервисов</h2><span class="text-muted">По часам · 24 ч</span></div>
-    <div class="sm-history">
+  <div class="sm-plots"><section class="card">
+    <div class="card-header"><h2 class="card-title">Доступность сервисов</h2><span class="text-muted">Последние 24 часа</span></div>
+    <output id="hour-readout">Выберите час на графике</output><div class="sm-history">
       {{range .Hours}}
         {{if .Total}}<span tabindex="0" aria-label="{{.Label}} · {{.UpPercent}}% из {{.Total}} проверок" title="{{.Label}} · {{.UpPercent}}% из {{.Total}} проверок"><i class="{{if eq .UpPercent 0}}failed{{else if lt .UpPercent 100}}degraded{{end}}" style="height:{{.UpPercent}}%"></i></span>
-        {{else}}<span title="Нет измерений"></span>{{end}}
+        {{else}}<span tabindex="0" aria-label="{{.Label}} · нет измерений" title="Нет измерений"></span>{{end}}
       {{end}}
     </div>
     <div class="sm-axis"><span>23 ч назад</span><span>Серый — нет измерений</span><span>Сейчас</span></div>
   </section>
+  <section class="card"><div class="card-header"><h2 class="card-title">Время ответа</h2><span class="text-muted">Топ-5 · мс</span></div>
+    <div id="latency-rank">Нет доступных сервисов</div>
+  </section></div>
+
+  {{with .Load}}
+  <div class="sm-plots">
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Средняя нагрузка</h2><a href="/performance">Динамика →</a></div>
+      {{if .Count}}<div class="text-muted">Устройств в сети с полными данными · {{.Count}}</div>
+      <div class="load-row"><span>CPU</span><progress aria-label="CPU" max="100" value="{{.CPU}}"></progress><b>{{printf "%.1f" .CPU}}%</b></div>
+<div class="load-row"><span>Память</span><progress aria-label="Память" max="100" value="{{.RAM}}"></progress><b>{{printf "%.1f" .RAM}}%</b></div>
+<div class="load-row"><span>Диски</span><progress aria-label="Диски" max="100" value="{{.Disk}}"></progress><b>{{printf "%.1f" .Disk}}%</b></div>
+{{else}}Нет устройств с полными данными о нагрузке{{end}}
+    </section>
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Проблемные устройства · {{len .Problems}}</h2></div>
+      <div class="load-list">{{range .Problems}}
+        <a href="/performance?device={{.ID}}"><b>{{if .Name}}{{.Name}}{{else}}№{{.ID}}{{end}}</b>
+          <span>{{if ge .CPU 85.0}}CPU {{printf "%.1f" .CPU}}% {{end}}{{if ge .RAM 85.0}}Память {{printf "%.1f" .RAM}}% {{end}}{{if ge .Disk 85.0}}Диск {{printf "%.1f" .Disk}}%{{end}}</span>
+        </a>
+      {{else}}{{if .Count}}Нагрузка ниже 85% по всем трём показателям{{else}}Нет измерений{{end}}{{end}}</div>
+    </section>
+  </div>
+  {{else}}<p>Не удалось загрузить показатели устройств</p>{{end}}
 
   {{if eq .User.Role "admin"}}
   <details class="card sm-form">
@@ -71,9 +95,14 @@
   </details>
   {{end}}
 
-  <div class="card">
-    <div class="sm-head"><h2 class="card-title">Проверки</h2>
-      <input type="search" aria-label="Поиск сервиса" id="sm-search" placeholder="Поиск по названию или цели" data-filter-target="#sm-body">
+  <div class="card ops-table">
+    <div class="ops-title"><h2 class="card-title">Проверки</h2><span data-shown role="status" class="text-muted"></span><button type="button" class="btn btn-ghost btn-sm" data-clear>Сбросить фильтры</button></div>
+    <div class="ops-filters">
+      <input type="search" aria-label="Поиск сервиса" id="sm-search" placeholder="Название или адрес сервиса…" data-filter-target="#sm-body">
+      <select aria-label="Состояние сервиса" data-filter-target="#sm-body" data-choice-select data-col="status">
+        <option value="all">Все состояния</option><option value="up">Доступны</option><option value="down">Недоступны</option><option value="unknown">Нет данных</option><option value="off">Отключены</option>
+      </select>
+      <select aria-label="Тип проверки" data-filter-target="#sm-body" data-col="type"><option value="all">Все протоколы</option></select>
     </div>
     <div class="table-wrap">
       <table>
@@ -89,12 +118,12 @@
         </thead>
         <tbody id="sm-body">
           {{range .Rows}}
-          <tr>
-            <td><b>{{.Name}}</b>{{if not .Enabled}} <span class="badge badge-gray">выкл</span>{{end}}</td>
-            <td class="text-muted">{{.Type}}</td>
+          <tr data-status="{{if not .Enabled}}off{{else if eq .Status "up"}}up{{else if eq .Status "down"}}down{{else}}unknown{{end}}" data-type="{{.Type}}" data-ms="{{.Latency}}">
+            <td><b>{{.Name}}</b></td>
+            <td><span class="badge badge-gray protocol">{{.Type}}</span></td>
             <td class="text-muted" style="word-break:break-all">{{.Target}}</td>
             <td>
-              {{if eq .Status "up"}}<span class="up-dot" style="background:var(--green)"></span>отвечает <span class="text-muted">{{.Latency}} мс</span>
+              {{if not .Enabled}}<span class="text-muted">Отключена</span>{{else if eq .Status "up"}}<span class="up-dot" style="background:var(--green)"></span>отвечает <span class="text-muted">{{.Latency}} мс</span>
               {{else if eq .Status "down"}}<span class="up-dot" style="background:var(--red)"></span><span class="text-red">недоступен</span>
               {{else}}<span class="up-dot" style="background:var(--border-2)"></span><span class="text-muted">нет данных</span>{{end}}
             </td>
@@ -109,13 +138,14 @@
             {{end}}
           </tr>
           {{else}}
-          <tr><td colspan="6" class="empty">Проверок нет. Добавьте сервис для мониторинга доступности.</td></tr>
+          <tr data-filter-empty><td colspan="6" class="empty">Проверок нет. Добавьте сервис для мониторинга доступности.</td></tr>
           {{end}}
         </tbody>
       </table>
     </div>
+    <div class="empty" data-no-match hidden>Проверок с такими параметрами нет.</div>
   </div>
 </div>
 {{end}}
 
-{{define "scripts"}}{{end}}
+{{define "scripts"}}<script src="/static/queue-view.js" defer></script>{{end}}

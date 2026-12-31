@@ -46,6 +46,25 @@
     revealHash();
   }
 
+  const probe = document.getElementById('check-registration');
+  if (probe) probe.onclick = async () => {
+    const result = document.getElementById('registration-result');
+    probe.disabled=true;
+    result.textContent='Проверяем…';
+    try {
+      const response=await fetch('/api/agents/enrolled',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw new Error();
+      const data=await response.json();
+      result.textContent='Зарегистрировано: '+data.count+'. ';
+      if (data.last) {
+        const link=document.createElement('a');
+        link.href='/devices/'+Number(data.last.id);
+        link.textContent=data.last.hostname || 'Карточка устройства';
+        result.append(link);
+      }
+    } catch { result.textContent='Нет ответа от панели. Проверьте соединение и сеанс.'; }
+    finally { probe.disabled=false; }
+  };
   var box = document.getElementById('agent-wait');
   if (box) {
     var base = parseInt(box.dataset.base, 10) || 0;
@@ -99,4 +118,26 @@
     d.textContent = s;
     return d.innerHTML;
   }
+})();
+
+// Подсветка текущей категории при переходе по ссылке и прокрутке.
+(() => {
+  const menu = document.querySelector('.prefs-menu');
+  if (!menu) return;
+  const entries = Array.from(menu.querySelectorAll('a[href^="#"]'), link =>
+    [link, document.getElementById(link.hash.slice(1))]).filter(([, section]) => section);
+  function update() {
+    let current, top = -Infinity;
+    for (const [link, section] of entries) {
+      const y = section.getBoundingClientRect().top;
+      if (y <= 180 && y > top) {
+        current = link;
+        top = y;
+      }
+    }
+    for (const [link] of entries) link.setAttribute('aria-current', String(link === (current || entries[0][0])));
+  }
+  document.addEventListener('scroll', update, {capture:true, passive:true});
+  window.addEventListener('resize', update);
+  update();
 })();

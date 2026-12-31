@@ -19,6 +19,27 @@ import (
 )
 
 type operationsData struct {
+	Response                securityevents.ResponseStats
+	Timeline                []securityevents.TimelineEntry
+	Reasons                 []string
+	ModelAdvice, ModelCheck string
+
+	enterpriseData
+	Tasks                                    []securityevents.PatchTask
+	TaskFilter                               string
+	DeviceNames                              map[int64]string
+	Trend                                    []securityevents.PatchDay
+	OwnerNames                               map[int64]string
+	Health                                   securityevents.StoreHealth
+	PriorityStamp                            string
+	History                                  []securityevents.Remediation
+	Eligible                                 []findingAdmin
+	Programs                                 map[string]int
+	Mirror                                   securityevents.MirrorStatus
+	MirrorEnabled                            bool
+	Inventory                                []inventoryResult
+	Search                                   string
+	Next, After                              int64
 	Settings                                 connectors
 	NVD                                      securityevents.NVDState
 	Secure, EnvHook, EnvFeed                 bool
@@ -53,6 +74,34 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method == "POST" {
 		switch r.PostFormValue("action") {
+		case "play", "preview", "remove_play", "branch", "article", "remove_article":
+			if !d.Global {
+				http.Error(w, "Только администратор", 403)
+				return
+			}
+			err = a.workspaceEdit(r, &d)
+			if err == nil && d.Preview {
+				d.Tab = "playbooks"
+				d.Plays, err = a.Events.Plays(ctx)
+				if err == nil {
+					web.RenderPage(w, "operations", d)
+					return
+				}
+			}
+		case "retention":
+			if !d.Global {
+				http.Error(w, "Только администратор", 403)
+				return
+			}
+			days, _ := strconv.Atoi(r.PostFormValue("days"))
+			if r.PostFormValue("confirm") != "yes" {
+				findingError(w, securityevents.ErrInvalid)
+				return
+			}
+			err = a.Events.SetRawDays(ctx, days)
+			if err == nil {
+				auth.LogAction(a.DB, u.ID, "events_retention", "raw", fmt.Sprint(days))
+			}
 		case "connection":
 			if !d.Global || r.TLS == nil {
 				http.Error(w, "Настройка подключений доступна администратору по HTTPS", 403)
@@ -60,6 +109,9 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 			}
 			err = a.saveConnectors(r)
 			if err == nil {
+				if r.PostFormValue("section") == "mirror" {
+					a.Events.WakeMirror()
+				}
 				auth.LogAction(a.DB, u.ID, "events_connector", r.PostFormValue("section"), "")
 			}
 		case "configure":
@@ -99,6 +151,9 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				auth.LogAction(a.DB, u.ID, "events_automation", "SIEM", fmt.Sprint(levels))
 			}
+		case "pause":
+			hours, _ := strconv.Atoi(r.PostFormValue("hours"))
+			err = a.Events.PauseNotice(ctx, u.ID, d.Global, ids, caseNumber(r.PostFormValue("id")), caseNumber(r.PostFormValue("revision")), hours)
 		case "read":
 			id, rev := caseNumber(r.PostFormValue("id")), caseNumber(r.PostFormValue("revision"))
 			if id <= 0 || rev <= 0 {
@@ -106,7 +161,7 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			_, err = a.Events.Inbox(ctx, u.ID, d.Global, ids, d.High, id, rev)
-		case "exclude", "restore":
+		case "exclude", "restore", "assign":
 			if !d.Global {
 				http.Error(w, "Только администратор", 403)
 				return
@@ -119,6 +174,17 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 			for _, m := range d.Matches {
 				if m.CVE != r.PostFormValue("cve") || m.Product != r.PostFormValue("product") || m.Version != r.PostFormValue("version") {
 					continue
+				}
+				if r.PostFormValue("action") == "assign" {
+					owner := caseNumber(r.PostFormValue("owner"))
+					if m.Review || owner < 0 || owner > 0 && !a.findingAssigneeAllowed(r, owner, d.Device) {
+						break
+					}
+					err = a.Events.AssignPatch(ctx, d.Device, m.Advisory, owner, r.PostFormValue("deadline"))
+					if err == nil {
+						auth.LogAction(a.DB, u.ID, "events_patch_assign", fmt.Sprint(d.Device), fmt.Sprintf("%s owner=%d deadline=%s", m.CVE, owner, r.PostFormValue("deadline")))
+					}
+					break
 				}
 				days, _ := strconv.Atoi(r.PostFormValue("days"))
 				restore := r.PostFormValue("action") == "restore"
@@ -148,10 +214,70 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 			findingError(w, err)
 			return
 		}
+		if r.PostFormValue("action") == "read" && r.Header.Get("Accept") == "application/json" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		http.Redirect(w, r, "/events/operations?"+q.Encode(), 303)
 		return
 	}
+	if d.Tab == "patches" || d.Tab == "asset" || d.Tab == "automation" {
+		d.MirrorEnabled = mirrorEnabled()
+		if d.MirrorEnabled {
+			d.Mirror = a.Events.MirrorStatus(ctx)
+		}
+	}
+	d.PriorityStamp = a.Events.PriorityStamp()
+	if d.Global && (d.Tab == "automation" || d.Tab == "report") {
+		d.Health, err = a.Events.Health(ctx)
+		if err != nil {
+			findingError(w, err)
+			return
+		}
+	}
 	switch d.Tab {
+	case "playbooks":
+		if !d.Global {
+			http.Error(w, "Только администратор", 403)
+			return
+		}
+		d.Draft = securityevents.Play{Level: "high", Origin: "any", Hours: 4}
+		d.Plays, err = a.Events.Plays(ctx)
+	case "behavior":
+		err = a.behavior(r, &d, ids)
+	case "knowledge":
+		d.Search = strings.TrimSpace(q.Get("q"))
+		if len(d.Search) > 500 {
+			err = securityevents.ErrInvalid
+			break
+		}
+		if d.Search != "" {
+			d.References, err = a.Events.References(ctx, d.Global, ids, d.Search, 0)
+		}
+		if err == nil {
+			d.Articles, err = a.Events.Articles(ctx)
+		}
+	case "branches":
+		err = a.branchReport(ctx, &d, false)
+		if err == nil && q.Get("export") == "json" {
+			writeJSON(w, d.Branches)
+			return
+		}
+		if err == nil && q.Get("export") == "csv" {
+			records := [][]string{{"Organization", "Branch", "Devices", "Open", "High", "Overdue"}}
+			for _, b := range d.Branches {
+				records = append(records, []string{b.Organization, b.Name, fmt.Sprint(b.Devices), fmt.Sprint(b.Open), fmt.Sprint(b.High), fmt.Sprint(b.Overdue)})
+			}
+			sendCSV(w, records)
+			return
+		}
+
+	case "patches":
+		if q.Get("tasks") != "" {
+			err = a.patchTasks(r, &d, ids)
+		} else {
+			err = a.inventoryReport(r, &d)
+		}
 	case "automation":
 		if !d.Global {
 			http.Error(w, "Только администратор", 403)
@@ -169,6 +295,10 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 		d.HasHook = d.EnvHook || d.Settings.Webhook != ""
 		d.HasFeed = d.EnvFeed || d.Settings.Feed != ""
 		d.HasModel = d.Settings.Model != ""
+		d.ModelAdvice = modelAdvice()
+		if q.Get("check_model") == "1" && !a.Demo && d.HasModel {
+			d.ModelCheck = checkModel(ctx, d.Settings)
+		}
 		if d.Settings.Watch != "" {
 			d.NVD, _, err = a.Events.NVD(ctx, d.Settings.Watch)
 			if err != nil {
@@ -180,6 +310,11 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 	case "inbox":
 		d.Rows, err = a.Events.Inbox(ctx, u.ID, d.Global, ids, d.High, 0, 0)
 	case "report":
+		d.Trend, err = a.Events.PatchTrend(ctx, ids)
+		if err != nil {
+			findingError(w, err)
+			return
+		}
 		d.Queue, err = a.Events.QueueSummary(ctx, d.Global, ids)
 		if err == nil {
 			d.Stats, err = a.Events.Activity(ctx, d.Global, ids)
@@ -191,6 +326,30 @@ func (a *App) operations(w http.ResponseWriter, r *http.Request) {
 			}
 			sendCSV(w, records)
 			return
+		}
+		if err == nil {
+			agents, e := a.DB.QueryContext(ctx, "SELECT id FROM devices WHERE coalesce(agent_token,'')<>'' AND "+a.deviceScopeSQL("devices.id"))
+			if e != nil {
+				findingError(w, e)
+				return
+			}
+			var registered []int64
+			for agents.Next() {
+				var id int64
+				if e = agents.Scan(&id); e != nil {
+					break
+				}
+				registered = append(registered, id)
+			}
+			agents.Close()
+			if e == nil {
+				e = agents.Err()
+			}
+			if e != nil {
+				findingError(w, e)
+				return
+			}
+			d.Response, err = a.Events.ResponseStats(ctx, d.Global, ids, registered)
 		}
 	case "asset":
 		err = a.assetReport(r, &d, ids)
@@ -230,33 +389,74 @@ func (a *App) assetReport(r *http.Request, d *operationsData, ids []int64) error
 		return err
 	}
 	d.Software = len(software)
-	d.Matches, err = a.Events.Catalog(ctx, d.Device, software)
+	d.MirrorEnabled = mirrorEnabled()
+	d.Matches, err = a.Events.DeviceCatalog(ctx, d.Device, software, d.MirrorEnabled)
 	if err != nil {
 		return err
+	}
+	a.Events.Prioritize(d.Matches)
+	if d.Global {
+		d.OwnerNames = map[int64]string{}
+		people, e := a.findingAdmins(r)
+		if e != nil {
+			return e
+		}
+		for _, person := range people {
+			if a.findingAssigneeAllowed(r, person.ID, d.Device) {
+				d.Eligible = append(d.Eligible, person)
+				d.OwnerNames[person.ID] = person.Name
+			}
+		}
+	}
+	tracked, e := a.Events.Remediations(ctx, d.Device)
+	if e != nil {
+		return e
+	}
+	open := map[[3]string]securityevents.Remediation{}
+	for _, v := range tracked {
+		if v.Closed != "" {
+			if len(d.History) < 50 {
+				d.History = append(d.History, v)
+			}
+		} else {
+			open[[3]string{v.Product, v.Version, v.CVE}] = v
+		}
+	}
+	for i := range d.Matches {
+		v := &d.Matches[i]
+		m := open[[3]string{v.Product, v.Version, v.CVE}]
+		v.Owner = m.Owner
+		v.Deadline = m.Deadline
 	}
 	d.Rows, err = a.Events.AssetCases(ctx, d.Device, ids)
 	if err != nil {
 		return err
 	}
+	d.Timeline, err = a.Events.DeviceTimeline(ctx, d.Device, ids)
+	if err != nil {
+		return err
+	}
 	for _, c := range d.Rows {
+		points := 10
 		switch c.Severity {
 		case "critical", "Критическая":
-			d.IncidentRisk += 40
+			points = 40
 		case "high", "Высокая":
-			d.IncidentRisk += 30
-		default:
-			d.IncidentRisk += 10
+			points = 30
 		}
+		d.IncidentRisk += points
+		d.Reasons = append(d.Reasons, fmt.Sprintf("+%d · INC-%d · %s · %s", points, c.ID, c.Importance(), c.Title))
 	}
 	for _, v := range d.Matches {
-		if v.Reason != "" {
+		if v.Reason != "" || v.Review {
 			continue
 		}
-		if v.Score >= 7 {
-			d.PatchRisk += 20
-		} else if v.Score > 0 {
-			d.PatchRisk += 5
+		points, why := patchPoints(v)
+		if points == 0 {
+			continue
 		}
+		d.PatchRisk += points
+		d.Reasons = append(d.Reasons, fmt.Sprintf("+%d · %s · %s %s · %s", points, v.CVE, v.Product, v.Version, why))
 	}
 	d.Score = min(100, d.PatchRisk+d.IncidentRisk)
 	return nil
@@ -353,4 +553,20 @@ func (a *App) caseTicket(ctx context.Context, c securityevents.Investigation) (b
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
+}
+
+func patchPoints(v securityevents.PatchMatch) (int, string) {
+	switch {
+	case v.Reason != "" || v.Review:
+		return 0, ""
+	case v.KEV:
+		return 35, "CISA KEV"
+	case v.Probability >= 0.1:
+		return 25, "EPSS ≥ 10%"
+	case v.Score >= 7:
+		return 20, "CVSS ≥ 7"
+	case v.Score > 0:
+		return 5, "CVSS < 7"
+	}
+	return 0, ""
 }

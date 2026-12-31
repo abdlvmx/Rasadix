@@ -13,10 +13,10 @@
     body { background: var(--bg);
       color: var(--text);
       min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-    .wrap { width: min(390px, 100%); }
+    .wrap { width: min(460px, 100%); }
     .logo { text-align: center; margin-bottom: 26px; }
     .logo h1 { font-size: 16px; color: var(--accent); }
-    .logo img { display: block; width: min(225px, 92%); height: auto; margin: 0 auto 10px; }
+    .logo img { display: block; width: min(162px, 92%); height: auto; margin: 0 auto 10px; }
     .logo .on-dark, [data-theme="dark"] .logo .on-light { display: none; }
     [data-theme="dark"] .logo .on-dark { display: block; }
     .logo p { font-size:var(--fs-sm); color: var(--muted); margin-top: 4px; }
@@ -35,7 +35,18 @@
     .error { background: var(--surface); border: 1px solid var(--red);
       color: var(--red); border-radius: 8px; padding: 10px 13px; font-size: 13px; margin-bottom: 15px; }
     .hint { text-align: center; font-size:var(--fs-sm); color: var(--muted); margin-top: 20px; }
+    [hidden]{display:none!important}
+    .steps{display:flex;gap:8px;list-style:none;margin:0 0 20px}
+    .steps li{flex:1;padding-top:8px;border-top:3px solid var(--border);font-size:var(--fs-sm);color:var(--muted)}
+    .steps [aria-current]{color:var(--accent);border-color:currentColor;font-weight:600}
+    h2{font-size:18px;margin-bottom:16px}
+    .step-note{color:var(--muted);font-size:var(--fs-sm);line-height:1.55;margin-bottom:12px}
+    .actions{display:flex;gap:10px}
+    .actions #back{width:auto;color:var(--text);background:var(--bg);border:1px solid var(--border)}
+    .actions .btn{color:white;background:var(--accent);min-height:40px;padding-inline:16px}
+    .btn:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   </style>
+  <script defer src="/static/setup.js"></script>
 </head>
 <body>
 <button type="button" class="theme-switch">Сменить тему</button>
@@ -46,35 +57,47 @@
       <img class="on-dark" src="/static/rasadix-dark.svg" width="225" height="50" alt="Rasadix">
       {{if eventsEnabled}}SIEM{{end}}
     </h1>
-    <p>Первичная настройка локальной панели для организации без домена</p>
+    <p>Первый запуск · данные хранятся на сервере</p>
   </div>
   <div class="card">
-    {{if .Error}}<div class="error">{{.Error}}</div>{{end}}
+    {{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
+    {{if .System}}<p>{{.System}}</p>{{end}}
+    {{if .Low}}<div class="error">Проверьте диск. Освободите не менее 512 МиБ для служебных операций сверх объёма баз.</div>{{end}}
     <form method="post" action="/setup">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <ol class="steps" hidden><li>1. Сервер</li><li>2. Администратор</li></ol>
+      <section id="server">
+        <h2>Настройте сервер</h2>
       <div class="form-group">
-        <label>Название организации</label>
-        <input type="text" name="organization_name" value="{{.OrganizationName}}" placeholder="ООО Ромашка">
-      </div>
-      <div class="form-group">
-        <label>Логин администратора</label>
-        <input type="text" name="username" placeholder="admin" autofocus required minlength="3">
-      </div>
-      <div class="form-group">
-        <label>Имя администратора</label>
-        <input type="text" name="full_name" placeholder="Иван Иванов">
-      </div>
-      <div class="form-group">
-        <label>Пароль</label>
-        <input type="password" name="password" placeholder="минимум 8 символов" required minlength="8">
+        <label for="organization_name">Название организации</label>
+        <input type="text" id="organization_name" name="organization_name" value="{{.OrganizationName}}" placeholder="ООО Ромашка">
       </div>
       {{if modeAvailable}}<label for="server-mode">Режим работы</label>
       <select id="server-mode" name="mode" style="width:100%;padding:10px;margin-bottom:12px;border:1px solid var(--border);background:var(--surface);color:inherit;border-radius:6px">
-        <option value="siem" {{if eventsEnabled}}selected{{end}}>SIEM · безопасность и инфраструктура</option>
-        <option value="standard" {{if not eventsEnabled}}selected{{end}}>Standard · только инфраструктура</option>
+        <option value="siem" {{if not .Standard}}selected{{end}}>SIEM · безопасность и инфраструктура</option>
+        <option value="standard" {{if .Standard}}selected{{end}}>Standard · только инфраструктура</option>
       </select>
-      <p>Сбор журналов включается отдельно после настройки HTTPS. Режим можно изменить в настройках.</p>{{end}}
-      <button class="btn" type="submit">Создать администратора</button>
+      <p class="step-note" id="mode-note">Режим можно изменить позже в настройках.</p>{{end}}
+        <button type="button" class="btn" id="next" hidden>Далее →</button>
+      </section>
+      <section id="account">
+        <h2>Создайте учётную запись</h2>
+      <div class="form-group">
+        <label for="username">Логин администратора</label>
+        <input type="text" id="username" name="username" autocomplete="username" value="{{.Username}}" placeholder="admin" required minlength="3">
+      </div>
+      <div class="form-group">
+        <label for="full_name">Имя администратора</label>
+        <input type="text" id="full_name" name="full_name" value="{{.FullName}}" placeholder="Иван Иванов">
+      </div>
+      <div class="form-group">
+        <label for="password">Пароль</label>
+        <input type="password" id="password" name="password" autocomplete="new-password" aria-describedby="requirements" placeholder="минимум 8 символов" required minlength="8">
+      </div>
+        <p id="requirements" class="step-note">Минимум 8 символов, включая буквы и цифры.</p>
+        <div class="actions"><button type="button" class="btn" id="back" hidden>Назад</button>
+        <button class="btn" type="submit">Создать администратора</button></div>
+      </section>
     </form>
   </div>
   <p class="hint">После настройки стандартный пароль не используется. Данные хранятся локально в папке приложения.</p>

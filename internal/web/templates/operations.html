@@ -1,12 +1,51 @@
-{{define "title"}}{{if eq .Tab "automation"}}Автоматизация{{else if eq .Tab "asset"}}Риск устройства{{else if eq .Tab "inbox"}}Уведомления{{else}}Отчёт SIEM{{end}}{{end}}
+{{define "scripts"}}{{if eq .Tab "playbooks"}}<script src="/static/flow-builder.js" defer></script>{{end}}{{if eq .Tab "patches"}}<script src="/static/siem-workspace.js" defer></script>{{end}}{{end}}
+{{define "title"}}{{if eq .Tab "behavior"}}Поведение UEBA{{else if eq .Tab "knowledge"}}База знаний{{else if eq .Tab "branches"}}Филиалы{{else if eq .Tab "playbooks"}}Сценарии SOAR{{else if eq .Tab "patches"}}Уязвимости ПО{{else if eq .Tab "automation"}}Автоматизация{{else if eq .Tab "asset"}}Риск устройства{{else if eq .Tab "inbox"}}Уведомления{{else}}Отчёт SIEM{{end}}{{end}}
 {{define "extra_head"}}<link rel="stylesheet" href="/static/investigations.css">{{end}}
 {{define "content"}}
 <div class="topbar"><div><h1>{{template "title" .}}</h1>
-<div class="sub">{{if eq .Tab "automation"}}Подключения и сценарии реагирования{{else if eq .Tab "asset"}}{{.Host}} · последняя связь {{or .Seen "неизвестна"}}{{else if eq .Tab "inbox"}}Новые и изменённые открытые инциденты · до 50 последних{{else}}24 полных часа до {{.Stats.End.Format "02.01.2006 15:04"}} UTC · {{if .Global}}агенты и внешние источники{{else}}доступные агенты{{end}}{{end}}</div></div>
+<div class="sub">{{if eq .Tab "behavior"}}Входы пользователей на устройствах с агентом{{else if eq .Tab "knowledge"}}Локальный поиск по инструкциям и итогам расследований{{else if eq .Tab "branches"}}Состояние доступных групп за семь дней{{else if eq .Tab "playbooks"}}Условия и действия для новых инцидентов{{else if eq .Tab "patches"}}Сопоставление последней инвентаризации с локальными каталогами{{else if eq .Tab "automation"}}Подключения и сценарии реагирования{{else if eq .Tab "asset"}}{{.Host}} · последняя связь {{or .Seen "неизвестна"}}{{else if eq .Tab "inbox"}}Новые и изменённые открытые инциденты · до 50 последних{{else}}24 полных часа до {{.Stats.End.Format "02.01.2006 15:04"}} UTC · {{if .Global}}агенты и внешние источники{{else}}доступные агенты{{end}}{{end}}</div></div>
 {{if eq .Tab "automation"}}<a class="btn" href="/events/cases">К инцидентам</a>{{else if eq .Tab "inbox"}}<a class="btn" href="/events/cases">Все инциденты</a>{{else}}<button class="btn" id="print-case">Печать / PDF</button>{{end}}</div>
 <div class="content ops">
-{{if eq .Tab "automation"}}
+{{if or (eq .Tab "automation") (eq .Tab "patches")}}
+<section class="card"><div class="ops-line"><h2 class="card-title">Полная база CVE · NVD</h2>
+{{if .MirrorEnabled}}<span>{{.Mirror.Count}} CVE · годовых архивов {{.Mirror.Years}} из {{.Mirror.Total}}</span>{{else}}<span>Выключена</span>{{end}}</div>
+{{if .MirrorEnabled}}<p>{{if .Mirror.Running}}Синхронизация · {{.Mirror.Phase}} · обновите страницу для проверки{{else if .Mirror.Problem}}{{.Mirror.Problem}} · {{.Mirror.Phase}}{{else if .Mirror.Last}}Обновлено {{.Mirror.Last}} UTC{{else}}Ожидает загрузки{{end}}</p>{{end}}
+{{if eq .Tab "automation"}}<p>Годовые выгрузки с 2002 года и изменения каждые два часа. Зарезервируйте несколько гигабайт на сервере. Инвентаризация остаётся на сервере.</p>
+{{if and .Secure (not .Demo)}}<form action="?view=automation" method="post"><input type="hidden" name="action" value="connection"><input type="hidden" name="section" value="mirror">
+{{if .MirrorEnabled}}<button class="btn" name="mode" value="disable">Остановить и отключить</button>{{if not .Mirror.Running}} <button class="btn" name="mode" value="enable">Проверить обновления</button>{{end}}{{else}}<button name="mode" value="enable" class="btn btn-primary">Включить и загрузить NVD</button>{{end}}</form>{{end}}
+<a href="?view=patches">К устройствам</a>{{else if .Global}}<a href="?view=automation">Управление синхронизацией</a>{{end}}
+</section>{{end}}
+{{if or (eq .Tab "branches") (eq .Tab "behavior") (eq .Tab "knowledge") (eq .Tab "playbooks")}}{{template "enterprise" .}}{{else if eq .Tab "patches"}}
+<nav class="case-tabs" aria-label="Исправления">
+<a href="?view=patches" {{if not .TaskFilter}}aria-current="page"{{end}}>Устройства</a>
+<a href="?view=patches&amp;tasks=mine" {{if eq .TaskFilter "mine"}}aria-current="page"{{end}}>Мои исправления</a>
+<a href="?view=patches&amp;tasks=all" {{if eq .TaskFilter "all"}}aria-current="page"{{end}}>Все назначения</a>
+<a href="?view=patches&amp;tasks=late" {{if eq .TaskFilter "late"}}aria-current="page"{{end}}>Просроченные</a></nav>
+{{if .TaskFilter}}<section class="card"><h2 class="card-title">Очередь исправлений</h2>
+<p>Активные назначения и сроки по доступным устройствам. Замена версии проверяется каждые 10 минут.</p>
+{{range .Tasks}}<div class="ops-line"><div><a href="?view=asset&amp;device={{.Device}}">{{index $.DeviceNames .Device}}</a> · {{.Product}} {{.Version}}<br>{{.CVE}}</div><div>{{or (index $.OwnerNames .Owner) "Не назначен"}}</div><b {{if .Late}}class="risk-hot"{{end}}>{{if .Late}}Просрочено · {{end}}{{or .Deadline "Без срока"}}</b></div>{{else}}<p>Нет назначений по выбранному фильтру.</p>{{end}}
+<div class="ops-line">{{if .After}}<a href="?view=patches&amp;tasks={{.TaskFilter}}&amp;page={{.After}}">Назад</a>{{end}}{{if .Next}}<a href="?view=patches&amp;tasks={{.TaskFilter}}&amp;page={{.Next}}">Далее</a>{{end}}</div></section>{{else}}
+<section class="card" data-inventory-user="{{.User.ID}}"><form class="ops-line" method="get" action="/events/operations"><input type="hidden" name="view" value="patches"><input aria-label="Узел или программа" name="q" value="{{.Search}}" placeholder="Узел или программа"><button class="btn">Найти устройства</button></form>
+<label>Показать на странице <select id="device-filter"><option value="all">Все устройства</option><option value="active">С совпадениями</option><option value="kev">Только KEV</option><option value="review">Требуют проверки</option><option value="unknown">Без инвентаризации</option></select></label> <span role="status" id="visible-count"></span><p>До 50 устройств на странице. Сначала узлы с совпадениями KEV, далее по максимальной оценке CVSS. Сомнительные совпадения требуют проверки и не влияют на риск.</p>
+<div class="table-wrap"><table><thead><tr><th>Устройство</th><th>Версий ПО</th><th>KEV</th><th>Совпадений</th><th>Проверить</th><th>Исключено</th><th>Макс. CVSS</th></tr></thead><tbody>
+{{range .Inventory}}<tr data-device-tags="{{if .Active}}active {{end}}{{if .Urgent}}kev {{end}}{{if .Review}}review {{end}}{{if not .Versions}}unknown{{end}}"><td><a href="?view=asset&amp;device={{.ID}}">{{.Host}}</a> <button class="btn" aria-label="Быстрый просмотр {{.Host}}" data-preview="asset-{{.ID}}">↗</button>
+<dialog class="asset-panel" id="asset-{{.ID}}" aria-labelledby="name-{{.ID}}"><div class="ops-line"><h2 id="name-{{.ID}}">{{.Host}}</h2><form method="dialog"><button class="btn" aria-label="Закрыть">Закрыть</button></form></div>
+<p>Совпадений · {{.Active}} &nbsp; Проверить · {{.Review}} &nbsp; KEV · {{.Urgent}}</p>
+{{range .Preview}}<div class="preview-entry"><strong>{{.Product}} · {{.Version}}</strong><div>{{.CVE}} · CVSS {{if .NoScore}}—{{else}}{{.Score}}{{end}}</div>
+{{if .KEV}}<b class="risk-hot">KEV</b>{{end}} {{if .EPSS}}EPSS {{.EPSS}}{{end}} {{if .Review}}Проверить{{end}}{{if .Reason}}Исключено{{end}}</div>
+{{else}}<p>{{if .Versions}}Совпадений нет{{else}}Нет сведений о версиях ПО{{end}}</p>{{end}}
+<a class="btn btn-primary" href="?view=asset&amp;device={{.ID}}">Все совпадения и оценка риска</a></dialog></td><td>{{.Versions}}</td><td>{{if .Urgent}}<b class="risk-hot">{{.Urgent}}</b>{{else}}—{{end}}</td><td>{{.Active}}</td><td>{{.Review}}</td><td>{{.Excluded}}</td><td>{{if .First}}{{.First}} · {{.Highest}}{{else}}—{{end}}</td></tr>{{else}}<tr><td colspan="7">Нет устройств</td></tr>{{end}}</tbody></table></div>
+{{if .Programs}}<details><summary>По программам · затронутые устройства на странице</summary>{{range $name,$count:=.Programs}}<p><a href="?view=patches&amp;q={{$name}}">{{$name}}</a> · {{$count}}</p>{{end}}</details>{{end}}
+<div class="ops-line">{{if .After}}<a href="?view=patches&amp;q={{.Search}}">В начало</a>{{end}}{{if .Next}}<a href="?view=patches&amp;q={{.Search}}&amp;after={{.Next}}">Далее</a>{{end}}</div></section>
+{{end}}
+{{else if eq .Tab "automation"}}
 {{$a := .Automation}}
+<section class="card"><h2 class="card-title">Срок хранения журналов · {{.Health.Days}} дн.</h2>
+<p>Действует для исходных событий агентов и внешних источников. Инциденты и их доказательства сохраняются до 7 дней с учётом лимитов записей.</p>
+{{if not .Demo}}<form class="ops-line" method="post" action="?view=automation">
+<select name="days" aria-label="Срок хранения"><option value="1" {{if eq .Health.Days 1}}selected{{end}}>1 день</option><option value="3" {{if eq .Health.Days 3}}selected{{end}}>3 дня</option><option value="7" {{if eq .Health.Days 7}}selected{{end}}>7 дней</option></select>
+<label><input required type="checkbox" name="confirm" value="yes"> При сокращении срока старые записи будут удалены безвозвратно</label>
+<button name="action" value="retention" class="btn">Применить срок</button></form>{{end}}</section>
 <section class="card"><h2 class="card-title">Подключения сервера</h2>
 <div class="ops-line"><b>Каталог CVE</b><span>{{if .HasFeed}}Каждые 6 часов · записей {{$a.Items}}{{else}}Автообновление выключено{{end}}</span></div>
 {{if $a.FeedAttempt}}<p>Последняя попытка {{$a.FeedAttempt}} UTC · успешно {{or $a.FeedSuccess "ещё не обновлялся"}}{{if ne $a.FeedAttempt $a.FeedSuccess}} · ошибка обновления, проверьте источник{{end}}</p>{{end}}
@@ -22,12 +61,19 @@
 <form method="post" class="connector" action="?view=automation"><input type="hidden" name="section" value="feed"><label>Публичный HTTPS-адрес<input type="password" name="endpoint" autocomplete="new-password" placeholder="https://…"></label>{{template "connection-buttons" .}}</form></details>{{end}}
 {{if not .EnvHook}}<details><summary>Исходящий вебхук</summary>
 <form method="post" class="connector" action="?view=automation"><input type="hidden" name="section" value="hook"><label>Публичный HTTPS-адрес<input type="password" name="endpoint" autocomplete="new-password" placeholder="https://…"></label><label>Новый Bearer-токен · пустое поле удалит токен<input type="password" name="token" autocomplete="new-password"></label>{{template "connection-buttons" .}}</form></details>{{end}}
-<details><summary>Локальный ИИ</summary>
+<details id="model-settings" {{if .ModelCheck}}open{{end}}><summary>Локальный ИИ</summary>
+<p>{{.ModelAdvice}}</p>
+{{if and .HasModel (not .Demo)}}<a class="btn" href="?view=automation&amp;check_model=1#model-settings">Проверить локальную модель</a>{{end}}
+{{if .ModelCheck}}<p role="status">{{.ModelCheck}}</p>{{end}}
 <form method="post" class="connector" action="?view=automation">
 <input type="hidden" name="section" value="model">
 <label>Идентификатор модели<input name="model" value="{{.Settings.Model}}" maxlength="160" placeholder="rasadix-local"></label>
 <label>Порт на 127.0.0.1<select name="port"><option value="8081">8081</option><option value="1234" {{if eq .Settings.Port "1234"}}selected{{end}}>1234</option><option value="11434" {{if eq .Settings.Port "11434"}}selected{{end}}>11434</option></select></label>
 <p>Запустите локальную модель с /v1/chat/completions на машине сервера Rasadix. Не используйте шлюз с облачной переадресацией.</p>{{template "connection-buttons" .}}</form></details>
+<details><summary>Приоритет исправлений · CISA KEV и FIRST EPSS</summary>
+<form method="post" action="?view=automation"><input type="hidden" name="section" value="priorities">
+<p>Ежедневная загрузка полных справочников без отправки инвентаризации. Последняя загрузка в память · {{or .PriorityStamp "нет данных"}}</p>
+<label><input type="checkbox" name="enabled" value="yes" {{if .Settings.Priorities}}checked{{end}}> Использовать KEV и EPSS</label> <button class="btn" name="action" value="connection">Сохранить</button></form></details>
 <details><summary>NVD · наблюдение за CVE</summary>
 <form method="post" class="connector" action="?view=automation">
 <input type="hidden" name="section" value="nvd">
@@ -70,14 +116,22 @@
 {{else if eq .Tab "inbox"}}
 <section class="card">
 <nav class="case-tabs"><a href="?view=inbox" {{if not .High}}aria-current="page"{{end}}>Все непрочитанные</a><a href="?view=inbox&amp;high=1" {{if .High}}aria-current="page"{{end}}>Высокие и критические</a></nav>
-{{range .Rows}}<div class="ops-line"><div><small>{{.At.Format "02.01 15:04"}} UTC · {{.Importance}}</small><br><a href="/events/cases?id={{.ID}}#detail">INC-{{.ID}} · {{.Title}}</a></div>
-{{if not $.Demo}}<form method="post" action="?view=inbox{{if $.High}}&amp;high=1{{end}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}"><button class="btn" name="action" value="read">Прочитано</button></form>{{end}}</div>
+{{range .Rows}}<div class="ops-line"><div><small>{{.At.Format "02.01 15:04"}} UTC · {{.Importance}}{{if gt .EventCount 1}} · объединено событий {{.EventCount}}{{end}}</small><br><a href="/events/cases?id={{.ID}}#detail">INC-{{.ID}} · {{.Title}}</a></div>
+{{if not $.Demo}}<form method="post" action="?view=inbox{{if $.High}}&amp;high=1{{end}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="revision" value="{{.Revision}}"><button class="btn" name="action" value="read">Прочитано</button>
+{{if and (ne .Severity "critical") (ne .Severity "Критическая")}}
+<select name="hours" aria-label="Отложить INC-{{.ID}}"><option value="1">1 час</option><option value="4">4 часа</option><option value="24">Сутки</option></select>
+<button class="btn" name="action" value="pause" title="Только для вас, до изменения инцидента или истечения срока. Автоматизация продолжает работать.">Отложить</button>{{end}}</form>{{end}}</div>
 {{else}}<p>Непрочитанных уведомлений нет.</p>{{end}}</section>
 {{else if eq .Tab "asset"}}
 <section class="card"><div class="ops-line"><h2 class="card-title">Оценка риска</h2><a href="/devices/{{.Device}}">К устройству</a></div>
 {{if or .Rows .Matches}}<strong>{{.Score}} / 100</strong><p>Инциденты +{{.IncidentRisk}} · совпадения с каталогом +{{.PatchRisk}} · предел 100</p>
-<small>Открытый критический инцидент даёт 40 баллов, высокий 30, остальные 10. Для CVSS от 7 добавляем 20, для меньшего положительного значения 5.</small>
+<meter min="0" max="100" low="30" high="70" optimum="0" value="{{.Score}}" aria-label="Риск устройства"></meter>
+<details><summary>Из чего складывается оценка</summary><p>Для каждого совпадения применяется один фактор с наибольшим весом. Исключения и версии на ручной проверке не учитываются.</p>
+{{range .Reasons}}<p>{{.}}</p>{{else}}<p>Нет подтверждённых факторов с баллами.</p>{{end}}</details>
 {{else}}<p>Нет данных для оценки. Отсутствие совпадений не гарантирует безопасность.</p>{{end}}</section>
+<section class="card"><details><summary>Хронология устройства · 7 дней</summary>
+<small>До 50 последних отметок. Для каждого инцидента показано последнее срабатывание.</small>
+{{range .Timeline}}<div class="ops-line"><time>{{.At.Format "02.01 15:04"}} UTC</time><b>{{.Kind}}</b>{{if .Case}}<a href="/events/cases?id={{.Case}}">INC-{{.Case}} · {{.Title}}</a>{{else}}<span>{{.Title}}</span>{{end}}</div>{{else}}<p>Нет зарегистрированных изменений.</p>{{end}}</details></section>
 <section class="card"><h2 class="card-title">Открытые инциденты · до 20 за неделю</h2>
 {{range .Rows}}<p><a href="/events/cases?id={{.ID}}#detail">INC-{{.ID}} · {{.Title}}</a> · {{.Importance}}</p>{{else}}<p>Открытых инцидентов не найдено.</p>{{end}}
 <a href="/events?tab=explorer&amp;hours=168&amp;host={{.Host}}">Поиск по имени узла за неделю</a></section>
@@ -85,9 +139,18 @@
 {{range .Protection}}<p>{{.}}</p>{{else}}<p>В инвентаризации нет сведений об известных средствах защиты.</p>{{end}}
 <small>Наличие программы или службы не подтверждает, что защита активна.</small></section>
 <section class="card"><h2 class="card-title">Проверка обновлений · версий ПО в инвентаризации {{.Software}}</h2>
-<p>Сверяем точное название и версию с локальным каталогом. Перед обновлением проверьте применимость рекомендации.</p>
-{{range .Matches}}<div class="ops-line"><div><b>{{.Product}} · {{.Version}}</b><p>{{.Remedy}}</p></div><div>{{.CVE}} · CVSS {{.Score}}</div>
+<p>{{if .MirrorEnabled}}NVD · {{.Mirror.Count}} записей. {{if or (not .Mirror.Last) .Mirror.Problem}}Синхронизация неполная или данные устарели. {{end}}Сравниваем названия, версии и диапазоны CPE. Записи «Проверить» не влияют на риск.{{else}}Сверяем точное название и версию с локальным каталогом.{{end}} Перед обновлением проверьте применимость рекомендации.</p>
+{{range .Matches}}<div class="ops-line"><div><b>{{.Product}} · {{.Version}}</b><p>{{.Remedy}}</p></div><div>{{if .Criteria}}<a href="https://nvd.nist.gov/vuln/detail/{{.CVE}}" rel="noreferrer">{{.CVE}}</a>{{else}}{{.CVE}}{{end}} · CVSS {{if .NoScore}}—{{else}}{{.Score}}{{end}}</div>
+{{if .KEV}}<b class="risk-hot">CISA KEV · известная эксплуатация</b>{{end}}{{if .EPSS}}<span>EPSS · {{.EPSS}}</span>{{end}}
+{{if .Owner}}<span>Исполнитель · {{if eq .Owner $.User.ID}}вы{{else if $.Global}}{{or (index $.OwnerNames .Owner) "нет доступа"}}{{else}}назначен{{end}}</span>{{end}}
+{{if .Deadline}}<span>Срок · {{.Deadline}}</span>{{end}}
+{{if .Criteria}}<details><summary>NVD · {{if .Review}}Проверить поставщика или условия{{else}}Совпадение по продукту и версии{{end}}</summary><code>{{.Criteria}}</code><p>{{.Bounds}}</p></details>{{end}}
 {{if .Reason}}<p>Исключено из оценки до {{.Until}} UTC · {{.Reason}}</p>{{end}}
+{{if and $.Global (not $.Demo) (not .Review) (not .Reason)}}<details><summary>Исполнитель и срок{{if .Owner}} · назначено{{end}}</summary>
+<form action="?view=asset&amp;device={{$.Device}}" method="post">
+<input type="hidden" name="cve" value="{{.CVE}}"><input type="hidden" name="product" value="{{.Product}}"><input type="hidden" name="version" value="{{.Version}}">
+{{$owner:=.Owner}}<select name="owner" aria-label="Исполнитель"><option value="0">Не назначен</option>{{range $.Eligible}}<option value="{{.ID}}" {{if eq .ID $owner}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+<input name="deadline" aria-label="Срок" type="date" value="{{.Deadline}}"><button class="btn" name="action" value="assign">Сохранить</button></form></details>{{end}}
 {{if and $.Global (not $.Demo)}}<form method="post" action="?view=asset&amp;device={{$.Device}}">
 <input type="hidden" name="cve" value="{{.CVE}}"><input type="hidden" name="product" value="{{.Product}}"><input type="hidden" name="version" value="{{.Version}}">
 {{if .Reason}}<button name="action" value="restore" class="btn">Вернуть в оценку</button>{{else}}
@@ -95,12 +158,24 @@
 <label>Причина<input name="reason" maxlength="160" required></label>
 <label>Дней<input type="number" min="1" max="90" value="7" name="days" required></label>
 <button name="action" value="exclude" class="btn">Исключить на этом узле</button></details>{{end}}</form>{{end}}</div>{{else}}<p>Совпадений нет.</p>{{end}}
+{{if .History}}<details><summary>История замены версий · до 50 последних записей</summary>
+{{range .History}}<p>{{.Product}} {{.Version}} · {{.CVE}} · {{.Opened}} → {{.Closed}} UTC</p>{{end}}
+<p>Показываем замену версии по инвентаризации. Проверьте применимость CVE к новой версии.</p></details>{{end}}
 {{if and .Global (not .Demo)}}<details><summary>Добавить или обновить записи общего каталога</summary>
 <form method="post" action="?view=asset&amp;device={{.Device}}">
 <p>Вставьте массив JSON из проверенного бюллетеня. До 2 000 записей, 1 МиБ. Пример формата с вымышленными данными</p>
 <textarea name="catalog" required rows="5" aria-label="Каталог JSON" placeholder='[{"CVE":"CVE-2000-0000","Product":"Example","Version":"1.0","Score":7.5,"Remedy":"Обновить до 1.1"}]'></textarea>
 <button name="action" value="catalog" class="btn">Импортировать каталог</button></form></details>{{end}}</section>
 {{else}}
+{{with .Response}}
+<section class="card"><h2 class="card-title">Связь с агентами</h2>
+<div class="ops-line"><span>Зарегистрировано <b>{{.Agents}}</b></span><span>Сбор включён <b>{{.Enabled}}</b></span><span>Связь за 3 минуты <b>{{.Fresh}}</b></span></div>
+<p>Есть очередь у {{.Queued}} · сообщали о потерях за сутки {{.Loss}}</p>
+{{if lt .Fresh .Enabled}}<p role="status">Часть агентов со включённым сбором не выходила на связь за последние 3 минуты. Проверьте доставку.</p>{{end}}</section>
+<section class="card"><h2 class="card-title">Время реагирования · 7 дней</h2>
+<div class="ops-line"><div>MTTD · до обнаружения<br><strong>{{.MTTD}}</strong> · дел {{.Detected}}</div><div>MTTR · до закрытия<br><strong>{{.MTTR}}</strong> · дел {{.Resolved}}</div></div>
+<small>Среднее по инцидентам агентов с известным временем первого обнаружения. MTTD считается от первого события, MTTR от обнаружения до закрытия. Ложные срабатывания исключены. Прочерк означает отсутствие измерений.</small></section>
+{{end}}
 <section class="card"><div class="ops-line"><h2 class="card-title">Приём событий</h2><a href="?view=report&amp;export=csv">Выгрузить часы в CSV</a></div>
 <div class="ops-line"><div><strong>{{.Stats.Total}}</strong> за сутки</div><div>{{.Stats.Previous}} за предыдущие сутки</div><div>{{.Stats.EPS}} событий/с</div><div>Пик {{.Stats.Peak}} в час</div></div>
 {{if .Stats.Total}}<div class="ops-bars">{{range .Stats.Hours}}<div title="{{.Label}} UTC · {{.Count}}" role="img" aria-label="{{.Label}} UTC · {{.Count}}"><i style="height:{{.Percent}}%"></i></div>{{end}}</div>
@@ -108,7 +183,82 @@
 {{else}}<p>За завершённые часы событий нет. Текущий час появится в отчёте после его окончания.</p>{{end}}<p>{{.Stats.Conclusion}}</p><small>Порог всплеска — от 10 событий и минимум втрое выше среднего за активные дни из шести предыдущих.</small></section>
 <section class="card"><h2 class="card-title">Очередь сейчас · 7 дней</h2><div class="ops-line">
 <a href="/events/cases">Открыто · {{.Queue.Open}}</a><a href="/events/cases?filter=high">Высокий риск · {{.Queue.High}}</a><a href="/events/cases?filter=free">Без исполнителя · {{.Queue.Unassigned}}</a><a href="/events/cases?filter=late">Просрочено · {{.Queue.Overdue}}</a></div></section>
-{{if .Global}}<section class="card"><h2 class="card-title">Состояние SIEM</h2><div class="ops-line"><a href="/events?tab=sources">Передавали данные за 24 часа · {{.Queue.Reporting}} из {{.Queue.External}} внешних источников</a><span>База событий · {{.Stats.MiB}} МиБ без WAL</span></div></section>{{end}}
+<section class="card"><h2 class="card-title">Обновления ПО · неделя UTC</h2>
+<p>Учитываются пары «версия программы и CVE» по доступным устройствам. Замена версии не гарантирует устранения причины.</p>
+<div class="table-wrap"><table><thead><tr><th>Изменения</th>{{range .Trend}}<th>{{.Day}}</th>{{end}}</tr></thead><tbody>
+<tr><td>Обнаружено</td>{{range .Trend}}<td>{{.Opened}}</td>{{end}}</tr>
+<tr><td>Заменена версия</td>{{range .Trend}}<td>{{.Replaced}}</td>{{end}}</tr></tbody></table></div></section>
+{{if .Global}}<section class="card"><h2 class="card-title">Состояние SIEM</h2>
+{{with .Health}}<div class="ops-line"><span>Агенты · {{.Agents}}, без связи за сутки · {{.Silent}}</span><span>Пропуски за сутки · {{.Gaps}}</span><span>Ошибки доставки · {{.Failures}}</span></div>
+<div class="ops-line"><span>События с WAL · {{.EventBytes}} МиБ</span><span>NVD · {{.MirrorBytes}} МиБ</span><span>На диске свободно · {{.Free}} МиБ</span></div>
+{{if ge .Remaining 0}}<p>При росте баз на {{.Daily}} МиБ в сутки места хватит примерно на {{.Remaining}} дн.</p>{{else}}<p>Для прогноза нужны минимум сутки наблюдения и положительный рост объёма баз.</p>{{end}}
+<a href="?view=automation">Хранение журналов · {{.Days}} дн.</a>{{end}}<div class="ops-line"><a href="/events?tab=sources">Передавали данные за 24 часа · {{.Queue.Reporting}} из {{.Queue.External}} внешних источников</a><span>База событий · {{.Stats.MiB}} МиБ без WAL</span></div></section>{{end}}
 {{end}}</div>{{end}}
 {{define "auto-level"}}<option value="off">Выключено</option><option value="critical" {{if eq . "critical"}}selected{{end}}>Только критические</option><option value="high" {{if eq . "high"}}selected{{end}}>Высокие и критические</option>{{end}}
 {{define "connection-buttons"}}<input type="hidden" name="action" value="connection"><div><button class="btn btn-primary">Сохранить</button> <button class="btn" formnovalidate name="clear" value="yes">Отключить и очистить</button></div>{{end}}
+{{define "enterprise"}}
+{{if eq .Tab "playbooks"}}
+{{if not .Demo}}
+<section class="card">
+<h2 class="card-title">Новый сценарий</h2>
+<p>Применяется первый подходящий сценарий в порядке создания. Действия выполняются при создании нового инцидента.</p>
+<form data-play-builder action="?view=playbooks" method="post">
+{{with .Draft}}
+<label>Название <input name="name" required maxlength="60" value="{{.Name}}" placeholder="Дежурная смена"></label>
+<div class="flow-grid">
+<fieldset><legend>1 · Событие</legend>
+<label>Источник<select name="origin"><option value="any">Все источники</option><option value="agent" {{if eq .Origin "agent"}}selected{{end}}>Обнаружение агента</option><option value="chain" {{if eq .Origin "chain"}}selected{{end}}>Цепочка корреляции</option></select></label>
+</fieldset>
+<fieldset><legend>2 · Условия</legend>
+<label>Приоритет<select name="level"><option value="any">Любой</option><option value="high" {{if eq .Level "high"}}selected{{end}}>Высокий и критический</option><option value="critical" {{if eq .Level "critical"}}selected{{end}}>Критический</option></select></label>
+<label><input name="free" type="checkbox" value="yes" {{if .Free}}checked{{end}}> Только без исполнителя</label></fieldset>
+<fieldset><legend>3 · Действия</legend>
+<label>Срок в часах · 0 без срока<input type="number" name="hours" min="0" max="720" required value="{{.Hours}}"></label>
+<label><input type="checkbox" name="ticket" value="yes" {{if .Ticket}}checked{{end}}> Создать внутреннюю заявку</label>
+<label>Заметка в хронологии<textarea name="note" required rows="3" maxlength="400">{{.Note}}</textarea></label>
+</fieldset></div>
+{{if $.Preview}}<p data-preview-result role="status">Совпадений среди новых инцидентов за 7 дней · {{.Matches}}. Проверены условия этого сценария без учёта других. Никакие действия не выполнялись.</p>{{end}}
+<div class="ops-line"><button class="btn" name="action" value="preview">Проверить условия</button>
+<label><input type="checkbox" name="confirm" value="yes"> Подтверждаю автоматическое выполнение</label>
+<button class="btn btn-primary" name="action" value="play">Включить сценарий</button></div>{{end}}</form></section>
+{{end}}
+<section class="card"><h2 class="card-title">Активные сценарии · {{len .Plays}}</h2>
+{{range .Plays}}<div class="ops-line"><div><b>{{.Name}}</b> · {{if eq .Origin "agent"}}агенты{{else if eq .Origin "chain"}}корреляция{{else}}все источники{{end}} → {{if eq .Level "any"}}любая важность{{else if eq .Level "high"}}высокая и критическая{{else}}критическая{{end}}{{if .Free}} · без исполнителя{{end}} → заметка{{if .Hours}} · {{.Hours}} ч{{end}}{{if .Ticket}} · заявка{{end}}<p>{{.Note}}</p><small>Связанных инцидентов · {{.Runs}}</small></div>
+{{if not $.Demo}}<form method="post" action="?view=playbooks"><input type="hidden" name="id" value="{{.ID}}"><label><input required type="checkbox" name="confirm" value="yes"> Подтверждаю</label> <button class="btn" name="action" value="remove_play">Удалить сценарий</button></form>{{end}}</div>
+{{else}}<p>Пока нет сценариев. Для начала проверьте условия без включения.</p>{{end}}
+<a href="?view=automation">Проверить журнал доставки и подключить внешние действия</a></section>
+{{else if eq .Tab "behavior"}}
+<section class="card"><h2 class="card-title">Отклонения за 24 часа · {{len .Deviations}}</h2>
+<p>Сравниваем успешные входы на одном устройстве с шестью предыдущими днями. Нужно не менее трёх активных дат UTC. Выводим до 100 групп по адресу и часу.</p>
+<details><summary>Как читать результаты</summary><p>Новый IP отсутствовал в истории учётной записи на этом устройстве. Необычный час означает, что в этот час UTC раньше не было входов. Всплеск — минимум 10 входов с одного адреса за час и как минимум втрое больше среднего за активный день. Проверьте смену графика, VPN и объём доступных журналов.</p></details>
+{{range .Deviations}}<div class="ops-line"><div><small>{{.Time}} UTC · {{index $.DeviceNames .Device}}</small><p><b>{{.User}}</b> · {{or .IP "IP не указан"}}</p>
+{{if .NewIP}}<span class="flag">Новый IP</span>{{end}}{{if .OddHour}}<span class="flag">Необычный час</span>{{end}}{{if .Spike}}<b class="risk-hot">Всплеск</b>{{end}}</div><div>За час · {{.Events}}<br><small>В истории · {{.Previous}} за {{.Days}} дн.</small></div>
+<div><a href="/events?tab=explorer&amp;hours=168&amp;host={{index $.DeviceNames .Device}}&amp;user={{.User}}">События ↗</a> · <a href="?view=asset&amp;device={{.Device}}">Риск узла</a></div></div>
+{{else}}<p>Нет отклонений или пока недостаточно истории входов.</p>{{end}}</section>
+{{else if eq .Tab "knowledge"}}
+<section class="card"><form class="ops-line" action="/events/operations" method="get"><input type="hidden" name="view" value="knowledge"><input name="q" value="{{.Search}}" placeholder="Поиск по инструкциям и результатам" aria-label="Запрос" maxlength="125"><button class="btn btn-primary">Найти материалы</button></form>
+{{if .Search}}{{range .References}}<div class="ops-line"><div><b>{{.Label}}</b><p>{{.Excerpt}}</p></div></div>{{else}}<p>Нет совпадений.</p>{{end}}{{end}}</section>
+<section class="card"><h2 class="card-title">Инструкции смены · {{len .Articles}}</h2>
+<p>Эти материалы доступны всем аналитикам. Помощник автоматически подбирает до трёх фрагментов из инструкций и итогов доступных расследований.</p>
+{{if and .Global (not .Demo)}}<details><summary>Добавить инструкцию</summary>
+<form method="post" action="?view=knowledge"><label>Название <input required name="title" maxlength="75"></label>
+<label>Текст без секретов и данных клиентов<textarea rows="6" required name="body" maxlength="3000"></textarea></label>
+<button name="action" value="article" class="btn btn-primary">Добавить для всех аналитиков</button></form></details>{{end}}
+{{range .Articles}}<details id="kb-{{.ID}}"><summary>KB-{{.ID}} · {{.Title}}</summary><p class="kb-copy">{{.Body}}</p>
+{{if and $.Global (not $.Demo)}}<form method="post" action="?view=knowledge"><input type="hidden" name="id" value="{{.ID}}"><label><input type="checkbox" required name="confirm" value="yes"> Подтверждаю удаление</label> <button name="action" value="remove_article" class="btn">Удалить</button></form>{{end}}</details>{{end}}</section>
+{{else if eq .Tab "branches"}}
+<section class="card"><div class="ops-line"><h2 class="card-title">Филиалы · {{len .Branches}}</h2><div><a href="?view=branches&amp;export=csv">CSV</a> · <a href="?view=branches&amp;export=json">JSON</a>{{if .Global}} · <a href="/device-groups">Группы устройств</a>{{end}}</div></div>
+<p>Филиал соответствует группе устройств. Инцидент учитывается, если все его устройства входят в группу. Группы могут пересекаться. Название организации служит для группировки и не меняет права.</p>
+{{range .Branches}}<div class="ops-line"><div><small>{{or .Organization "Без организации"}}</small><h3>{{.Name}}</h3><span>Устройства · {{.Devices}}</span></div>
+<div>Открыто · {{.Open}}<br>Высокий риск · {{.High}}<br>Просрочено · {{.Overdue}}</div>
+{{if $.Global}}<div><a href="?view=branches&amp;device={{.ID}}#archive">Архив за 30 дней</a>{{if .Scheduled}}<p>Ежедневно · UTC{{if .Mail}} · SMTP{{end}}</p>{{end}}
+{{if not $.Demo}}<details><summary>Настроить филиал</summary>
+<form action="?view=branches" method="post"><input type="hidden" name="id" value="{{.ID}}"><label>Организация <input name="org" maxlength="60" value="{{.Organization}}" required></label>
+<label><input type="checkbox" value="yes" name="schedule" {{if .Scheduled}}checked{{end}}> Ежедневный отчёт</label>
+<label><input type="checkbox" name="mail" value="yes" {{if .Mail}}checked{{end}}> Отправлять сводку всем получателям SMTP из настроек сервера</label><small>Только при ежедневном отчёте. Проверьте список получателей. При ошибке повторной отправки в этот день нет.</small> <button class="btn" name="action" value="branch">Сохранить</button></form></details>{{end}}</div>{{end}}</div>
+{{else}}<p>Нет доступных групп устройств.</p>{{end}}</section>
+{{if and .Global .Device}}<section class="card" id="archive"><h2 class="card-title">Ежедневные отчёты · группа №{{.Device}}</h2>
+{{if .Archive}}<p>Изменения рассчитаны относительно предыдущего доступного снимка. Полоса показывает долю открытых инцидентов высокого риска.</p>{{end}}
+{{range .Archive}}<div class="ops-line"><b>{{.Day}}</b><span>Устройства · {{.Devices}}</span><span>Открыто · {{.Open}}{{if .Change}} · изменение {{printf "%+d" .Change}}{{end}}</span><span>Высокий риск · {{.High}}{{if .Open}} <meter min="0" max="{{.Open}}" value="{{.High}}" aria-label="Высокий риск из открытых"></meter>{{end}}{{if .HighChange}} ({{printf "%+d" .HighChange}}){{end}}</span><span>Просрочено · {{.Overdue}}</span></div>{{else}}<p>Отчётов пока нет. После включения первый снимок появится в течение десяти минут.</p>{{end}}</section>{{end}}
+{{end}}
+{{end}}

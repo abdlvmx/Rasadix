@@ -7,9 +7,10 @@
 
 {{define "incident-center"}}
 {{$c := .Center}}
-<div class="ic">
-  <section class="card siem-overview" aria-label="Состояние безопасности за 7 дней">
-    <div><h2 class="card-title">Очередь за 7 дней</h2><a href="/events/cases?filter=open">Открыть расследования →</a></div>
+{{template "widget-controls" .}}
+<div class="ic" id="widgets" data-board="center">
+  <section class="card siem-overview" data-widget="Очередь" aria-label="Состояние безопасности за 7 дней">
+    <div><h2 class="card-title"><svg class="ico"><use href="#i-shield"/></svg> Очередь за 7 дней</h2><a href="/events/cases?filter=open">Открыть расследования →</a></div>
     <a href="/events/cases?filter=open"><strong>{{$c.Queue.Open}}</strong> Открыто</a>
     <a href="/events/cases?filter=high"><strong {{if $c.Queue.High}}class="ic-danger"{{end}}>{{$c.Queue.High}}</strong> Высокий приоритет</a>
     <a href="/events/cases?filter=free"><strong>{{$c.Queue.Unassigned}}</strong> Без ответственного</a>
@@ -37,22 +38,30 @@
     </form>
   </div>
   {{if not $c.Enabled}}<div class="banner">Для выбранных устройств сбор сейчас выключен. {{if .User.IsAdmin}}<a href="{{.Navigation.Collection}}">Настроить сбор</a>{{end}}</div>{{end}}
-  <section class="card ic-summary" aria-label="Сводка инцидентов">
+  <section class="card ic-summary" data-widget="Сводка" aria-label="Сводка инцидентов">
     <div class="ic-risk ic-{{$c.Tone}}">
       <span>Угроза на устройствах</span>
       <strong><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>{{$c.Risk}}</strong>
     </div>
-    <a href="{{$c.DayLink}}"><span>За 24 часа</span><strong>{{$c.Day}}</strong></a>
-    <a href="{{$c.WeekLink}}"><span>За 7 дней</span><strong>{{$c.Week}}</strong></a>
-    <a href="{{$c.OpenLink}}"><span>Открытые</span><strong>{{$c.Open}}</strong></a>
-    <a href="{{$c.HighLink}}"><span>Из них высокой важности</span><strong {{if $c.High}}class="ic-danger"{{end}}>{{$c.High}}</strong></a>
+    <a href="{{$c.DayLink}}"><span>За 24 часа<svg class="ico"><use href="#i-activity"/></svg></span><strong>{{$c.Day}}</strong></a>
+    <a href="{{$c.WeekLink}}"><span>За 7 дней<svg class="ico"><use href="#i-trend"/></svg></span><strong>{{$c.Week}}</strong></a>
+    <a href="{{$c.OpenLink}}"><span>Открытые<svg class="ico"><use href="#i-list"/></svg></span><strong>{{$c.Open}}</strong></a>
+    <a href="{{$c.HighLink}}"><span>Из них высокой важности<svg class="ico"><use href="#i-warning"/></svg></span><strong {{if $c.High}}class="ic-danger"{{end}}>{{$c.High}}</strong></a>
   </section>
-  <figure data-picture class="card ic-chart" aria-labelledby="activity-title">
+  <figure data-picture class="card ic-chart" data-widget="Активность" aria-labelledby="activity-title">
     <figcaption class="ic-heading">
       <h2 class="card-title" id="activity-title">Активность обнаружений · {{$c.Total}}</h2>
       {{if $c.Peak}}<span>{{$c.Peak}}</span>{{end}}
     </figcaption>
+    {{if $c.Open}}
+    <div class="risk-profile">
+      <div class="risk-key"><a href="{{$c.OpenLink}}">Открытые · {{$c.Open}}</a>
+      {{range $c.Distribution}}<span data-level="{{.Code}}">{{.Label}} · {{.Count}}</span>{{end}}</div>
+      <div class="risk-bar" aria-hidden="true">{{range $c.Distribution}}<i data-level="{{.Code}}" style="flex:{{.Count}}"></i>{{end}}</div>
+    </div>
+    {{end}}
     {{if $c.Total}}
+    <output id="incident-hour">Выберите интервал для просмотра карточек</output>
     <div class="ic-plot ic-{{$c.Period}}">
       {{range $c.Bars}}
       <a class="ic-bin{{if .Peak}} ic-peak{{end}}" href="{{.Link}}" aria-label="{{.Range}}, карточек {{.Count}}" title="{{.Range}} · {{.Count}}">
@@ -61,14 +70,14 @@
       </a>
       {{end}}
     </div>
-    <p>Начало интервала · шаг {{$c.Interval}}. Выберите столбец, чтобы открыть соответствующие карточки.</p>
+    <p>Начало интервала · шаг {{$c.Interval}}. Нажмите на столбец для перехода к карточкам.</p>
     {{else}}<div class="ic-empty">За выбранный период срабатываний нет. <a href="{{.Navigation.Logs}}">Открыть журнал</a></div>{{end}}
     <details><summary>Как рассчитывается сводка</summary>
       <p>Каждая карточка учитывается один раз по времени последнего срабатывания на сервере. Повтор переносит её в более поздний интервал. Закрытые карточки входят в статистику, ложные срабатывания исключены.</p>
       <p>Уровень угрозы определяется самой важной открытой карточкой за выбранный период. Информационные карточки дают низкий уровень. Учитываются только доступные вам устройства. Устройств с включённым сбором — {{$c.Enabled}}.</p>
     </details>
   </figure>
-  <div class="ic-ranks">
+  <div class="ic-ranks" data-widget="Рейтинги">
     <section class="card">
       <div class="ic-heading"><h2 class="card-title">Устройства с инцидентами</h2><span>Карточки</span></div>
       {{if $c.Hosts}}{{template "incident-ranking" $c.Hosts}}{{else}}<p>Нет устройств с инцидентами за период.</p>{{end}}
@@ -79,7 +88,7 @@
     </section>
   </div>
   {{if $c.Chains}}
-  <section class="card">
+  <section class="card" data-widget="Корреляция">
     <h2 class="card-title">Корреляция</h2>
     <p>До 20 последних цепочек за период. Время в UTC. Блокировки связаны только по IP.</p>
     {{range $c.Chains}}
@@ -93,20 +102,25 @@
     {{end}}
   </section>
   {{end}}
-  <section class="card ic-list" id="incident-list">
+  <section class="card ic-list" data-widget="Инциденты" id="incident-list">
     <div class="ic-heading"><h2 class="card-title">Инциденты{{if $c.Filter}} · {{$c.Filter}}{{end}}</h2>
       {{if $c.Filter}}<a href="{{$c.ResetLink}}">Сбросить фильтр</a>{{end}}
     </div>
     {{if $c.Rows}}
+    <div class="ic-local">
+      <input type="search" aria-label="Поиск по текущей странице инцидентов" placeholder="Поиск на этой странице…" id="incident-search">
+      <span role="status" id="incident-count"></span>
+    </div>
     <div class="ic-row ic-head"><span>Срабатывание</span><span>Устройство</span><span>Объект или IP</span><span>Важность</span><span>Состояние</span></div>
     {{range $c.Rows}}
     <a class="ic-row ic-entry" href="/events/findings/{{.ID}}">
       <span><b>{{.Title}}</b><small>№{{.ID}} · {{dateTime .ObservedAt}}</small></span>
       <span>{{.Host}}</span><span>{{if .Source}}{{.Source}}{{else if .Detail}}{{.Detail}}{{else}}—{{end}}</span>
-      <span><span class="badge {{if eq .Severity "high"}}badge-red{{else if eq .Severity "medium"}}badge-amber{{else}}badge-gray{{end}}">{{.Importance}}</span></span>
-      <span>{{.State}}</span>
+      <span><span class="severity" data-level="{{.Severity}}">{{.Importance}}</span></span>
+      <span><span class="badge badge-accent">{{.State}}</span></span>
     </a>
     {{end}}
+    <p hidden id="incident-none">На этой странице совпадений нет.</p>
     <nav aria-label="Страницы инцидентов" class="ic-pages">
       <span>{{$c.Start}}–{{$c.End}} из {{$c.Matches}}</span>
       {{if $c.Prev}}<a href="{{$c.Prev}}">Назад</a>{{end}}{{if $c.Next}}<a href="{{$c.Next}}">Далее</a>{{end}}

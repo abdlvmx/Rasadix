@@ -76,9 +76,9 @@
 </fieldset>
 <label>История для проверки<select name="days"><option value="1">24 часа</option><option value="7" {{if eq $p.Days 7}}selected{{end}}>7 дней</option></select></label>
 <button class="btn" name="action" value="preview">Проверить без сохранения</button>
-{{if $p.Preview}}<div class="banner">Проверка за {{$p.Days}} дн. Показано {{len $p.Results}} из максимум 20 последних совпадений. Изменения не сохранены.</div>
+{{if $p.Preview}}<div data-preview-result><div class="banner">Проверка за {{$p.Days}} дн. Показано {{len $p.Results}} из максимум 20 последних совпадений. Изменения не сохранены.</div>
 {{range $p.Results}}<details><summary>{{.Severity}} · {{if .Device}}Агент №{{.Device}}{{else}}{{.Host}}{{end}}{{if .User}} · {{.User}}{{end}}{{if .IP}} · {{.IP}}{{end}}</summary>
-<ol>{{range .Steps}}<li>{{.Time}} UTC · {{.Source}} · {{.Kind}} · {{.Label}}</li>{{end}}</ol></details>{{end}}{{end}}
+<ol>{{range .Steps}}<li>{{.Time}} UTC · {{.Source}} · {{.Kind}} · {{.Label}}</li>{{end}}</ol></details>{{end}}</div>{{end}}
 <label class="check-label"><input type="checkbox" name="enabled" value="1" {{if $r.Enabled}}checked{{end}}>Включить в центре инцидентов</label>
 <button class="btn btn-primary" name="action" value="save">Сохранить правило</button>
 </form>

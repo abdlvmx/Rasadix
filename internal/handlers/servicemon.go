@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"rasadix/internal/auth"
 	"rasadix/internal/monitor"
@@ -78,6 +79,7 @@ type checkHour struct {
 }
 
 type serviceMonData struct {
+	Load       *loadSnapshot
 	Hours      [24]checkHour
 	AvgLatency int
 
@@ -110,11 +112,11 @@ func (a *App) ServiceMonitorPage(w http.ResponseWriter, r *http.Request) {
 			}
 			c.LastCheck = tz.DateTime(last)
 			c.Enabled = en == 1
-			switch c.Status {
-			case "up":
+			switch {
+			case c.Enabled && c.Status == "up":
 				data.Up++
 				data.AvgLatency += c.Latency
-			case "down":
+			case c.Enabled && c.Status == "down":
 				data.Down++
 			}
 			data.Total++
@@ -126,6 +128,10 @@ func (a *App) ServiceMonitorPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if data.Up > 0 {
 		data.AvgLatency /= data.Up
+	}
+	start := time.Now().UTC().Truncate(time.Hour).Add(-23 * time.Hour)
+	for i := range data.Hours {
+		data.Hours[i].Label = tz.DateTime(start.Add(time.Duration(i) * time.Hour).Format(time.DateTime))
 	}
 	// Час без измерений оставляем пустым, чтобы отличить его от сбоя.
 	history, err := a.DB.Query(`SELECT strftime('%Y-%m-%d %H:00:00', ts) AS hour,
@@ -148,6 +154,7 @@ func (a *App) ServiceMonitorPage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		log.Printf("ServiceMonitorPage history: %v", err)
 	}
+	data.Load, _ = a.deviceLoad(0)
 	web.RenderPage(w, "servicemon", data)
 }
 

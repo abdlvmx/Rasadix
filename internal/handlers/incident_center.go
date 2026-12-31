@@ -28,7 +28,13 @@ type incidentRow struct {
 	securityevents.Incident
 	Host, State, Importance string
 }
+type severityGroup struct {
+	Code, Label string
+	Count       int
+}
+
 type incidentCenter struct {
+	Distribution                                                      []severityGroup
 	Queue                                                             securityevents.QueueSummary
 	Chains                                                            []securityevents.ChainIncident
 	Day, Week, Total, Open, High, Enabled                             int
@@ -204,7 +210,7 @@ func buildCenter(q url.Values, device int64, now time.Time, all []securityevents
 	}
 	hosts := map[int64]int{}
 	ips := map[string]int{}
-	medium := 0
+	counts := make(map[string]int)
 	for _, i := range all {
 		age := now.Sub(i.ObservedAt)
 		if age < 24*time.Hour {
@@ -224,12 +230,10 @@ func buildCenter(q url.Values, device int64, now time.Time, all []securityevents
 		high := open && i.Severity == "high"
 		if open {
 			c.Open++
+			counts[i.Severity]++
 		}
 		if high {
 			c.High++
-		}
-		if open && i.Severity == "medium" {
-			medium++
 		}
 		if (focus == "open" && !open) || (focus == "high" && !high) || (selected >= 0 && selected != idx) || (source != "" && source != i.Source) {
 			continue
@@ -253,13 +257,27 @@ func buildCenter(q url.Values, device int64, now time.Time, all []securityevents
 	if c.End < c.Matches {
 		c.Next = link(c.Period, device, focus, page+1)
 	}
+	remaining := c.Open
+	for _, code := range []string{"critical", "high", "medium", "low", "info"} {
+		if n := counts[code]; n > 0 {
+			c.Distribution = append(c.Distribution, severityGroup{code, securityevents.SeverityLabel(code), n})
+			remaining -= n
+		}
+	}
+	if remaining > 0 {
+		c.Distribution = append(c.Distribution, severityGroup{"unknown", "Не указана", remaining})
+	}
 	switch {
+	case counts["critical"] > 0:
+		c.Risk, c.Tone = "Критический", "critical"
 	case c.High > 0:
 		c.Risk, c.Tone = "Высокий", "high"
-	case medium > 0:
+	case counts["medium"] > 0:
 		c.Risk, c.Tone = "Средний", "medium"
-	case c.Open > 0:
+	case counts["low"]+counts["info"] > 0:
 		c.Risk, c.Tone = "Низкий", "low"
+	case c.Open > 0:
+		c.Risk, c.Tone = "Не определён", "quiet"
 	case c.Total > 0:
 		c.Risk, c.Tone = "Нет открытых", "quiet"
 	default:

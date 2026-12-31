@@ -26,6 +26,7 @@ import (
 	"rasadix/internal/edition"
 	"rasadix/internal/handlers"
 	"rasadix/internal/ingest"
+	"rasadix/internal/maintenance"
 	"rasadix/internal/netaccess"
 	"rasadix/internal/netiface"
 	"rasadix/internal/notify"
@@ -138,7 +139,7 @@ func main() {
 	// создала бы новый config.json рядом с распакованным установщиком.
 	if installationGuardErr == nil && !*install && !*uninstall && !*restart && (!*status || runtime.GOOS == "windows") {
 		zone := ""
-		if !*demoMode && config.ValidateFile() == nil {
+		if !*demoMode && maintenance.Pending(config.DataDir()) == "" && config.ValidateFile() == nil {
 			zone = config.Load().Timezone
 		}
 		if err := tz.Set(zone); err != nil {
@@ -320,6 +321,11 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 		os.Setenv("NETADMIN_DATA_DIR", dir)
 		web.SetDemo(true)
 	}
+	if !demoMode {
+		if err := maintenance.Startup(config.DataDir()); err != nil {
+			return fmt.Errorf("обслуживание перед запуском: %w", err)
+		}
+	}
 	if err := config.ValidateFile(); err != nil {
 		return winsvc.Permanent(fmt.Errorf("настройки сервера: %w; запуск отменён до изменения базы", err))
 	}
@@ -345,11 +351,16 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 	}
 
 	// материализуем config.json и токен агента при первом запуске
-	config.Load()
+	if err := tz.Set(config.Load().Timezone); err != nil {
+		log.Printf("часовой пояс: %v", err)
+	}
 
 	if demoMode {
 		if err := demo.Seed(database); err != nil {
 			return fmt.Errorf("демо-режим, наполнение базы: %w", err)
+		}
+		if err := demo.SeedJobs(database); err != nil {
+			return fmt.Errorf("демо-задания: %w", err)
 		}
 	}
 
@@ -408,6 +419,7 @@ func serve(demoMode bool, stop <-chan struct{}) error {
 	}
 
 	app := &handlers.App{
+		HSTS:   transport.HSTS,
 		DB:     database,
 		Ingest: ingest.New(database, config.MetricsRetentionDays, config.EventsRetentionDays, config.AuditRetentionDays),
 		Allow:  allow,

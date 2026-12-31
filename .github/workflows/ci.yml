@@ -29,10 +29,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Проверка комплекта Docker Compose
         run: |
           python3 scripts/package-compose.py --version 0.0.0-ci
+          python3 scripts/check_release.py dist/Rasadix-Compose.tar.gz dist/Rasadix-GHCR.tar.gz
           tar -xzf dist/Rasadix-GHCR.tar.gz -C "$RUNNER_TEMP"
           docker compose -f "$RUNNER_TEMP/Rasadix-GHCR/compose.ghcr.yaml" config --images | grep -Fx ghcr.io/abdlvmx/rasadix:events-0.0.0-ci
           tar -xzf dist/Rasadix-Compose.tar.gz -C "$RUNNER_TEMP"
@@ -49,9 +52,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
           cache: true
@@ -90,8 +95,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
           cache: true

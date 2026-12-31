@@ -1,5 +1,5 @@
 {{define "title"}}{{if eq .Tab "center"}}Центр инцидентов{{else if eq .Tab "explorer"}}Event Explorer{{else if eq .Tab "logs"}}Журнал событий{{else}}SIEM{{end}}{{end}}
-{{define "extra_head"}}
+{{define "extra_head"}}<link rel="stylesheet" href="/static/siem.css">
 {{if eq .Tab "center"}}<link rel="stylesheet" href="/static/incident-center.css">{{end}}
 <style>
 .events-policy{display:grid;gap:8px;max-width:440px;padding:12px 0}.events-policy label{display:flex;gap:8px;align-items:flex-start;font-size:12px}.events-policy input[type=checkbox]{flex:none;margin-top:3px}.events-fields{white-space:pre-wrap;overflow-wrap:anywhere;max-width:480px;font-size:11px}.events-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.events-filter label{display:grid;gap:4px;font-size:12px}.events-health{margin-top:5px;font-size:12px;overflow-wrap:anywhere}.events-status{min-width:190px}
@@ -29,11 +29,11 @@
 .ex summary{cursor:pointer;overflow-wrap:anywhere}.ex-saved{margin-top:14px}
 .ex-chart{height:88px;display:flex;gap:4px;margin:12px 0 6px;border-bottom:1px solid var(--border)}
 .ex-chart a,.ex-chart div{flex:1;display:grid;align-items:end}.ex-chart i{display:block;background:var(--accent);border-radius:3px 3px 0 0}.ex-chart a:hover{opacity:.7}
-.ex-event{border-top:1px solid var(--border);padding:12px 0}.ex-line{display:inline-grid;width:95%;grid-template-columns:155px 85px 1fr 2fr;gap:10px;font-size:13px;vertical-align:middle}
+.ex-event{border-top:1px solid var(--border);padding:12px 0}
 .ex-event:not([open]) .ex-line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ex-high,.ex-critical{color:var(--danger,#c94539)}
 .ex-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.ex pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--accent-soft);font-size:12px}
-@media(max-width:850px){.ex-filters,.ex-line{grid-template-columns:repeat(2,minmax(0,1fr))}.ex-data{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.ex-filters,.ex-line{grid-template-columns:minmax(0,1fr)}.ex-query{grid-column:auto}}
+@media(max-width:850px){.ex-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ex-data{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.ex-filters{grid-template-columns:minmax(0,1fr)}.ex-query{grid-column:auto}}
 </style>
 {{end}}
 {{define "content"}}
@@ -79,7 +79,7 @@
 <label>Правило<select name="rule"><option value="">Все правила</option>{{range .Rules}}<option value="{{.ID}}" {{if eq $.RuleFilter .ID}}selected{{end}}>{{.Title}}</option>{{end}}</select></label><button class="btn btn-ghost btn-sm">Показать</button>
 </form>
 <div class="table-wrap"><table id="events-findings"><thead><tr><th>Обнаружение / ПК</th><th>Важность</th><th>События</th><th>Состояние / ответственный</th><th>Последнее событие</th></tr></thead><tbody>
-{{range .Findings}}<tr><td class="events-summary"><a href="/events/findings/{{.ID}}"><b>{{.Title}}</b></a><div>{{.Hostname}}</div><div class="text-muted">{{.Summary}}</div></td><td><span class="badge {{if eq .Severity "high"}}badge-red{{else if eq .Severity "medium"}}badge-yellow{{else}}badge-gray{{end}}">{{.SeverityLabel}}</span></td><td>{{.EventCount}}</td><td>{{.StateLabel}}<div class="text-muted">{{.AssigneeName}}</div></td><td>{{dateTime .LastEvent}}</td></tr>
+{{range .Findings}}<tr><td class="events-summary"><a href="/events/findings/{{.ID}}"><b>{{.Title}}</b></a><div>{{.Hostname}}</div><div class="text-muted">{{.Summary}}</div></td><td><span class="severity" data-level="{{.Severity}}">{{.SeverityLabel}}</span></td><td>{{.EventCount}}</td><td>{{.StateLabel}}<div class="text-muted">{{.AssigneeName}}</div></td><td>{{dateTime .LastEvent}}</td></tr>
 {{else}}<tr><td colspan="5" class="empty">Карточек по выбранным фильтрам нет. {{if .User.IsAdmin}}<a href="{{.Navigation.Collection}}">Проверить и настроить сбор</a>{{else}}Настройку сбора выполняет администратор.{{end}}</td></tr>{{end}}
 </tbody></table></div></section>{{end}}
 {{if eq .Tab "collection"}}<div class="card" style="margin-bottom:18px">
@@ -134,7 +134,7 @@
 <label>От (UTC)<input type="datetime-local" name="from" value="{{.From}}"></label><label>До (UTC)<input type="datetime-local" name="to" value="{{.To}}"></label><button class="btn btn-primary">Применить</button><a href="/events?tab=logs">Сбросить</a>
 </form>
 <div class="table-wrap"><table id="events-recent"><thead><tr><th>Время / устройство</th><th>Что произошло</th><th>Канал / запись</th><th>Подробности</th></tr></thead><tbody>
-{{range .Events}}<tr><td>{{dateTime .TimeUTC}}<div>{{.Hostname}}</div></td><td class="events-summary"><b>{{.Title}}</b><div class="text-muted">{{.Summary}}</div></td><td><span class="badge badge-accent">{{.Channel}}</span><div class="text-muted">{{if or (eq .Channel "System") (eq .Channel "Security")}}{{.EventID}} / {{.RecordID}}{{else}}{{.Provider}}{{end}}</div></td><td><details><summary>Подробности</summary><div class="events-data">{{range .EventDescription.Fields}}<div><span class="text-muted">{{.Label}}:</span> {{.Value}}</div>{{end}}</div><details><summary>Технические данные</summary><pre class="events-fields">{{.JSON}}</pre></details></details></td></tr>{{else}}<tr><td colspan="4" class="empty">Событий по выбранным фильтрам нет.</td></tr>{{end}}
+{{range .Events}}<tr><td><time>{{dateTime .TimeUTC}}</time><div><b>{{.Hostname}}</b></div></td><td class="events-summary"><b>{{.Title}}</b><div class="text-muted">{{.Summary}}</div></td><td><span class="badge badge-accent">{{.Channel}}</span><div class="text-muted">{{if or (eq .Channel "System") (eq .Channel "Security")}}{{.EventID}} / {{.RecordID}}{{else}}{{.Provider}}{{end}}</div></td><td><details><summary>Подробности</summary><div class="events-data">{{range .EventDescription.Fields}}<div><span class="text-muted">{{.Label}}:</span> {{.Value}}</div>{{end}}</div><details><summary>Технические данные</summary><pre class="events-fields">{{.JSON}}</pre></details></details></td></tr>{{else}}<tr><td colspan="4" class="empty">Событий по выбранным фильтрам нет.</td></tr>{{end}}
 </tbody></table></div></div>
 <div class="card"><div class="card-header"><span class="card-title">Разрывы чтения журналов</span></div><div class="table-wrap"><table><thead><tr><th>Получено</th><th>Устройство</th><th>Канал</th><th>Причина</th></tr></thead><tbody>
 {{range .Gaps}}<tr><td>{{dateTime .TimeUTC}}</td><td>{{.Hostname}}</td><td>{{.Channel}}</td><td title="{{.Reason}}">{{.ReasonLabel}}</td></tr>{{else}}<tr><td colspan="4" class="empty">Разрывов чтения по выбранным фильтрам нет.</td></tr>{{end}}
@@ -151,7 +151,7 @@
 <label class="check-label"><input type="checkbox" name="ticket" value="1" {{if .AutoTicket}}checked{{end}}>Создавать внутреннюю заявку</label>
 <label class="check-label"><input type="checkbox" name="email" value="1" {{if .Email}}checked{{end}}>Уведомлять получателей SMTP</label>
 {{if .Series}}<label>Порог отказов<input type="number" name="threshold" min="1" max="100" value="{{.Threshold}}" required></label>{{else}}<input type="hidden" name="threshold" value="1">{{end}}
-<label>{{if .Agent}}Порог отсутствия связи{{else if .Series}}Интервал подсчёта{{else}}Интервал объединения{{end}}, минут<input type="number" name="window" min="1" max="120" value="{{.WindowMinutes}}" required></label><button class="btn btn-primary btn-sm" {{if $.Demo}}disabled{{end}}>Сохранить правило</button></form>
+<label>{{if .Agent}}Порог отсутствия связи{{else if .Series}}Интервал подсчёта{{else}}Интервал объединения{{end}}, минут<input type="number" name="window" min="1" max="120" value="{{.WindowMinutes}}" required></label><button class="btn btn-primary btn-sm" {{if $.Demo}}disabled{{end}}>Сохранить правило</button>{{if and (not .Agent) (not $.Demo)}}<button type="button" class="btn btn-sm" data-rule-test>Проверить на истории</button><output role="status"></output>{{end}}</form>
 <details style="margin-top:14px"><summary>Добавить временное исключение</summary><form method="post" action="/events/rules/{{.ID}}/exceptions" class="events-rule-form" style="margin-top:10px">
 <label>Устройство<select name="device" required>{{if or .Agent (eq .ID "windows_shutdown")}}<option value="">Выберите устройство</option>{{else}}<option value="0">Все устройства</option>{{end}}{{range $.Devices}}{{if and .Enrolled (eq .Linux $linux)}}<option value="{{.ID}}">{{.Hostname}}</option>{{end}}{{end}}</select></label>
 {{if or .Agent (eq .ID "windows_shutdown")}}<input type="hidden" name="scope" value="device">{{else}}
@@ -181,4 +181,4 @@
 <button class="btn btn-ghost btn-sm" {{if .Demo}}disabled{{end}}>Подготовить восстановление</button></form></details>{{end}}
 </section>{{end}}
 </div>{{end}}
-{{define "scripts"}}<script src="/static/securityevents.js" defer></script>{{end}}
+{{define "scripts"}}{{if eq .Tab "chains"}}<script src="/static/flow-builder.js" defer></script>{{end}}{{if eq .Tab "center"}}<script src="/static/siem-workspace.js" defer></script>{{end}}<script src="/static/securityevents.js" defer></script>{{end}}

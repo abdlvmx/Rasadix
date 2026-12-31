@@ -63,42 +63,50 @@
     }
     checkHealth();
     setInterval(checkHealth, 60000);
+    const totals = document.querySelectorAll('.nav-total');
+    async function updateTotals(){
+      if (document.hidden) return;
+      try {
+        const response = await fetch('/api/navigation/counts',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        totals.forEach(el=>{
+          const count = data[el.dataset.count];
+          el.hidden = !(count > 0);
+          el.textContent = count > 99 ? '99+' : String(count);
+          el.setAttribute('aria-label',el.title+' · '+count);
+        });
+      } catch {
+        totals.forEach(el=>el.hidden=true);
+      }
+    }
+    if (totals.length) {
+      updateTotals();
+      setInterval(updateTotals,60000);
+    }
     const current = document.querySelector('.nav a.active');
     if (current) current.setAttribute('aria-current', 'page');
-    document.querySelectorAll('.nav details[data-section]').forEach(section => {
-      const key = 'rasadix.nav.' + section.dataset.section;
-      let saved = null;
-      try { saved = localStorage.getItem(key); } catch {}
-      const initial = saved === null ? ['devices', 'service'].includes(section.dataset.section) : saved === 'open';
-      section.open = section.contains(current) || initial;
-      section.addEventListener('toggle', () => {
-        if (document.body.classList.contains('compact')) return;
-        try { localStorage.setItem(key, section.open ? 'open' : 'closed'); } catch {}
-      });
-    });
-
-    const size = document.getElementById('nav-size');
-    const desktop = matchMedia('(min-width:861px)');
-    let compact = location.pathname === '/network-map';
-    try { compact = (localStorage.getItem('rasadix.compact') ?? String(compact)) === 'true'; } catch {}
-    function syncNav() {
-      const narrow = desktop.matches && compact;
-      if (document.body.classList.contains('compact') === narrow) return;
-      document.body.classList.toggle('compact', narrow);
-      size.setAttribute('aria-expanded', String(!narrow));
-      size.title = narrow ? 'Развернуть меню' : 'Свернуть меню';
-      document.querySelectorAll('.nav details').forEach(section => {
-        if (narrow) section.dataset.expanded = String(section.open);
-        section.open = narrow || section.dataset.expanded === 'true';
-      });
+    document.querySelectorAll('.nav a[title]').forEach(a=>a.setAttribute('aria-label',a.title));
+    const hint = document.createElement('div');
+    hint.className='nav-hint';
+    hint.hidden=true;
+    hint.setAttribute('aria-hidden','true');
+    document.body.append(hint);
+    const nav = document.getElementById('navigation');
+    function showHint(e){
+      const link=e.target.closest('a[title],summary[title]');
+      if (!link || !document.body.classList.contains('compact')) return;
+      const rect=link.getBoundingClientRect();
+      hint.textContent=link.title;
+      hint.hidden=false;
+      hint.style.left=(rect.right+16)+'px';
+      hint.style.top=(rect.top+(rect.height-hint.offsetHeight)/2)+'px';
     }
-    size.addEventListener('click', () => {
-      compact = !compact;
-      try { localStorage.setItem('rasadix.compact', String(compact)); } catch {}
-      syncNav();
-    });
-    desktop.addEventListener('change', syncNav);
-    syncNav();
+    for (const event of ['mouseover','focusin']) nav.addEventListener(event,showHint);
+    for (const event of ['mouseout','focusout','scroll','click']) nav.addEventListener(event,()=>hint.hidden=true);
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape') hint.hidden=true; });
+    const category = current?.closest('details[data-section]');
+    if (category) category.open = true;
   }
 
   // CSRF double-submit.
@@ -333,29 +341,31 @@
   // с соседней машины — нет. Поэтому старый execCommand здесь не запасной
   // путь, а основной для половины случаев.
   window.actions.copy = function (el) {
-    var src = document.getElementById(el.dataset.target);
-    if (!src) return;
-    var text = src.value !== undefined ? src.value : src.textContent;
-
-    function ok() { toast('Скопировано', 'ok'); }
-    function legacy() {
-      try {
-        src.removeAttribute('readonly');
-        src.select();
-        src.setSelectionRange(0, text.length);
-        document.execCommand('copy');
-        src.setAttribute('readonly', '');
-        ok();
-      } catch (e) {
-        src.select();
-        toast('Скопируйте выделенное: Ctrl+C', '');
-      }
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(ok, legacy);
-    } else {
-      legacy();
-    }
+    const src = document.getElementById(el.dataset.target);
+    const text = el.dataset.copy || (src && (src.value ?? src.textContent));
+    if (!text || text === '—') return;
+    const ok = () => {
+      if (!el.closest('dialog')) return toast('Скопировано', 'ok');
+      const label = el.textContent;
+      el.textContent = 'Скопировано';
+      el.disabled = true;
+      setTimeout(() => { el.textContent = label; el.disabled = false; }, 1200);
+    };
+    const legacy = () => {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      (el.closest('dialog') || document.body).append(area);
+      area.select();
+      let done=false;
+      try { done=document.execCommand('copy'); } catch {}
+      area.remove();
+      el.focus({preventScroll:true});
+      if(done) ok(); else window.prompt('Скопируйте значение',text);
+    };
+    if(navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok,legacy);
+    else legacy();
   };
   // Показ/скрытие списка устройств по флажку «все ПК».
   window.actions.toggleList = function (el) {
@@ -366,18 +376,26 @@
   (() => {
   const button = document.getElementById('density');
   if (!button) return;
+  const dashDensity = document.getElementById('dash-density');
+  dashDensity?.addEventListener('click', () => button.click());
   const modes = {normal:'Обычные', compact:'Компактные', spacious:'Просторные'};
   function apply(mode) {
+    if (!Object.hasOwn(modes, mode)) mode = 'normal';
     document.documentElement.dataset.density = mode;
+    if (dashDensity) {
+      dashDensity.querySelector('span').textContent = modes[mode];
+      dashDensity.title = 'Изменить плотность строк';
+      dashDensity.setAttribute('aria-label', 'Плотность строк · '+modes[mode]+'. Изменить');
+    }
     button.title = 'Таблицы · ' + modes[mode] + '. Изменить плотность';
     button.setAttribute('aria-label', button.title);
   }
-  try { apply(localStorage.getItem('rasadix-density') || 'normal'); } catch { apply('normal'); }
+  try { apply(localStorage.getItem('rasadix-density.' + document.body.dataset.person) || 'normal'); } catch { apply('normal'); }
   button.addEventListener('click', () => {
     const keys = Object.keys(modes);
     const mode = keys[(keys.indexOf(document.documentElement.dataset.density)+1)%keys.length];
     apply(mode);
-    try { localStorage.setItem('rasadix-density',mode); } catch {}
+    try { localStorage.setItem('rasadix-density.' + document.body.dataset.person,mode); } catch {}
   });
 })();
 })();

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 
 	"rasadix/internal/auth"
 	"rasadix/internal/config"
@@ -134,15 +135,22 @@ func (a *App) SetupPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
+	system, low := resources()
 	web.Render(w, "setup.html", map[string]any{
+		"System": system, "Low": low,
 		"Error":            "",
 		"OrganizationName": config.Load().OrganizationName,
+		"Standard":         !edition.Enabled(),
 		"CSRF":             csrfToken(r),
 	})
 }
 
+var setupMu sync.Mutex
+
 // Setup — POST /setup: создаёт первого администратора.
 func (a *App) Setup(w http.ResponseWriter, r *http.Request) {
+	setupMu.Lock()
+	defer setupMu.Unlock()
 	if auth.HasUsers(a.DB) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
@@ -157,10 +165,12 @@ func (a *App) Setup(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 
 	if len(username) < 3 || auth.WeakPassword(password) {
+		system, low := resources()
 		web.Render(w, "setup.html", map[string]any{
-			"Error":            "Логин — от 3 символов; пароль — от 8 символов, обязательно с буквами и цифрами.",
-			"OrganizationName": orgName,
-			"CSRF":             csrfToken(r),
+			"Error":  "Логин — от 3 символов; пароль — от 8 символов, обязательно с буквами и цифрами.",
+			"System": system, "Low": low, "OrganizationName": orgName,
+			"Standard": r.PostFormValue("mode") == "standard", "Username": username, "FullName": fullName,
+			"CSRF": csrfToken(r),
 		})
 		return
 	}
@@ -177,7 +187,10 @@ func (a *App) Setup(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := config.Load()
 	cfg.OrganizationName = orgName
-	_ = config.Save(cfg)
+	if err := config.Save(cfg); err != nil {
+		http.Error(w, "Не удалось сохранить конфигурацию", 503)
+		return
+	}
 
 	hash, err := auth.HashPassword(password)
 	if err != nil {
@@ -186,9 +199,13 @@ func (a *App) Setup(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := a.DB.Exec(
 		`INSERT INTO users (username, full_name, email, role, password_hash)
-		 VALUES (?, ?, '', 'admin', ?)`, username, fullName, hash)
+		 SELECT ?, ?, '', 'admin', ? WHERE NOT EXISTS (SELECT 1 FROM users)`, username, fullName, hash)
 	if err != nil {
 		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		http.Redirect(w, r, "/login", 303)
 		return
 	}
 	id, _ := res.LastInsertId()

@@ -28,7 +28,7 @@
     if(document.hidden) return;
     let d;
     try{
-      const response = await fetch('/api/devices/status');
+      const response = await fetch('/api/devices/status?summary=1');
       if(!response.ok) return;
       d = await response.json();
     }catch(e){ return; }
@@ -38,6 +38,8 @@
     if(s.issues !== undefined) set('d-issues', s.issues);
     set('d-alerts', s.alerts||0);
     const onPct=dPct(online,total);
+    const meter=document.getElementById('online-meter');
+    if(meter) meter.value=onPct;
     set('d-onpct', onPct+'%'); set('d-donut-pct', onPct+'%');
     set('d-lg-on', online);   set('d-lg-on-pct', onPct+'%');
     set('d-lg-off', offline); set('d-lg-off-pct', dPct(offline,total)+'%');
@@ -46,7 +48,7 @@
     const donut = document.getElementById('d-donut');
     if(donut && total){
       const on=online/total*100, off=on+offline/total*100;
-      donut.style.background = `conic-gradient(var(--green) 0 ${on.toFixed(1)}%, var(--red) ${on.toFixed(1)}% ${off.toFixed(1)}%, var(--border-2) ${off.toFixed(1)}% 100%)`;
+      donut.style.background = `conic-gradient(var(--accent) 0 ${on.toFixed(1)}%, var(--red) ${on.toFixed(1)}% ${off.toFixed(1)}%, var(--amber) ${off.toFixed(1)}% 100%)`;
     }
   }
   setInterval(refreshDashboard, 20000);

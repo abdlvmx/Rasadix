@@ -6,7 +6,7 @@ import (
 	"os/exec"
 )
 
-// runSelfCheck выполняет самодиагностику агента и возвращает её отчёт целиком.
+// runSelfCheckContext выполняет самодиагностику агента и возвращает её отчёт целиком.
 //
 // Отдельным процессом, а не вызовом runCheck прямо здесь: проверка перечитывает
 // состояние и переприсваивает глобальные deviceToken и deviceID, которыми в это
@@ -16,12 +16,6 @@ import (
 //
 // Ненулевой код и подробный отчёт сохраняются, чтобы найденные проблемы были
 // видны в истории действий. Проверка ограничена временем и может быть отменена.
-func runSelfCheck() (string, string, int) {
-	ctx, cancel := context.WithTimeout(context.Background(), taskTimeout("check", ""))
-	defer cancel()
-	return runSelfCheckContext(ctx)
-}
-
 func runSelfCheckContext(ctx context.Context) (string, string, int) {
 	exe, err := os.Executable()
 	if err != nil {

@@ -89,55 +89,64 @@ func correlateEventWindows(ctx context.Context, tx *sql.Tx, device int64, g rule
 		return err
 	}
 	defer rows.Close()
-	type window struct{ from, to int64 }
-	var windows []window
-	var attempts []int64
-	previousSuccess := g.earliest - span - 1
+	windows, add := windowCollector(g.rule, g.earliest, span)
 	for rows.Next() {
 		var stamp int64
 		var kind int
 		if err = rows.Scan(&stamp, &kind); err != nil {
 			return err
 		}
-		from := stamp - span
-		if g.rule.LoginSuccess() {
-			if kind != accepted {
-				if stamp > previousSuccess {
-					attempts = append(attempts, stamp)
-				}
-				continue
-			}
-			from = max(from, previousSuccess+1)
-			previousSuccess = stamp
-			// Millisecond ties cannot establish a failure strictly before a success.
-			n, _ := slices.BinarySearch(attempts, stamp)
-			ok := n >= g.rule.Threshold && attempts[n-g.rule.Threshold] >= from
-			attempts = attempts[:0]
-			if !ok || stamp < g.earliest {
-				continue
-			}
-		} else {
-			attempts = append(attempts, stamp)
-			if stamp < g.earliest || len(attempts) < g.rule.Threshold || attempts[len(attempts)-g.rule.Threshold] < from {
-				continue
-			}
-			// Merge overlapping qualifying intervals without dropping the first
-			// samples in a burst. Ignore later isolated records in the same batch.
-			if n := len(windows); n > 0 && windows[n-1].to >= from && stamp-windows[n-1].from <= 2*span {
-				windows[n-1].to = stamp
-				continue
-			}
-		}
-		windows = append(windows, window{from, stamp})
+		add(stamp, kind)
 	}
 	if err = rows.Err(); err != nil {
 		return err
 	}
-	for _, w := range windows {
+	for _, w := range *windows {
 		g.anchor = w.to
 		if err = saveWindow(ctx, tx, device, g, now, cutoff, w.from); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+type eventWindow struct{ from, to int64 }
+
+// Feed in ascending event time and sequence order in both live and read-only runs.
+func windowCollector(r Rule, earliest, span int64) (*[]eventWindow, func(int64, int)) {
+	var windows []eventWindow
+	var attempts []int64
+	previousSuccess := earliest - span - 1
+	return &windows, func(stamp int64, kind int) {
+		from := stamp - span
+		if r.LoginSuccess() {
+			if kind != accepted {
+				if stamp > previousSuccess {
+					attempts = append(attempts, stamp)
+				}
+				return
+			}
+			from = max(from, previousSuccess+1)
+			previousSuccess = stamp
+			// Millisecond ties cannot establish a failure strictly before a success.
+			n, _ := slices.BinarySearch(attempts, stamp)
+			ok := n >= r.Threshold && attempts[n-r.Threshold] >= from
+			attempts = attempts[:0]
+			if !ok || stamp < earliest {
+				return
+			}
+		} else {
+			attempts = append(attempts, stamp)
+			if stamp < earliest || len(attempts) < r.Threshold || attempts[len(attempts)-r.Threshold] < from {
+				return
+			}
+			// Merge overlapping qualifying intervals without dropping the first
+			// samples in a burst. Ignore later isolated records in the same batch.
+			if n := len(windows); n > 0 && windows[n-1].to >= from && stamp-windows[n-1].from <= 2*span {
+				windows[n-1].to = stamp
+				return
+			}
+		}
+		windows = append(windows, eventWindow{from, stamp})
+	}
 }

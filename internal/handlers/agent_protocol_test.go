@@ -306,9 +306,8 @@ func TestAgentDownloadsOnlyAssignedPackage(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	get := func(pkgID string) int {
-		q := url.Values{}
-		q.Set("id", pkgID)
+	get := func(pkgIDs ...string) int {
+		q := url.Values{"id": pkgIDs}
 		q.Set("ts", strconv.FormatInt(time.Now().UTC().Unix(), 10))
 		q.Set("nonce", testNonce(t))
 		uri := "/api/agent-package?" + q.Encode()
@@ -324,6 +323,11 @@ func TestAgentDownloadsOnlyAssignedPackage(t *testing.T) {
 		return resp.StatusCode
 	}
 
+	for _, ids := range [][]string{{"0"}, {"-1"}, {"1", "2"}, {"bad"}} {
+		if code := get(ids...); code != http.StatusBadRequest {
+			t.Errorf("package ids %v: got %d", ids, code)
+		}
+	}
 	if code := get("1"); code != 200 {
 		t.Errorf("назначенный дистрибутив должен отдаваться, получено %d", code)
 	}

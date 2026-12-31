@@ -97,7 +97,7 @@ func (a *App) TicketsPage(w http.ResponseWriter, r *http.Request) {
 		COALESCE(t.reporter_name,''), COALESCE(u.full_name, u.username, ''),
 		COALESCE(t.location,''), COALESCE(t.created_at,'')
 		FROM tickets t LEFT JOIN users u ON u.id=t.assignee_id
-		WHERE ? OR coalesce(t.code,'') NOT LIKE 'EV-%'
+		WHERE ? OR `+standardTicketSQL+`
   ORDER BY CASE t.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1
 			WHEN 'resolved' THEN 2 ELSE 3 END, t.created_at DESC`, edition.Enabled())
 	if err == nil {
@@ -361,10 +361,13 @@ func nullableID(s string) any {
 	return nil
 }
 
+// Both finding and investigation tickets are internal to SIEM.
+const standardTicketSQL = `(coalesce(code,'') NOT LIKE 'EV-%' AND coalesce(code,'') NOT LIKE 'INC-%')`
+
 func (a *App) ticketVisible(r *http.Request, id int64) bool {
 	if edition.Enabled() {
 		return true
 	}
 	var visible bool
-	return a.DB.QueryRowContext(r.Context(), "SELECT coalesce(code,'') NOT LIKE 'EV-%' FROM tickets WHERE id=?", id).Scan(&visible) == nil && visible
+	return a.DB.QueryRowContext(r.Context(), "SELECT "+standardTicketSQL+" FROM tickets WHERE id=?", id).Scan(&visible) == nil && visible
 }

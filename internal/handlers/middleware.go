@@ -6,9 +6,12 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"log"
+	"net"
 	"net/http"
 	"runtime/debug"
+	"strconv"
 	"strings"
+	"time"
 )
 
 const csrfCookie = "csrf"
@@ -121,13 +124,24 @@ func demoBlocked(r *http.Request) bool {
 // withSecurity оборачивает роутер: ограничение по подсетям, security-заголовки
 // и CSRF (double-submit).
 func (a *App) withSecurity(next http.Handler) http.Handler {
+	limits := newAPILimits()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		securityHeaders(w)
+		if r.TLS != nil && a.HSTS.Value != "" {
+			host := r.Host
+			if name, _, err := net.SplitHostPort(host); err == nil {
+				host = name
+			}
+			if strings.EqualFold(strings.TrimSuffix(host, "."), a.HSTS.Host) {
+				w.Header().Set("Strict-Transport-Security", a.HSTS.Value)
+			}
+		}
 
 		// Доступ ограничен разрешёнными подсетями при HTTP и HTTPS.
 		// Проверка идёт до всего остального: обращение из чужой сети не должно
 		// доходить ни до аутентификации, ни до публичного портала заявок.
-		if !a.Allow.Allows(clientIP(r)) {
+		ip := clientIP(r)
+		if !a.Allow.Allows(ip) {
 			http.Error(w, "доступ из этой сети запрещён", http.StatusForbidden)
 			return
 		}
@@ -138,15 +152,22 @@ func (a *App) withSecurity(next http.Handler) http.Handler {
 			// На серверах с тысячами пакетов снимок может превышать 1 МиБ.
 			bodyLimit = 8 << 20
 		}
+		if r.URL.Path == "/api/ping" {
+			bodyLimit = 4096
+		}
 		if r.URL.Path == "/packages/upload" {
-			bodyLimit = 1 << 30 // 1 ГБ — загрузка дистрибутивов ПО
+			bodyLimit = packageUploadLimit
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 
-		// анти-DoS на эндпоинтах агента (по IP)
-		if strings.HasPrefix(r.URL.Path, "/api/agent-") && !agentLimiter.allow(clientIP(r)) {
-			http.Error(w, "too many requests", http.StatusTooManyRequests)
-			return
+		if limit := limits.forRequest(r.Method, r.URL.Path); limit != nil {
+			if wait := limit.retryAfter(ip); wait > 0 {
+				seconds := (wait + time.Second - 1) / time.Second
+				w.Header().Set("Retry-After", strconv.Itoa(int(seconds)))
+				w.Header().Set("Cache-Control", "no-store")
+				http.Error(w, "too many requests", http.StatusTooManyRequests)
+				return
+			}
 		}
 
 		// В демо-режиме активные действия в сети отключены. Обещание «ваша сеть

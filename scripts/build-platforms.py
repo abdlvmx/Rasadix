@@ -24,7 +24,7 @@ def checksum(path):
 
 def build(path, target, version, tag, overlay=None):
     system, arch = target.split("-")
-    env = dict(os.environ, GOOS=system, GOARCH=arch,
+    env = dict(os.environ, PWD=str(ROOT), GOOS=system, GOARCH=arch,
                CGO_ENABLED="1" if system == "darwin" else "0")
     args = ["go", "build", "-trimpath", "-tags=" + tag,
             "-ldflags", "-s -w -X rasadix/internal/version.Value=" + version]

@@ -91,12 +91,15 @@
     const controls = [...toolbar.querySelectorAll('[data-filter-key]')];
     const table = body.closest('table'), wrap = table.closest('.table-wrap');
     const storageKey = 'netadmin.devices.' + toolbar.dataset.stateUser;
-    const allowed = { status: ['all','online','offline','unknown'], agent: ['all','yes','no'], alerts: ['all','1'] };
+    const kinds = toolbar.querySelector('[data-filter-key="kind"]');
+    const names = new Set([...body.querySelectorAll('tr[data-kind]')].map(row=>row.dataset.kind));
+    [...names].sort((a,b)=>a.localeCompare(b,'ru')).forEach(name=>kinds.add(new Option(name,name)));
+    const allowed = { kind:['all',...names], priority:['all','critical','normal'], status: ['all','online','offline','unknown'], agent: ['all','yes','no'], alerts: ['all','1'] };
     const sortKeys = ['ip','agent','status','seen'];
     let restoring = true, stored = null;
     try { stored = JSON.parse(sessionStorage.getItem(storageKey)); } catch (e) {}
     const p = new URLSearchParams(location.search);
-    const explicit = ['q','status','agent','alerts','sort','dir'].some(k => p.has(k));
+    const explicit = ['q','status','agent','alerts','kind','priority','sort','dir'].some(k => p.has(k));
     const source = explicit ? Object.fromEntries(p) : (stored && stored.filters) || {};
     controls.forEach(c => {
       const key = c.dataset.filterKey, value = source[key];
@@ -116,7 +119,7 @@
       const params = new URLSearchParams(location.search);
       controls.forEach(c => {
         const key = c.dataset.filterKey, value = state.filters[key];
-        if (value && value !== 'all') params.set(key, value); else params.delete(key);
+        if (value && (key === 'q' || value !== 'all')) params.set(key, value); else params.delete(key);
       });
       if (state.sort) { params.set('sort', state.sort.key); params.set('dir', state.sort.asc ? 'asc' : 'desc'); }
       else { params.delete('sort'); params.delete('dir'); }
@@ -130,7 +133,49 @@
       state.scrollLeft = wrap.scrollLeft;
       try { sessionStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {}
     };
+    const quick = document.querySelectorAll('.device-scopes button');
+    const status = toolbar.querySelector('[data-filter-key="status"]');
+    const alerts = toolbar.querySelector('[data-filter-key="alerts"]');
+    quick.forEach(button => button.addEventListener('click', () => {
+      const key = button.dataset.scope;
+      status.value = key === 'alerts' ? 'all' : key;
+      alerts.value = key === 'alerts' ? '1' : 'all';
+      window.tableFilters.apply('#dev-body');
+    }));
+    const active = document.getElementById('device-active');
+    let lastFilters;
     body.addEventListener('table:filtered', e => {
+      const signature = JSON.stringify(controls.map(c=>c.value));
+      if (signature !== lastFilters) {
+        lastFilters = signature;
+        active.replaceChildren();
+        for (const control of controls) {
+          const search = control.dataset.filterKey === 'q';
+          if (!control.value || (!search && control.value === 'all')) continue;
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          const label = search ? 'Поиск «'+control.value+'»' : control.selectedOptions[0].text;
+          chip.textContent = label+' ×';
+          chip.setAttribute('aria-label','Снять фильтр «'+label+'»');
+          chip.onclick = () => {
+            control.value = search ? '' : 'all';
+            window.tableFilters.apply('#dev-body');
+            control.focus();
+          };
+          active.append(chip);
+        }
+      }
+      const totals = {all:0, online:0, offline:0, alerts:0};
+      body.querySelectorAll('tr[data-status]').forEach(row => {
+        totals.all++;
+        if (row.dataset.status === 'online' || row.dataset.status === 'offline') totals[row.dataset.status]++;
+        if (row.dataset.alert === '1') totals.alerts++;
+      });
+      quick.forEach(button => {
+        const key = button.dataset.scope;
+        button.querySelector('b').textContent = totals[key];
+        button.setAttribute('aria-pressed', alerts.value === '1' ? key === 'alerts' && status.value === 'all' : status.value === key);
+      });
       const n = e.detail;
       const count = document.getElementById('dev-count'), text = 'Показано ' + n.shown + ' из ' + n.total;
       if (count.textContent !== text) count.textContent = text;
@@ -188,9 +233,65 @@
       prev.onclick = () => show(rows[index - 1]);
       next.onclick = () => show(rows[index + 1]);
       field('status').replaceChildren(current.querySelector('[id^="status-"] span').cloneNode(true));
+      field('chart').hidden = current.dataset.status !== 'online';
       field('agent').textContent = current.dataset.agent === 'yes' ? 'Зарегистрирован' : 'Не зарегистрирован';
       field('seen').textContent = current.querySelector('[id^="seen-"]').textContent;
       field('alert').hidden = current.dataset.alert !== '1';
+    }
+
+    let request;
+    async function resources(row) {
+      request?.abort();
+      request = new AbortController();
+      const box = field('resources');
+      const note = document.createElement('small');
+      note.textContent = 'Загрузка показателей…';
+      box.replaceChildren(note);
+      try {
+        const response = await fetch('/api/devices/'+row.id.slice(4)+'/metrics?hours=24', {signal:request.signal});
+        if (!response.ok) throw Error();
+        const points = (await response.json()).points || [];
+        const point = points.at(-1);
+        if (!note.isConnected) return;
+        note.textContent = point ? 'Последний замер · '+point.ts : 'За последние сутки нет замеров';
+        if (!point) return;
+        for (const [key,label,color] of [['cpu','CPU','accent'],['ram','Память','secondary'],['disk','Диск','muted']]) {
+          const value = point[key], card = document.createElement('div'), num = document.createElement('b');
+          num.textContent = value == null ? '—' : Math.round(value)+'%';
+          const track = document.createElement('div');
+          track.style.cssText = 'height:5px;padding:0;border:0;overflow:hidden;background:var(--surface-3)';
+          const fill = document.createElement('span');
+          fill.style.display = 'block';
+          fill.style.height = '100%';
+          fill.style.background = 'var(--'+(value>=90?'red':value>=85?'amber':color)+')';
+          fill.style.width = Math.max(0, Math.min(100, value))+'%';
+          track.append(fill);
+          card.append(label,num);
+          if (points.length > 1) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+            svg.setAttribute('viewBox','0 0 100 30');
+            svg.setAttribute('preserveAspectRatio','none');
+            svg.setAttribute('aria-hidden','true');
+            const path = document.createElementNS(svg.namespaceURI,'path');
+            let line = '', command = 'M';
+            points.forEach((p,i)=>{
+              if (!Number.isFinite(p[key])) { command='M'; return; }
+              line += command+(100*i/(points.length-1))+' '+(29-0.28*Math.max(0,Math.min(100,p[key])));
+              command='L';
+            });
+            path.setAttribute('d',line);
+            path.setAttribute('fill','none');
+            path.setAttribute('stroke','var(--'+color+')');
+            path.setAttribute('stroke-width','1.6');
+            svg.append(path);
+            card.append(svg);
+          }
+          card.append(track);
+          box.append(card);
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') note.textContent = 'Показатели недоступны';
+      }
     }
 
     function show(row) {
@@ -201,6 +302,10 @@
       const data = row.querySelector('.device-data').dataset;
       const link = row.querySelector('.dev-link');
       field('host').textContent = link.textContent;
+      field('chart').href = '/performance?hours=24&device='+row.id.slice(4);
+
+      dialog.querySelector('.preview-identity use').setAttribute('href',row.querySelector('.device-name use').getAttribute('href'));
+      resources(row);
       field('link').href = link.href;
       dialog.querySelectorAll('[data-field]').forEach(el => {
         el.textContent = data[el.dataset.field].trim() || '—';
@@ -231,6 +336,7 @@
       if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) dialog.close();
     });
     dialog.addEventListener('close', () => {
+      request?.abort();
       current.classList.remove('previewing');
       current = null;
       const target = opener.getClientRects().length ? opener : document.querySelector('#device-filters input');

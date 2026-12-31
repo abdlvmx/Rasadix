@@ -53,7 +53,13 @@ func TestEventsScopeFiltersEvidenceAndRejectsUnreachableAssignee(t *testing.T) {
 	if err = deviceaccess.SetUserScope(context.Background(), a.DB, unreachable, deviceaccess.Scope{Mode: "groups"}, 0); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/events", "/events/operations?view=inbox", "/events/operations?view=report", "/events?tab=explorer&export=json", "/events/cases", "/events?tab=center", "/events?tab=logs", fmt.Sprintf("/events/findings/%d", own.ID)} {
+	if _, err = deviceaccess.CreateGroup(t.Context(), a.DB, "FOREIGN-BRANCH", "", 0); err != nil {
+		t.Fatal(err)
+	}
+	if w := mfaRequest(a, "GET", "/events/api/v1/branches", nil, analyst); w.Code != 200 || !strings.Contains(w.Body.String(), "События отдела") || strings.Contains(w.Body.String(), "FOREIGN-") {
+		t.Fatal("branch permission", w.Code, w.Body.String())
+	}
+	for _, path := range []string{"/events/api/v1/queue", "/events/api/v1/behavior", "/events/operations?view=knowledge", "/events/operations?view=branches", "/events", "/events/operations?view=inbox", "/events/operations?view=patches", "/events/operations?view=patches&tasks=mine", "/events/operations?view=report", "/events?tab=explorer&export=json", "/events/cases", "/events?tab=center", "/events?tab=logs", fmt.Sprintf("/events/findings/%d", own.ID)} {
 		w := mfaRequest(a, "GET", path, nil, analyst)
 		if w.Code != 200 || strings.Contains(w.Body.String(), "FOREIGN-") {
 			t.Fatalf("Events leak on %s: %d %s", path, w.Code, w.Body.String())

@@ -26,7 +26,7 @@ import (
 // падает с «directory is not empty», если фоновые notify-горутины или WAL-файлы
 // SQLite ещё держат файлы в момент удаления — это помечает прошедший тест как
 // FAIL. Здесь чистим сами, игнорируя такие гонки.
-func newTestApp(t *testing.T) *App {
+func newTestApp(t testing.TB) *App {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "natest")
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"rasadix/internal/auth"
+	"rasadix/internal/config"
 	"rasadix/internal/tz"
 	"rasadix/internal/web"
 	"strconv"
@@ -25,14 +26,16 @@ type jobTask struct {
 	CancelRequested, CanRetry                                                         bool
 }
 type jobsData struct {
-	User                                       *auth.User
-	Active, Query, Status, Kind, CSRF, Message string
-	Jobs                                       []jobSummary
-	NextBefore                                 int64
-	Job                                        jobSummary
-	Tasks                                      []jobTask
-	Result                                     string
-	Task                                       jobTask
+	Schedules                                                                  bool
+	ScanHours, BackupHours, PendingCount, WorkingCount, DoneCount, FailedCount int
+	User                                                                       *auth.User
+	Active, Query, Status, Kind, CSRF, Message                                 string
+	Jobs                                                                       []jobSummary
+	NextBefore                                                                 int64
+	Job                                                                        jobSummary
+	Tasks                                                                      []jobTask
+	Result                                                                     string
+	Task                                                                       jobTask
 }
 
 func taskState(status string, cancel bool) (string, string) {
@@ -145,6 +148,13 @@ func (a *App) JobsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	data := jobsData{User: u, Active: "jobs", Query: strings.TrimSpace(q.Get("q")), Status: q.Get("status"), Kind: q.Get("kind")}
+	if q.Get("view") == "schedules" && u.IsAdmin() && !u.DeviceRestricted {
+		cfg := config.Load()
+		data.Schedules = true
+		data.ScanHours, data.BackupHours = cfg.ScanIntervalHours, cfg.BackupIntervalHours
+		web.RenderPage(w, "jobs", data)
+		return
+	}
 	if len(data.Query) > 200 {
 		http.Error(w, "Слишком длинный поиск", 400)
 		return
@@ -211,6 +221,12 @@ func (a *App) JobsPage(w http.ResponseWriter, r *http.Request) {
 	if len(data.Jobs) > 50 {
 		data.Jobs = data.Jobs[:50]
 		data.NextBefore = data.Jobs[49].ID
+	}
+	for _, j := range data.Jobs {
+		data.PendingCount += j.Pending
+		data.WorkingCount += j.Sent + j.Running
+		data.DoneCount += j.Done
+		data.FailedCount += j.Failed
 	}
 	web.RenderPage(w, "jobs", data)
 }

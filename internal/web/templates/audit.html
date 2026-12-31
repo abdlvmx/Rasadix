@@ -4,13 +4,17 @@
 <div class="topbar">
   <div>
     <h1>Журнал действий</h1>
-    <div class="sub">Последние 200 записей аудита</div>
+    <div class="sub">Последние 200 записей аудита · Загружено {{len .Logs}}</div>
   </div>
 </div>
 
-<div class="content">
+<div class="content accounts">
+  {{template "preferencesNav" "audit"}}
   <div class="toolbar">
-    <input type="text" placeholder="Поиск: пользователь, действие, объект…" data-filter-target="#audit-body">
+    <input type="search" aria-label="Поиск по журналу" placeholder="Поиск: пользователь, действие, объект…" data-filter-target="#audit-body">
+    <select aria-label="Пользователь" data-filter-target="#audit-body" data-col="actor"><option value="all">Все пользователи</option></select>
+    <select aria-label="Действие" data-filter-target="#audit-body" data-col="operation"><option value="all">Все действия</option></select>
+    <output id="account-result"></output>
   </div>
   <div class="card">
     <div class="table-wrap">
@@ -20,9 +24,9 @@
         </thead>
         <tbody id="audit-body">
           {{range .Logs}}
-          <tr>
+          <tr data-actor="u:{{.Username}}" data-operation="a:{{.Action}}">
             <td class="text-muted" style="white-space:nowrap">{{.CreatedAt}}</td>
-            <td>{{.Username}}</td>
+            <td><strong>{{.Username}}</strong></td>
             <td><span class="badge badge-accent">{{.Action}}</span></td>
             <td>{{if .Target}}{{.Target}}{{else}}—{{end}}</td>
             <td class="text-muted">{{if .Detail}}{{.Detail}}{{else}}—{{end}}</td>
@@ -36,3 +40,5 @@
   </div>
 </div>
 {{end}}
+
+{{define "scripts"}}<script src="/static/users.js" defer></script>{{end}}

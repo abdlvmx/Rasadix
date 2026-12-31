@@ -12,7 +12,7 @@
   .map-chips button.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
   .map-chips button .cdot { width: 8px; height: 8px; border-radius: 50%; }
   .map-layout { display: grid; grid-template-columns: minmax(190px,1fr) minmax(0,2.7fr) minmax(220px,1.25fr); gap: 14px; }
-  .map-wrap { position: relative; padding: 16px; overflow: auto; max-height: 450px; }
+  .map-wrap {position:relative;padding:0;display:flex;flex-direction:column;overflow:hidden}
   #netmap { width: 100%; height: auto; display: block; }
   #netmap .edge { stroke: var(--border-2); stroke-width: 1.2; }
   /* Обводка цветом фона отделяет подпись узла от линий, проходящих под ней. */
@@ -20,10 +20,10 @@
     paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round;
   }
   #netmap .edge.live { stroke:var(--accent); opacity:.7; }
-  #netmap .edge.hot { stroke: var(--accent); stroke-width: 2; }
+
   #netmap .gbox { fill: none; stroke: var(--border); }
   #netmap .gtitle { font-size: var(--fs-axis); fill: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-  #netmap .nlabel { font-size: var(--fs-axis); }
+  #netmap .nlabel { font-size: var(--fs-xs); }
   #netmap .ntype { fill: none; pointer-events:none; stroke-width: 1.7; }
   #netmap .node { cursor: pointer; outline-offset:3px; }
   #netmap g { transition: opacity .15s; }
@@ -66,6 +66,90 @@
   }
   @media (max-width:900px) { .map-bottom,.map-side { grid-template-columns:minmax(0,1fr); } }
   @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } .problem-panel { max-height: 320px; } }
+
+  .map-wrap .card-header {padding:14px 16px;margin:0;border-bottom:1px solid var(--border)}
+  .map-stage {position:relative;overflow:auto;height:clamp(355px,46vh,540px);flex:none;display:flex;background:radial-gradient(var(--border) .8px,transparent 1px) 0 0/17px 17px}
+  .map-zoom {display:flex;gap:2px;border:1px solid var(--border);border-radius:7px;padding:2px}
+  .map-zoom button {font:inherit;font-size:13px;cursor:pointer;background:none;color:var(--text);border:0;border-radius:4px;padding:5px 9px}
+  .map-zoom button:hover {background:var(--accent-soft);color:var(--accent)}
+  .map-zoom button:disabled {opacity:.4;cursor:default}
+  #netmap .nlabel {fill:var(--text-2);font-weight:500}
+  #netmap .node:focus,#netmap .node:hover {stroke:var(--accent);stroke-width:2.5}
+  #fleet-legend {font-size:12px;color:var(--muted);margin-top:12px}
+  #fleet-legend b {margin-right:12px;color:var(--accent)}
+  .map-load i {border-radius:5px}
+
+  .map-wrap .card-header,.map-key {flex-wrap:wrap}
+  .map-key {display:flex;gap:6px 16px;font-size:var(--fs-xs);color:var(--muted)}
+  .map-key span:before {content:"";display:inline-block;width:20px;margin-right:6px;vertical-align:middle;border-top:2px solid var(--accent)}
+  .map-key span+span:before {border-top:2px dashed var(--muted)}
+  #netmap .edge {vector-effect:non-scaling-stroke;stroke-linecap:round;pointer-events:none}
+  #netmap .edge:not(.live) {stroke:var(--muted);stroke-dasharray:5 5;opacity:.65}
+  #netmap .edge.hot {stroke:var(--accent);stroke-width:2.6;opacity:1}
+  #netmap .node[aria-pressed=true] {stroke:var(--accent);stroke-width:3}
+  #netmap .node[aria-pressed=true] ~ text {fill:var(--accent);font-weight:700}
+  .map-side [hidden] {display:none}
+  .map-side>* {min-width:0}
+  .map-heading,.map-detail dl>div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .map-detail {border-color:var(--accent);font-size:var(--fs-sm);overflow-wrap:anywhere}
+  .map-heading .ico {color:var(--accent);margin-right:6px}
+  #map-close {font-size:20px;flex:none}
+  .map-detail dl {margin:10px 0}
+  .map-detail dl>div {padding:7px 0;border-bottom:1px solid var(--border);align-items:baseline}
+  .map-detail dt {color:var(--muted)}
+  .map-detail dd {margin:0;text-align:right;font-variant-numeric:tabular-nums}
+  .map-detail .map-state {display:inline-block;font-weight:600;margin:8px 0 0}
+  .map-detail .map-state:before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px}
+  #map-full {display:flex;margin-top:12px}
+  button.pp-item {display:block;width:100%;text-align:left;color:var(--text);background:transparent;border:0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+  button.pp-item:hover,button.pp-item[aria-pressed=true] {background:var(--accent-soft)}
+
+  .map-wrap .card-header {gap:8px}
+  #map-ports {margin-left:auto}
+  #map-ports[aria-pressed=true], #map-expand[aria-pressed=true] {color:var(--accent);background:var(--accent-soft)}
+  #netmap {flex:none;margin:auto}
+  #netmap .port-tag {pointer-events:none}
+  #netmap .port-tag rect {fill:var(--surface);stroke:var(--border-2)}
+  #netmap .port-tag text {font:10px ui-monospace,Menlo,monospace;fill:var(--text-2)}
+  #netmap .hot .port-tag rect {stroke:var(--accent)}
+  #netmap .hot .port-tag text {fill:var(--accent)}
+  #netmap.hide-ports .port-tag {display:none}
+  #netmap .muted-link .edge {opacity:.22}
+  #netmap .muted-link .port-tag text {fill:var(--muted)}
+  #netmap .on-route .node {stroke-width:2}
+  #netmap .on-route text {fill:var(--accent)}
+  .map-foot {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--border);margin-top:auto}
+  #map-route {margin-top:7px;line-height:1.5;font-size:var(--fs-xs);color:var(--text-2);overflow-wrap:anywhere}
+  #map-mini {width:140px;height:80px;flex:none;background:var(--bg);border:1px solid var(--border);border-radius:7px;cursor:crosshair;touch-action:none}
+  #map-mini:active {cursor:grabbing}
+  #mini-graph circle {stroke-width:1.6;vector-effect:non-scaling-stroke}
+  #map-mini[hidden] {display:none}
+  #mini-graph path {stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke;fill:none}
+  #mini-graph path.hot {stroke:var(--accent);stroke-width:2}
+  #mini-frame {stroke:var(--accent);fill:var(--accent);fill-opacity:.09;stroke-width:1.5;vector-effect:non-scaling-stroke}
+  #map-neighbors {max-height:145px;overflow:auto}
+  #map-neighbors button {width:100%;display:flex;gap:6px;justify-content:space-between;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;padding:7px 3px;overflow-wrap:anywhere}
+  #map-neighbors button:hover {background:var(--accent-soft)}
+  #map-neighbors small {color:var(--accent);font-family:ui-monospace,monospace}
+  #map-workspace.expanded {position:fixed;inset:0;z-index:1100;padding:16px;background:var(--bg);overflow:auto;display:flex;flex-direction:column}
+  body:has(#map-workspace.expanded) {overflow:hidden}
+  .expanded .map-layout {grid-template-columns:minmax(0,1fr) minmax(255px,22%);flex:1;min-height:410px}
+  .expanded .map-layout>section {display:none}
+  .expanded .map-side {grid-column:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(140px,1fr);overflow:auto}
+  .expanded .map-stage {flex:1;min-height:240px;height:0}
+  .expanded .map-wrap {min-height:0}
+  .expanded .map-toolbar {flex:none}
+  .map-stage:focus-visible {outline-offset:-3px}
+  @media(max-width:900px){
+    .map-layout .map-wrap {grid-row:1}
+    .map-layout .map-side {grid-row:2}
+    .expanded .map-layout {grid-template-columns:minmax(0,1fr);flex:none}
+    .expanded .map-stage {height:60vh;flex:none}
+    .map-foot {padding:8px;gap:6px}
+    #map-mini {width:104px;height:70px}
+    #map-workspace.expanded {padding:8px}
+    .map-wrap .card-header {padding:10px}
+  }
 </style>
 {{end}}
 
@@ -79,9 +163,11 @@
 </div>
 
 <div class="content">
+  <div id="map-workspace">
   <div class="map-toolbar">
-    <input type="text" id="map-search" placeholder="Поиск: имя, IP, MAC, вендор…">
-    <select id="map-group">
+    {{if and (eventsEnabled) .User.CanAnalyzeEvents (not .User.DeviceRestricted)}}<select id="map-signals" aria-label="Риск на карте"><option value="">Все риски</option><option value="0">Есть инциденты</option><option value="1">Высокий и критический</option><option value="2">Совпадения CVE</option></select>{{end}}
+    <input type="text" aria-label="Поиск устройства на карте" id="map-search" placeholder="Поиск: имя, IP, MAC, вендор…">
+    <select aria-label="Группировка устройств" id="map-group">
       <option value="links">По связям</option>
       <option value="type">Группировка: по типу</option>
       <option value="subnet">по подсети</option>
@@ -99,18 +185,42 @@
       <div class="text-muted" style="text-align:center">Покрытие агентами</div>
     </section>
     <div class="card map-wrap">
-      <div class="card-header"><h2 class="card-title">Топология сети</h2><span class="text-muted" id="map-count"></span></div>
+      <div class="card-header"><h2 class="card-title">Топология сети</h2><span class="text-muted" id="map-count"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="map-ports" aria-pressed="true" title="Подписи портов на схеме"><svg class="ico ico-sm"><use href="#i-switch"/></svg>Порты</button>
+        <div class="map-zoom"><button type="button" data-zoom="-1" aria-label="Уменьшить масштаб">−</button><button type="button" data-zoom="0" title="Исходный масштаб">100%</button><button type="button" data-zoom="1" aria-label="Увеличить масштаб">+</button></div>
+        <button class="icon-btn" type="button" id="map-expand" aria-label="На весь экран" title="На весь экран" aria-pressed="false">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+        </button>
+      </div>
+      <div class="map-stage" tabindex="0" aria-label="Схема сети">
       <svg id="netmap" preserveAspectRatio="xMidYMid meet"></svg>
       <div id="map-empty" class="map-empty" style="display:none">Устройств нет. Запустите сканирование сети или агента.</div>
-      <div class="map-tip" id="map-tip"></div>
+      <div class="map-tip" id="map-tip"></div></div>
+      <div class="map-foot">
+        <div>
+          <div class="map-key"><span>Оба узла в сети</span><span>Нет связи или данных</span></div>
+          <div id="map-route" role="status">Выберите узел, чтобы увидеть его связи</div>
+        </div>
+        <svg id="map-mini" tabindex="0" role="group" aria-label="Мини-карта. Нажмите или перетащите для перемещения, используйте стрелки для прокрутки">
+          <g id="mini-graph"></g><rect id="mini-frame" rx="4"/>
+        </svg>
+      </div>
     </div>
     <div class="map-side">
-      <section class="card"><h2 class="card-title">Нагрузка CPU</h2><div class="map-load"></div></section>
+      <section class="card map-detail" id="map-detail" hidden aria-labelledby="map-name">
+        <div class="map-heading"><h2 class="card-title" id="map-name"></h2>
+          <button type="button" class="btn btn-ghost btn-sm" aria-label="Закрыть карточку устройства" id="map-close">×</button></div>
+        <div id="map-info"></div>
+        <div id="map-neighbors"></div>
+        <a id="map-full" class="btn btn-primary btn-sm">Открыть устройство →</a>
+      </section>
+      <section class="card" id="map-cpu"><h2 class="card-title">Нагрузка CPU</h2><div class="map-load"></div></section>
     <div class="card problem-panel">
       <div class="pp-head"><svg class="ico ico-sm"><use href="#i-warning"/></svg> Проблемы <span class="badge badge-red" id="pp-count">0</span></div>
       <div class="pp-list" id="pp-list"></div>
     </div>
     </div>
+  </div>
   </div>
   <div class="map-bottom">
     <div class="card">
@@ -123,7 +233,7 @@
       <div class="tabs" id="tabs">
         <button data-m="cpu" class="on">CPU</button><button data-m="ram">RAM</button><button data-m="disk">Disk</button>
       </div>
-      <canvas id="trends" class="chart-canvas"></canvas>
+      <div id="fleet-legend"></div><canvas id="trends" class="chart-canvas"></canvas>
       <div id="trends-empty" class="empty" style="display:none">Нет данных о нагрузке за период.</div>
     </div>
 

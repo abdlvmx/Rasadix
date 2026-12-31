@@ -5,6 +5,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"rasadix/internal/auth"
 )
 
 type eventsStore struct{}
@@ -21,3 +22,5 @@ func (a *App) disabledRoute(http.ResponseWriter, *http.Request, string) bool { r
 func (a *App) searchCases(*http.Request, bool, string) []searchItem { return nil }
 
 func (a *App) SeedDemoEvents() error { return nil }
+
+func (a *App) mapSignals(*http.Request, *auth.User) map[int64][3]int { return nil }

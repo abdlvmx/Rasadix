@@ -1,10 +1,24 @@
-# Rasadix
+# Rasadix 2.0
 
 [Русский](README.md) · [Download](https://github.com/abdlvmx/Rasadix/releases/latest) · [Release history](CHANGELOG.md) · [Documentation in Russian](docs/README.md)
 
 Rasadix is a self-hosted web console for device inventory, network monitoring, help desk tickets and security investigations. A single server can manage Windows, Linux and macOS agents. You can run it without a domain or a separate database server.
 
 ![Fleet overview with availability, open tickets and device load](docs/screenshots/dashboard.png)
+
+## Download 2.0.0
+
+Choose Events for a new SIEM installation. Before upgrading, stop the server and back up the entire data directory, including keys and configuration. [Upgrade guide in Russian](docs/install/upgrade-2.0.md).
+
+| Platform | Events · SIEM + Standard | Standard |
+|---|---|---|
+| Windows x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-Windows-x64.zip) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Windows-x64.zip) |
+| Linux x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-amd64.tar.gz) |
+| Linux ARM64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-arm64.tar.gz) |
+| macOS Apple Silicon | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-arm64.tar.gz) |
+| macOS Intel | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-amd64.tar.gz) |
+
+[Docker Compose](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Compose.tar.gz) · [GHCR](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-GHCR.tar.gz) · [SHA256SUMS.txt](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/SHA256SUMS.txt)
 
 ## Try the demo
 
@@ -16,13 +30,9 @@ The demo uses temporary data and does not scan your network. Open **Центр �
 
 ![Four detections across three simulated endpoints](docs/screenshots/incidents.png)
 
-## Choose a package
+## What's new
 
-| Platform | Events archive |
-| --- | --- |
-| Windows x64 | Rasadix-Events-Windows-x64.zip |
-| Linux x64 or ARM64 | Rasadix-Events-linux-amd64.tar.gz or Rasadix-Events-linux-arm64.tar.gz |
-| macOS Intel or Apple Silicon | Rasadix-Events-macOS-amd64.tar.gz or Rasadix-Events-macOS-arm64.tar.gz |
+Compare software inventory with a local NVD mirror and review matches using KEV and EPSS. Assign remediation tasks and track version changes. Investigate related events with a link graph, behavior summaries and automation playbooks. Use Ctrl+K to find actions and save your preferred dashboard layout.
 
 Events starts in SIEM mode on a new installation. Administrators can switch the entire server to Standard under **Настройки → Режим работы**. Packages without `Events-` only support Standard and omit the collector. Keep server and agents on the same edition.
 

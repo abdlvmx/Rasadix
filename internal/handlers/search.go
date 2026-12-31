@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"rasadix/internal/auth"
 	"rasadix/internal/edition"
@@ -45,9 +47,14 @@ func (a *App) Search(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	raw, ok := singleQuery(r, "q")
+	if !ok || !utf8.ValidString(raw) || utf8.RuneCountInString(raw) > 256 || strings.IndexFunc(raw, unicode.IsControl) >= 0 {
+		http.Error(w, "invalid search query", http.StatusBadRequest)
+		return
+	}
+	q := strings.ToLower(strings.TrimSpace(raw))
 	// По одному символу выдача бессмысленна: совпадёт почти всё.
-	if len([]rune(q)) < 2 {
+	if utf8.RuneCountInString(q) < 2 {
 		writeJSON(w, map[string]any{"groups": []searchGroup{}})
 		return
 	}
@@ -156,8 +163,13 @@ func (a *App) searchEmployees(q string) []searchItem {
 // Группировка идёт в SQL: уникальных названий сотни, тогда как строк
 // установленного ПО на парке — десятки тысяч.
 func (a *App) searchSoftware(q string) []searchItem {
+	// Проверяем доступ один раз на устройство, до подсчёта установок.
+	scope := "1=1"
+	if a.scope != nil {
+		scope = "s.device_id IN (SELECT d.id FROM devices d WHERE " + a.deviceScopeSQL("d.id") + ")"
+	}
 	rows, err := a.DB.Query(`SELECT s.name, COUNT(DISTINCT s.device_id) AS cnt
-		FROM software s WHERE COALESCE(s.name,'')<>'' AND ` + a.deviceScopeSQL("s.device_id") + `
+		FROM software s WHERE COALESCE(s.name,'')<>'' AND ` + scope + `
 		GROUP BY s.name ORDER BY cnt DESC, s.name`)
 	if err != nil {
 		log.Printf("поиск (программы): %v", err)
@@ -184,7 +196,7 @@ func (a *App) searchSoftware(q string) []searchItem {
 func (a *App) searchTickets(q string) []searchItem {
 	rows, err := a.DB.Query(`SELECT id, COALESCE(code,''), COALESCE(title,''),
 		COALESCE(reporter_name,''), COALESCE(status,'')
-		FROM tickets WHERE ? OR coalesce(code,'') NOT LIKE 'EV-%' ORDER BY created_at DESC`, edition.Enabled())
+		FROM tickets WHERE ? OR `+standardTicketSQL+` ORDER BY created_at DESC`, edition.Enabled())
 	if err != nil {
 		log.Printf("поиск (заявки): %v", err)
 		return nil

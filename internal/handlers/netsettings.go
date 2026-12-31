@@ -11,6 +11,7 @@ import (
 	"rasadix/internal/auth"
 	"rasadix/internal/backup"
 	"rasadix/internal/config"
+	"rasadix/internal/maintenance"
 	"rasadix/internal/netaccess"
 )
 
@@ -80,13 +81,14 @@ func (a *App) UpdateNetwork(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	previous := "адрес=" + cfg.ListenAddr + " подсети=" + cfg.AllowSubnets
 	cfg.ListenAddr, cfg.AllowSubnets = addr, allowSpec
 	if err := config.Save(cfg); err != nil {
 		settingsError(w, r, "Не удалось сохранить настройки: "+err.Error())
 		return
 	}
 	auth.LogAction(a.DB, user.ID, "update_settings", "network",
-		"адрес="+addr+" подсети="+allowSpec)
+		previous+" → адрес="+addr+" подсети="+allowSpec)
 	http.Redirect(w, r, "/settings?message=network_saved", http.StatusSeeOther)
 }
 
@@ -118,6 +120,10 @@ func (a *App) RestoreBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
+	if maintenance.Pending(config.DataDir()) != "" {
+		http.Error(w, "Уже назначено обслуживание", 409)
+		return
+	}
 	name := strings.TrimSpace(r.FormValue("name"))
 
 	cfg := config.Load()

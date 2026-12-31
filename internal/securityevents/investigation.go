@@ -55,6 +55,7 @@ INSERT INTO investigations(finding,device,title,severity,stamp,state,owner)
 INSERT OR IGNORE INTO investigation_devices SELECT parent,device FROM investigations WHERE parent<>0;`
 
 type Investigation struct {
+	EventCount                                   int
 	ID, Finding, Device, Owner, Revision, Parent int64
 	Title, Severity, State, Deadline, Result     string
 	At                                           time.Time

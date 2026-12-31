@@ -20,6 +20,9 @@ import (
 type eventsStore = *securityevents.Store
 
 func (a *App) openEvents(dir string) (func(), error) {
+	if err := migrateConnectors(); err != nil {
+		return nil, err
+	}
 	path := filepath.Join(dir, "security-events.db")
 	work, finish := context.WithTimeout(context.Background(), 2*time.Minute)
 	saved, err := securityevents.ApplyRestore(work, path)
@@ -46,6 +49,60 @@ func (a *App) openEvents(dir string) (func(), error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var workers sync.WaitGroup
 	if !a.Demo {
+		workers.Go(func() {
+			if err := store.SampleVolume(ctx); err != nil {
+				log.Print("SIEM: нет замера хранилища")
+			}
+			ticker := time.NewTicker(10 * time.Minute)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					if err := store.SampleVolume(ctx); err != nil {
+						log.Print("SIEM: нет замера хранилища")
+					}
+					if err := a.branchReport(ctx, nil, true); err != nil && ctx.Err() == nil {
+						log.Print("SIEM: ошибка отчёта по филиалам")
+					}
+					if err := a.trackFleet(ctx); err != nil && ctx.Err() == nil {
+						log.Print("SIEM: ошибка учёта исправлений")
+					}
+
+				}
+			}
+		})
+		workers.Go(func() {
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			var next time.Time
+			for ctx.Err() == nil {
+				c, err := loadConnectors()
+				if err == nil && !c.Priorities {
+					store.SetPriorities(nil)
+					next = time.Time{}
+				}
+				if err == nil && c.Priorities && time.Now().After(next) {
+					next = time.Now().Add(time.Hour)
+					data, e := priorityData(ctx, automationClient)
+					if e == nil {
+						if current, e := loadConnectors(); e == nil && current.Priorities {
+							store.SetPriorities(data)
+							next = time.Now().Add(24 * time.Hour)
+						}
+					} else if ctx.Err() == nil {
+						log.Print("SIEM: обновление KEV/EPSS не выполнено")
+					}
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		})
+		workers.Go(func() { store.RunMirror(ctx, automationClient, mirrorEnabled) })
 		workers.Go(func() { a.automationLoop(ctx, true) })
 		workers.Go(func() { a.automationLoop(ctx, false) })
 		workers.Go(func() {

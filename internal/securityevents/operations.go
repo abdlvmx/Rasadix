@@ -43,7 +43,8 @@ func (s *Store) Inbox(ctx context.Context, actor int64, admin bool, devices []in
 		}
 		return nil, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT i.id,i.revision,i.title,i.severity,i.stamp`+q+` AND NOT EXISTS(SELECT 1 FROM notification_reads n WHERE n.actor=? AND n.incident=i.id AND n.revision=i.revision) ORDER BY i.stamp DESC,i.id DESC LIMIT 50`, append(args, actor)...)
+	rows, err := s.db.QueryContext(ctx, `SELECT i.id,i.revision,i.title,i.severity,i.stamp,coalesce((SELECT event_count FROM events_findings WHERE id=i.finding),1)`+q+` AND NOT EXISTS(SELECT 1 FROM notification_reads n WHERE n.actor=? AND n.incident=i.id AND n.revision=i.revision)
+ AND NOT EXISTS(SELECT 1 FROM notice_pause p WHERE p.actor=? AND p.incident=i.id AND p.revision=i.revision AND p.until_ms>?) ORDER BY i.stamp DESC,i.id DESC LIMIT 50`, append(args, actor, actor, s.now().UnixMilli())...)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +53,7 @@ func (s *Store) Inbox(ctx context.Context, actor int64, admin bool, devices []in
 	for rows.Next() {
 		var v Investigation
 		var ms int64
-		if err = rows.Scan(&v.ID, &v.Revision, &v.Title, &v.Severity, &ms); err != nil {
+		if err = rows.Scan(&v.ID, &v.Revision, &v.Title, &v.Severity, &ms, &v.EventCount); err != nil {
 			return nil, err
 		}
 		v.At = time.UnixMilli(ms).UTC()
@@ -62,6 +63,13 @@ func (s *Store) Inbox(ctx context.Context, actor int64, admin bool, devices []in
 }
 
 type PatchMatch struct {
+	KEV              bool
+	EPSS, Deadline   string
+	Owner            int64
+	Probability      float64
+	Priority         int
+	Criteria, Bounds string
+	Review, NoScore  bool
 	Advisory
 	Reason, Until string
 }
@@ -131,19 +139,21 @@ func (s *Store) Activity(ctx context.Context, admin bool, devices []int64) (Acti
 	var a Activity
 	a.End = s.now().UTC().Truncate(time.Hour)
 	start := a.End.Add(-7 * 24 * time.Hour).UnixMilli()
-	q, args, err := appendDeviceScope("SELECT received_at FROM events_records WHERE received_at>=? AND received_at<?", []any{start, a.End.UnixMilli()}, devices)
+	// Count indexed ranges instead of sorting every timestamp into a temporary B-tree.
+	count, args, err := appendDeviceScope("SELECT count(*) FROM events_records INDEXED BY events_records_received WHERE received_at>=h AND received_at<h+3600000", []any{start, a.End.UnixMilli()}, devices)
 	if err != nil {
 		return a, err
 	}
+	q := `WITH RECURSIVE hours(i,h) AS (
+ VALUES(0,?) UNION ALL SELECT i+1,h+3600000 FROM hours WHERE h+3600000<?)
+ SELECT i,(` + count + ")"
 	if admin && devices == nil {
-		q += " UNION ALL SELECT received_at FROM external_events WHERE received_at>=? AND received_at<?"
-		args = append(args, start, a.End.UnixMilli())
+		q += " + (SELECT count(*) FROM external_events WHERE received_at>=h AND received_at<h+3600000)"
 		if err = s.db.QueryRowContext(ctx, "SELECT (page_count*page_size+1048575)/1048576 FROM pragma_page_count,pragma_page_size").Scan(&a.MiB); err != nil {
 			return a, err
 		}
 	}
-	// Aggregate in SQLite on indexed timestamps. No message bodies enter the report.
-	rows, err := s.db.QueryContext(ctx, "SELECT (received_at-?)/3600000,count(*) FROM ("+q+") GROUP BY 1", append([]any{start}, args...)...)
+	rows, err := s.db.QueryContext(ctx, q+" FROM hours", args...)
 	if err != nil {
 		return a, err
 	}

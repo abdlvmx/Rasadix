@@ -331,6 +331,16 @@ func (a *App) UpdateSecurityRule(w http.ResponseWriter, r *http.Request) {
 	rule.Units = r.FormValue("units")
 	rule.AutoTicket = r.FormValue("ticket") == "1"
 	rule.Email = r.FormValue("email") == "1"
+	if r.PostFormValue("action") == "preview" {
+		result, e := a.Events.PreviewDetection(r.Context(), rule)
+		if e != nil {
+			findingError(w, e)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, result)
+		return
+	}
 	if err = a.Events.SetRule(r.Context(), rule); err != nil {
 		findingError(w, err)
 		return

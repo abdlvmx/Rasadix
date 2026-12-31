@@ -148,7 +148,11 @@ func Seed(d *sql.DB) error {
 				fmt.Sprintf("-%d minutes", j*20))
 		}
 		for _, sw := range []string{"7-Zip 24.08", "Google Chrome 130", "1С:Предприятие 8.3", "Adobe Acrobat Reader"} {
-			s.exec(`INSERT INTO software (device_id, name, version) VALUES (?,?, '1.0')`, id, sw)
+			version := "1.0"
+			if sw == "Adobe Acrobat Reader" {
+				version = []string{"24.003", "24.004", "25.001"}[id%3]
+			}
+			s.exec(`INSERT INTO software (device_id, name, version) VALUES (?,?, ?)`, id, sw, version)
 		}
 	}
 
@@ -296,4 +300,41 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// SeedJobs adds inert examples only to the temporary demo database.
+func SeedJobs(d *sql.DB) error {
+	s := &seeder{d: d}
+	// Synthetic history for the temporary demo only.
+	for day := 0; day < 30; day++ {
+		s.exec(`INSERT INTO device_changes(device_id,ts,field,old_value,new_value)
+  SELECT id,datetime('now',?), 'Расположение','Офис',location FROM devices WHERE (id+?)%9<?`, fmt.Sprintf("-%d days", day), day, (day*7+3)%9)
+	}
+	for _, example := range []struct {
+		label, offset string
+		states        []string
+	}{
+		{"Диагностика рабочих станций", "-2 hours", []string{"done", "done", "done"}},
+		{"Проверка служб агента", "-35 minutes", []string{"done", "failed", "done", "cancelled"}},
+		{"Самодиагностика агентов", "-3 minutes", []string{"done", "done", "pending", "running", "failed"}},
+	} {
+		id := s.id(s.exec("INSERT INTO agent_jobs(kind,label,created_at,target_count) VALUES('check',?,datetime('now',?),?)", example.label, example.offset, len(example.states)))
+		for i, status := range example.states {
+			result, code := "", 0
+			switch status {
+			case "done":
+				result = "Проверка завершена. Служба агента доступна."
+			case "failed":
+				result, code = "Превышено время ожидания ответа службы.", 1
+			case "cancelled":
+				result = "Проверка отменена до запуска."
+			}
+			s.exec(`INSERT INTO agent_tasks(job_id,device_id,kind,label,status,result,exit_code,created_at,started_at,done_at)
+ SELECT ?,id,'check',?,?,?,?,datetime('now',?),
+ CASE WHEN ? IN ('running','done','failed') THEN datetime('now',?,'+5 seconds') END,
+ CASE WHEN ? IN ('done','failed','cancelled') THEN datetime('now',?,'+25 seconds') END
+ FROM devices ORDER BY id LIMIT 1 OFFSET ?`, id, example.label, status, result, code, example.offset, status, example.offset, status, example.offset, i)
+		}
+	}
+	return s.err
 }
