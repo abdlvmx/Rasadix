@@ -134,14 +134,18 @@ jobs:
         shell: pwsh
         run: |
           @'
-          ## Rasadix 2.0
+          ## Rasadix 2.0.1
+
+          Обновили Go до 1.26.12. Отозванные NVD записи больше не показываются
+          в очереди исправлений, если нет совпадения в ручном или корпоративном каталоге.
+          Для проверки происхождения архива выполните `gh attestation verify ИМЯ_АРХИВА --repo abdlvmx/Rasadix`.
 
           В этом выпуске появились локальное зеркало NVD, приоритеты KEV и EPSS,
           очередь исправлений, граф связей инцидентов и сценарии SOAR.
           Обновлены карта сети, мониторинг и рабочее пространство.
 
           **Перед обновлением остановите сервер и сохраните весь каталог данных с ключами.**
-          [Обновление с 1.x и откат](https://github.com/abdlvmx/Rasadix/blob/v2.0.0/docs/install/upgrade-2.0.md)
+          [Обновление с 1.x и откат](https://github.com/abdlvmx/Rasadix/blob/v2.0.1/docs/install/upgrade-2.0.md)
 
           В основном комплекте Events доступны SIEM и Standard. В панели можно
           расследовать связанные обнаружения, назначать ответственных и сроки,
@@ -212,6 +216,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -226,6 +232,10 @@ jobs:
           test "${#files[@]}" -eq 10
           sha256sum -- *.tar.gz *.zip | LC_ALL=C sort > ../actual.txt
           tr -d '\r' < ../dist/SHA256SUMS.txt | LC_ALL=C sort | diff - ../actual.txt
+      - name: Подтверждение происхождения архивов
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: 'assets/*'
       - name: Сохранение черновика выпуска
         env:
           GH_TOKEN: ${{ github.token }}

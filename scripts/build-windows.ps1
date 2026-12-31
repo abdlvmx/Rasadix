@@ -11,6 +11,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+function Set-RasadixSignature([string] $File) {
+    if (-not $env:RASADIX_SIGN_THUMBPRINT) { return }
+    if ($env:RASADIX_SIGN_THUMBPRINT -notmatch '^[a-fA-F0-9]{40}$') { throw 'Invalid signing thumbprint' }
+    $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$env:RASADIX_SIGN_THUMBPRINT"
+    if (-not $cert.HasPrivateKey) { throw 'Missing signing key' }
+    $result = Set-AuthenticodeSignature -FilePath $File -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
+    if ($result.Status -ne 'Valid' -or -not $result.TimeStamperCertificate) { throw "Signing failed for $File" }
+}
+
 $workspace = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath.TrimEnd('\', '/')
 $distPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DistDir).TrimEnd('\', '/')
 $workspacePrefix = $workspace + [System.IO.Path]::DirectorySeparatorChar
@@ -63,9 +72,11 @@ try {
             # Explicit -tags also overrides an inherited GOFLAGS edition tag.
             & go build -trimpath "-tags=$buildTags" -ldflags $linkerFlags -o $agentPath ./cmd/agent
             if ($LASTEXITCODE -ne 0) { throw "Agent build failed for $currentEdition (exit $LASTEXITCODE)." }
+            Set-RasadixSignature $agentPath
             Copy-Item -LiteralPath $agentPath -Destination $embeddedAgent -Force
             & go build -trimpath "-tags=$buildTags" -ldflags $linkerFlags -o $serverPath ./cmd/rasadix
             if ($LASTEXITCODE -ne 0) { throw "Server build failed for $currentEdition (exit $LASTEXITCODE)." }
+            Set-RasadixSignature $serverPath
         }
         # Publish only after all Go builds finish; output directories are separate.
         foreach ($currentEdition in $editions) {

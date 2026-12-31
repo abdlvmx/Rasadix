@@ -7,7 +7,7 @@ COPY cmd/ cmd/
 COPY internal/ internal/
 
 ARG RASADIX_EDITION=events
-ARG RASADIX_VERSION=2.0.0
+ARG RASADIX_VERSION=2.0.1
 # The web installer always distributes a Windows agent, including on ARM hosts.
 RUN --mount=type=cache,target=/root/.cache/go-build \
     set -eu; \

@@ -72,17 +72,34 @@ func TestNVDBatchAndInventory(t *testing.T) {
 			t.Fatal(id, result, e)
 		}
 	}
+	assigned := Advisory{Product: "Example Widget", Version: "1.9", CVE: "CVE-2025-0001", Score: 8, Remedy: "review"}
+	if err = s.AssignPatch(ctx, 18, assigned, 5, "2027-01-03"); err != nil {
+		t.Fatal(err)
+	}
+	checkTasks := func(n int) {
+		t.Helper()
+		tasks, e := s.PatchTasks(ctx, []int64{18}, 5, false, 0)
+		if e != nil || len(tasks) != n {
+			t.Fatalf("expected %d tasks, got %+v: %v", n, tasks, e)
+		}
+	}
 	raw = strings.ReplaceAll(strings.ReplaceAll(raw, "2025-02-01", "2025-03-01"), "Analyzed", "Rejected")
 	bad = true
 	if err = s.syncBatch(ctx, client, db, "modified"); err == nil {
 		t.Fatal("accepted bad digest")
 	}
 	verify(3)
+	checkTasks(1)
 	bad = false
 	if err = s.syncBatch(ctx, client, db, "modified"); err != nil {
 		t.Fatal(err)
 	}
 	verify(0)
+	checkTasks(0)
+	if err = s.SaveCatalog(ctx, []Advisory{assigned}); err != nil {
+		t.Fatal(err)
+	}
+	checkTasks(1)
 }
 
 func TestMirrorNewYear(t *testing.T) {

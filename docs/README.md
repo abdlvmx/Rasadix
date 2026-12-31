@@ -21,5 +21,7 @@
 
 ## Разработка
 
+- [Архитектура](development/architecture.md) · [Участие в разработке](../CONTRIBUTING.md)
+
 - [Редакции и сборка](development/events-builds.md) · [План развития Events](development/security-events-plan.md)
 - [Сборка релиза](development/release.md)

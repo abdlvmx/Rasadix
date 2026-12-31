@@ -6,7 +6,7 @@ services:
       context: .
       args:
         RASADIX_EDITION: ${RASADIX_EDITION:-events}
-        RASADIX_VERSION: ${RASADIX_VERSION:-2.0.0}
+        RASADIX_VERSION: ${RASADIX_VERSION:-2.0.1}
     restart: unless-stopped
     stop_grace_period: 60s
     read_only: true

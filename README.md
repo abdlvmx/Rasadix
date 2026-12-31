@@ -10,21 +10,24 @@ Rasadix помогает администратору следить за ком
 
 **[Скачать готовую сборку](https://github.com/abdlvmx/Rasadix/releases/latest)** · [Первый запуск](docs/install/first-start.md) · [Linux и macOS](docs/install/platforms.md) · [Docker](docs/install/docker.md) · [Расследования](docs/guides/events.md)
 
-![Обзор инфраструктуры с доступностью устройств, заявками и графиком нагрузки](docs/screenshots/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/dashboard.png">
+  <img alt="Обзор инфраструктуры с доступностью устройств, заявками и графиком нагрузки" src="docs/screenshots/dashboard.png">
+</picture>
 
-## Скачать Rasadix 2.0.0
+## Скачать Rasadix 2.0.1
 
 Для первого знакомства выберите **Events**. В одном комплекте есть сервер, агент и два режима работы. Если нужен только учёт и мониторинг без сборщика событий, выберите **Standard**.
 
 | Платформа | Events · SIEM и Standard | Только Standard |
 |---|---|---|
-| Windows x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-Windows-x64.zip) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Windows-x64.zip) |
-| Linux x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-amd64.tar.gz) |
-| Linux ARM64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-arm64.tar.gz) |
-| macOS Apple Silicon | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-arm64.tar.gz) |
-| macOS Intel | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-amd64.tar.gz) |
+| Windows x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-Windows-x64.zip) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Windows-x64.zip) |
+| Linux x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-linux-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-linux-amd64.tar.gz) |
+| Linux ARM64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-linux-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-linux-arm64.tar.gz) |
+| macOS Apple Silicon | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-macOS-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-macOS-arm64.tar.gz) |
+| macOS Intel | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-macOS-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-macOS-amd64.tar.gz) |
 
-[Docker Compose](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Compose.tar.gz) · [GHCR](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-GHCR.tar.gz) · [SHA256SUMS.txt](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/SHA256SUMS.txt)
+[Docker Compose](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Compose.tar.gz) · [GHCR](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-GHCR.tar.gz) · [SHA256SUMS.txt](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/SHA256SUMS.txt)
 
 **Обновляетесь с 1.x?** Остановите сервер и сохраните весь каталог данных, включая конфигурацию и ключи. [Порядок обновления и отката](docs/install/upgrade-2.0.md).
 
@@ -52,18 +55,27 @@ Rasadix помогает администратору следить за ком
 
 Сравните загрузку процессора, памяти и диска. Тепловая карта показывает, в какие часы росла нагрузка, а список справа помогает выбрать компьютер для проверки.
 
-![Динамика нагрузки, тепловая карта CPU по часам и самые загруженные устройства](docs/screenshots/performance.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/performance.png">
+  <img alt="Динамика нагрузки, тепловая карта CPU по часам и самые загруженные устройства" src="docs/screenshots/performance.png">
+</picture>
 
 ### Карта сети и инвентаризация
 
 На карте видно, какие узлы потеряли связь. В списке устройств можно отфильтровать компьютеры по состоянию агента, открыть карточку или проверить порты.
 
-![Карта связей устройств с доступностью и загрузкой CPU](docs/screenshots/network-map.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/network-map.png">
+  <img alt="Карта связей устройств с доступностью и загрузкой CPU" src="docs/screenshots/network-map.png">
+</picture>
 
 <details>
 <summary>Показать список устройств и фильтры</summary>
 
-![Устройства с IP-адресами, сотрудниками, версиями агентов и статусами](docs/screenshots/devices.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/devices.png">
+  <img alt="Устройства с IP-адресами, сотрудниками, версиями агентов и статусами" src="docs/screenshots/devices.png">
+</picture>
 
 </details>
 
@@ -75,7 +87,10 @@ Rasadix помогает администратору следить за ком
 
 В демо откройте **Центр инцидентов** и выберите BUH-01. После серии неудачных попыток входа на этом компьютере произошёл успешный вход. Сравните его с двумя другими устройствами.
 
-![Четыре обнаружения на трёх компьютерах в демо SIEM](docs/screenshots/incidents.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/incidents.png">
+  <img alt="Четыре обнаружения на трёх компьютерах в демо SIEM" src="docs/screenshots/incidents.png">
+</picture>
 
 ## Развернуть сервер
 
@@ -94,3 +109,5 @@ sh scripts/compose-update.sh --ghcr
 - [Безопасность](docs/guides/security.md) · [Эксплуатация](docs/guides/operations.md) · [Развёртывание](docs/install/deploy.md)
 - [Группы устройств](docs/guides/device-groups.md) · [Центр задач](docs/guides/task-center.md) · [Задачи агента](docs/guides/agent-tasks.md)
 - [Сборки Events](docs/development/events-builds.md) · [Переход с NetAdmin](docs/install/rasadix.md) · [Лицензия MIT](LICENSE)
+
+[Архитектура](docs/development/architecture.md) · [Участие в разработке](CONTRIBUTING.md) · [Сообщить об уязвимости](SECURITY.md)

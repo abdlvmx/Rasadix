@@ -5,7 +5,9 @@ package securityevents
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"time"
 )
@@ -169,9 +171,33 @@ type PatchTask struct {
 	Late                            bool
 }
 
+// Ignore explicit NVD rejections without counting them as software upgrades.
+// Read only assigned CVEs, including after a restart with synchronization off.
+func (s *Store) rejectedAssignments(ctx context.Context) (string, error) {
+	if _, err := os.Stat(s.path + ".nvd.db"); errors.Is(err, os.ErrNotExist) {
+		return "[]", nil
+	}
+	var ids string
+	if err := s.db.QueryRowContext(ctx, "SELECT json_group_array(DISTINCT cve) FROM remediation WHERE closed=0 AND (owner>0 OR deadline<>'')").Scan(&ids); err != nil || ids == "[]" {
+		return ids, err
+	}
+	db, err := s.mirrorDB(ctx)
+	if err != nil {
+		return "", err
+	}
+	var rejected string
+	err = db.QueryRowContext(ctx, `SELECT json_group_array(id) FROM records WHERE id IN (SELECT value FROM json_each(?))
+ AND json_extract(CAST(raw AS TEXT),'$.vulnStatus')='Rejected' COLLATE NOCASE`, ids).Scan(&rejected)
+	return rejected, err
+}
+
 // Apply device visibility before ordering or limiting the queue.
 func (s *Store) PatchTasks(ctx context.Context, ids []int64, owner int64, late bool, offset int) ([]PatchTask, error) {
 	data, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rejected, err := s.rejectedAssignments(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +208,10 @@ func (s *Store) PatchTasks(ctx context.Context, ids []int64, owner int64, late b
  AND (? OR device_id IN (SELECT value FROM json_each(?)))
  AND (? OR (deadline<>'' AND deadline<?))
  AND NOT EXISTS(SELECT 1 FROM patch_exclusions x WHERE x.device_id=r.device_id AND x.cve=r.cve AND x.product=r.product AND x.version=r.version AND x.expires>?)
- ORDER BY deadline='',deadline,device_id,product,version,cve LIMIT 41 OFFSET ?`, today, owner, owner, ids == nil, string(data), !late, today, s.now().Unix(), offset)
+ AND (r.cve NOT IN (SELECT value FROM json_each(?))
+ OR EXISTS(SELECT 1 FROM patch_catalog p WHERE p.product=r.product AND p.version=r.version AND p.cve=r.cve)
+ OR EXISTS(SELECT 1 FROM feed_catalog f WHERE f.product=r.product AND f.version=r.version AND f.cve=r.cve))
+ ORDER BY deadline='',deadline,device_id,product,version,cve LIMIT 41 OFFSET ?`, today, owner, owner, ids == nil, string(data), !late, today, s.now().Unix(), rejected, offset)
 	if err != nil {
 		return nil, err
 	}

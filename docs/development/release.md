@@ -26,3 +26,13 @@ gh workflow run release.yml --ref v2.0.0 -f macos_runner=macos-latest
 [security.yml](../../.github/workflows/security.yml) запускается для PR, push в main и rasadix/start, каждый понедельник в 04:27 UTC и вручную. История Git проверяется в изолированном Gitleaks с маскировкой. Исключения в .gitleaks.toml ограничены двумя тестовыми значениями и путями. Задание dependencies проверяет целостность Go-модулей, синтаксис workflows и уведомления govulncheck на уровне модулей обеих редакций.
 
 Перед тегированием проверьте результат security для выпускаемой ревизии. Это отдельный процесс. Публикация тега не ждёт security автоматически. При повторном запуске после истечения срока хранения release-bundle потребуется повторная сборка. Обновления закреплённых Actions поступают через еженедельные PR Dependabot. Версии инструментов и digest Gitleaks обновляются отдельно.
+
+## Происхождение архивов и подпись EXE
+
+Для архивов начиная с 2.0.1 проверьте происхождение через GitHub CLI.
+
+```sh
+gh attestation verify Rasadix-Events-Windows-x64.zip --repo abdlvmx/Rasadix
+```
+
+Для Authenticode на доверенной машине Windows укажите в RASADIX_SIGN_THUMBPRINT отпечаток сертификата подписи кода с закрытым ключом в CurrentUser/My. Скрипт build-windows.ps1 подписывает агент перед встраиванием, затем сервер. Без переменной файлы собираются без Authenticode. Закрытый ключ храните вне репозитория.

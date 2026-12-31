@@ -4,21 +4,24 @@
 
 Rasadix is a self-hosted web console for device inventory, network monitoring, help desk tickets and security investigations. A single server can manage Windows, Linux and macOS agents. You can run it without a domain or a separate database server.
 
-![Fleet overview with availability, open tickets and device load](docs/screenshots/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/dashboard.png">
+  <img alt="Fleet overview with availability, open tickets and device load" src="docs/screenshots/dashboard.png">
+</picture>
 
-## Download 2.0.0
+## Download 2.0.1
 
 Choose Events for a new SIEM installation. Before upgrading, stop the server and back up the entire data directory, including keys and configuration. [Upgrade guide in Russian](docs/install/upgrade-2.0.md).
 
 | Platform | Events · SIEM + Standard | Standard |
 |---|---|---|
-| Windows x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-Windows-x64.zip) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Windows-x64.zip) |
-| Linux x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-amd64.tar.gz) |
-| Linux ARM64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-linux-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-linux-arm64.tar.gz) |
-| macOS Apple Silicon | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-arm64.tar.gz) |
-| macOS Intel | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Events-macOS-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-macOS-amd64.tar.gz) |
+| Windows x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-Windows-x64.zip) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Windows-x64.zip) |
+| Linux x64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-linux-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-linux-amd64.tar.gz) |
+| Linux ARM64 | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-linux-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-linux-arm64.tar.gz) |
+| macOS Apple Silicon | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-macOS-arm64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-macOS-arm64.tar.gz) |
+| macOS Intel | [Events](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Events-macOS-amd64.tar.gz) | [Standard](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-macOS-amd64.tar.gz) |
 
-[Docker Compose](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-Compose.tar.gz) · [GHCR](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/Rasadix-GHCR.tar.gz) · [SHA256SUMS.txt](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.0/SHA256SUMS.txt)
+[Docker Compose](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-Compose.tar.gz) · [GHCR](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/Rasadix-GHCR.tar.gz) · [SHA256SUMS.txt](https://github.com/abdlvmx/Rasadix/releases/download/v2.0.1/SHA256SUMS.txt)
 
 ## Try the demo
 
@@ -28,7 +31,10 @@ Choose Events for a new SIEM installation. Before upgrading, stop the server and
 
 The demo uses temporary data and does not scan your network. Open **Центр инцидентов** and inspect BUH-01. Compare its successful sign-in after repeated failures with the other two computers.
 
-![Four detections across three simulated endpoints](docs/screenshots/incidents.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/incidents.png">
+  <img alt="Four detections across three simulated endpoints" src="docs/screenshots/incidents.png">
+</picture>
 
 ## What's new
 
@@ -48,19 +54,30 @@ Create an administrator in the local console. Configure [HTTPS](docs/install/htt
 
 Compare CPU, memory and disk usage across devices. The hourly heatmap helps identify when load increased.
 
-![Performance trends and CPU heatmap](docs/screenshots/performance.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/performance.png">
+  <img alt="Performance trends and CPU heatmap" src="docs/screenshots/performance.png">
+</picture>
 
 Use the network map to find disconnected devices. Open the inventory to check agent versions and assigned employees.
 
-![Network topology and offline nodes](docs/screenshots/network-map.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/network-map.png">
+  <img alt="Network topology and offline nodes" src="docs/screenshots/network-map.png">
+</picture>
 
 <details>
 <summary>Device inventory</summary>
 
-![Inventory and filters](docs/screenshots/devices.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/devices.png">
+  <img alt="Inventory and filters" src="docs/screenshots/devices.png">
+</picture>
 
 </details>
 
 ## License
 
 [MIT](LICENSE)
+
+[Architecture](docs/development/architecture.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
